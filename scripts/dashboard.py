@@ -2,7 +2,8 @@
 
 Usage: python3 scripts/dashboard.py [--runs ../ple/runs] [--port 8091]
 Finished trials take tokens from result.json. Running ones take the latest
-"cost: spent $..." line the harness logs every 10 model calls.
+"cost: spent $..." line the harness logs every 10 model calls. Model calls are
+counted from the egress proxy log (agent/egress.log, or the live container).
 """
 
 import argparse
@@ -11,6 +12,7 @@ import html
 import json
 import os
 import re
+import subprocess
 import sys
 import zipfile
 from urllib.parse import parse_qs, quote, urlparse
@@ -52,6 +54,39 @@ def last_match(path, rx):
   return found[-1] if found else None
 
 
+def egress_calls(text):
+  """(start time, model calls) from an egress proxy log: one "allowed" line per model request."""
+  start, calls = None, 0
+  for line in text.splitlines():
+    if '"kind": "allowed"' in line:
+      calls += 1
+    elif start is None and '"kind": "start"' in line:
+      try:
+        start = json.loads(line)["t"]
+      except (ValueError, KeyError):
+        pass
+  return start, calls
+
+
+def live_egress():
+  """[(start time, calls)] for every running serve stack's egress proxy."""
+  try:
+    names = subprocess.run(["docker", "ps", "--format", "{{.Names}}", "--filter", "name=plebench-egress-"],
+                           capture_output=True, text=True, timeout=10).stdout.split()
+  except (OSError, subprocess.TimeoutExpired):
+    return []
+  out = []
+  for n in names:
+    try:
+      text = subprocess.run(["docker", "logs", n], capture_output=True, text=True, timeout=10).stdout
+    except subprocess.TimeoutExpired:
+      continue
+    start, calls = egress_calls(text)
+    if start is not None:
+      out.append((start, calls))
+  return out
+
+
 def trial_row(trial: Path, runs: Path):
   res = read_json(trial / "result.json") or {}
   cfg = read_json(trial / "config.json") or {}
@@ -73,6 +108,8 @@ def trial_row(trial: Path, runs: Path):
       source = "live"
     else:
       usd, tin, tcache, tout, source = None, None, None, None, "-"
+  egress = trial / "agent" / "egress.log"
+  calls = egress_calls(egress.read_text(errors="replace"))[1] if egress.is_file() else None
   rewards = (res.get("verifier_result") or {}).get("rewards") or {}
   score = rewards.get("reward")
   if res.get("exception_info"):
@@ -87,9 +124,24 @@ def trial_row(trial: Path, runs: Path):
       "rel": str(trial.relative_to(runs)),
       "trial": str(trial), "started": started, "elapsed_min": (end - started).total_seconds() / 60,
       "status": status, "score": score, "usd": usd, "source": source,
-      "tin": tin, "tcache": tcache, "tout": tout,
+      "tin": tin, "tcache": tcache, "tout": tout, "calls": calls, "calls_note": "",
       "phase": (last_match(log, PHASE) if log else None) or "",
   }
+
+
+def match_live(rows, live):
+  """Gives each running trial the calls of the live egress proxy started with it, one proxy per trial.
+
+  shortcut: a serve stack is not labelled with its trial, so trials and proxies are paired in start order;
+  pairs started within a minute of each other may be swapped and get a "~".
+  """
+  running = sorted((r for r in rows if r["status"] == "running" and r["calls"] is None),
+                   key=lambda r: r["started"])
+  live = sorted(live)[-len(running):] if running else []
+  for i, (r, (start, calls)) in enumerate(zip(running, live)):
+    r["calls"] = calls
+    if any(abs(start - other) < 60 for j, (other, _) in enumerate(live) if j != i):
+      r["calls_note"] = "~"
 
 
 def scan(runs: Path):
@@ -97,6 +149,8 @@ def scan(runs: Path):
   for trial in runs.glob("*/attempt*/jobs/*/*/"):
     if trial.is_dir() and (trial / "config.json").exists() and "__" in trial.name:
       rows.append(trial_row(trial, runs))
+  if any(r["status"] == "running" for r in rows):
+    match_live(rows, live_egress())
   rows.sort(key=lambda r: r["started"], reverse=True)
   return rows
 
@@ -121,7 +175,8 @@ def page(runs: Path):
         f"{html.escape(r['task'])}</a></td>"
         f"<td>{html.escape(r['status'])}</td><td>{html.escape(r['phase'])}</td>"
         f"<td class='n'>{r['elapsed_min']:.0f} min</td><td class='n'>{score}</td>"
-        f"<td class='n'>{usd}</td><td class='n'>{fmt_tok(r['tin'])}</td>"
+        f"<td class='n'>{usd}</td><td class='n'>{'-' if r['calls'] is None else str(r['calls']) + r['calls_note']}</td>"
+        f"<td class='n'>{fmt_tok(r['tin'])}</td>"
         f"<td class='n'>{fmt_tok(r['tcache'])}</td><td class='n'>{fmt_tok(r['tout'])}</td></tr>")
   mean = f"{sum(scored) / len(scored):.3f}" if scored else "-"
   return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
@@ -136,10 +191,10 @@ tr.run td{{background:#eef6ff}} tr.err td{{background:#fff0f0}}
 </style></head><body>
 <h1>PLE dev runs</h1>
 <div class="sum">{len(rows)} trials · {running} running · mean score {mean} · total spend ${spent:.2f}
- · * = live estimate · click a task to view its deliverables (DXF/IFC in 3D) · refreshes every 15 s · {html.escape(str(runs))}</div>
+ · * = live estimate · ~ = live calls of trials started together, may be swapped · click a task to view its deliverables (DXF/IFC in 3D) · refreshes every 15 s · {html.escape(str(runs))}</div>
 <table><thead><tr><th>Started</th><th>Run</th><th>Task</th><th>Status</th><th>Last phase</th>
-<th class='n'>Elapsed</th><th class='n'>Score</th><th class='n'>Cost</th><th class='n'>In</th><th class='n'>Cached</th><th class='n'>Out</th></tr></thead>
-<tbody>{''.join(body) or '<tr><td colspan=11>no trials yet</td></tr>'}</tbody></table></body></html>"""
+<th class='n'>Elapsed</th><th class='n'>Score</th><th class='n'>Cost</th><th class='n'>Calls</th><th class='n'>In</th><th class='n'>Cached</th><th class='n'>Out</th></tr></thead>
+<tbody>{''.join(body) or '<tr><td colspan=12>no trials yet</td></tr>'}</tbody></table></body></html>"""
 
 
 VIEWER = Path(__file__).with_name("viewer.html")
