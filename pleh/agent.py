@@ -51,11 +51,9 @@ def marked(messages):
   out = list(messages)
   for i in {0, len(out) - 1}:
     m, content = out[i], out[i].get("content")
-    if isinstance(content, str) and content:
+    if isinstance(content, str) and content:  # as in ple/docs/models.md
       out[i] = {**m, "content": [{"type": "text", "text": content,
                                   "cache_control": {"type": "ephemeral"}}]}
-    else:
-      out[i] = {**m, "cache_control": {"type": "ephemeral"}}
   return out
 
 
@@ -76,10 +74,12 @@ class Ctx:
     self.session, self.budget, self.toolbox = session, budget, toolbox
 
 
-async def run(ctx, messages, until, final=False):
+async def run(ctx, messages, until, final=False, handover=False):
   """Runs the loop until the model answers without a tool call.
 
-  `until` is the seconds-left threshold at which this step wraps up. Returns
+  `until` is the seconds-left threshold at which this step wraps up. Only a
+  step that can resume from the notes (`handover`) is asked to hand over when
+  its prompt grows past HANDOVER_TOKENS. Returns
   (text, reason) with reason one of 'done', 'wrap_up', 'handover', 'broke'.
   """
   s, b, tools = ctx.session, ctx.budget, ctx.toolbox.functions()
@@ -163,6 +163,6 @@ async def run(ctx, messages, until, final=False):
       note.append(f"${b.spent:.2f} of ${b.cap:.2f} spent")
     if note:
       messages[-1]["content"] += f"\n[{'; '.join(note)}]"
-    if prompt_tokens > HANDOVER_TOKENS and reason != "handover":
+    if handover and prompt_tokens > HANDOVER_TOKENS and reason != "handover":
       messages.append(dict(HANDOVER))
       reason = "handover"

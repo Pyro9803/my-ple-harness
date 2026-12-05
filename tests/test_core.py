@@ -86,7 +86,7 @@ class FakeSession:
     return b"notes"
 
 
-def run_flow(verdicts, monkeypatch, step_sec=600):
+def run_flow(verdicts, monkeypatch, step_sec=600, after_optimize=None):
   s = FakeSession()
   monkeypatch.setattr(orchestrator.agent, "MODEL", "gemini-3.8-flash")
   r = orchestrator.Run(s)
@@ -94,10 +94,12 @@ def run_flow(verdicts, monkeypatch, step_sec=600):
   r.b.start, r.b.total = 0.0, s.deadline
   seq, roles = iter(verdicts), []
 
-  async def fake_run(ctx, msgs, until, final=False):
+  async def fake_run(ctx, msgs, until, final=False, handover=False):
     role = msgs[0]["content"].split("Your role: ")[1].split(".")[0]
     roles.append(role)
     s.now = max(s.now + step_sec, 0)
+    if after_optimize and "verifier found no issue" in msgs[1]["content"]:
+      s.now = after_optimize(s)
     if role == "INDEPENDENT VERIFIER":
       return f"report\nVERDICT: {next(seq, 'PASS')}", "done"
     if final:
@@ -127,3 +129,15 @@ def test_flow_never_snapshots_without_pass(monkeypatch):
   s, roles = run_flow(["FAIL"] * 20, monkeypatch)
   assert not any("tar -" in c for c in s.cmds)
   assert roles[-1] == "REPORTER"
+
+
+def test_flow_restores_when_optimize_is_left_unverified(monkeypatch):
+  # the optimize step eats the time the final check needed
+  s, roles = run_flow(["PASS"], monkeypatch, after_optimize=lambda s: s.deadline - 300)
+  assert roles.count("INDEPENDENT VERIFIER") == 1
+  assert any("tar -xzf" in c for c in s.cmds)
+
+
+def test_flow_keeps_optimized_work_that_passes_the_final_check(monkeypatch):
+  s, roles = run_flow(["PASS"] * 20, monkeypatch, step_sec=1500)
+  assert not any("tar -xzf" in c for c in s.cmds)

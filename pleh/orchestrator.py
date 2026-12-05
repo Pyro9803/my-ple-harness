@@ -91,13 +91,13 @@ class Run:
     """A builder step; hands over to fresh conversations while it needs to."""
     msgs = [{"role": "system", "content": self.system(prompts.BUILD)},
             {"role": "user", "content": first_message}]
-    text, reason = await agent.run(self.ctx, msgs, until, final=True)
+    text, reason = await agent.run(self.ctx, msgs, until, final=True, handover=True)
     while reason == "handover" and self.time_for(until):
       await self.s.log("handover to a fresh builder conversation")
       msgs = [{"role": "system", "content": self.system(prompts.BUILD)},
               {"role": "user", "content": f"{self.s.instruction}\n\n"
                + prompts.CONTINUE.format(notes=await self.notes())}]
-      text, reason = await agent.run(self.ctx, msgs, until, final=True)
+      text, reason = await agent.run(self.ctx, msgs, until, final=True, handover=True)
     return text, reason
 
   async def verify(self, until):
@@ -161,8 +161,10 @@ class Run:
       left = b.left()
       until = floor if left is None else max(floor, left - b.at(VERIFY_LEN))
       last, _ = await self.verify(until)
+      dirty = False
       await s.log(f"final check: verifier {last}")
-    if has_snap and last == "FAIL":
+    # unverified work (no time or money left for the final check) never beats a PASS
+    if has_snap and (dirty or last == "FAIL"):
       await self.restore()
 
     # report
