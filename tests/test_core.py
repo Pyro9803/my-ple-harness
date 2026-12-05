@@ -12,9 +12,10 @@ from pleh.tools import clip, replace_once, slice_lines  # noqa: E402
 
 
 def test_cost_flash_matches_first_run():
-  # first run: 18,862,209 in (17,749,922 cached), 264,921 out -> about $1
+  # first run: 18,862,209 in (17,749,922 cached), 264,921 out -> ~$3.16 at Vertex intro rates
   c = cost_usd("gemini-3.8-flash", 18_862_209, 264_921, 17_749_922)
-  assert 0.9 < c < 1.1
+  assert 3.0 < c < 3.3
+  assert cost_usd("gemma-4-26b", 1_000_000, 1_000_000, 0) == pytest.approx(0.75)
 
 
 def test_unknown_model_priced_conservatively():
@@ -25,9 +26,9 @@ def test_budget_caps_and_time():
   now = [0.0]
   b = Budget("gemini-3.8-flash", deadline=1000.0, cap_usd=1.0, clock=lambda: now[0])
   assert b.at(0.15) == 150 and b.share_left() == 1.0
-  b.add(6_000_000, 0, 0)  # $0.90
+  b.add(1_200_000, 0, 0)  # $0.90
   assert b.money_soft() and not b.money_hard()
-  b.add(1_000_000, 0, 0)
+  b.add(200_000, 0, 0)  # $1.05
   assert b.money_hard()
   now[0] = 900
   assert b.left() == 100

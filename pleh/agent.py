@@ -101,11 +101,13 @@ async def run(ctx, messages, until, final=False, handover=False):
       timeout = max(min(WRAP_UP_SEC, left - SAFETY_SEC), 1)
     else:
       timeout = left - until
+    req = dict(model=MODEL, messages=marked(messages), tools=tools,
+               tool_choice="none" if wrap_up else "auto",
+               max_completion_tokens=MAX_OUTPUT_TOKENS)
+    if EFFORT.lower() not in ("none", "off"):
+      req["reasoning_effort"] = EFFORT
     try:
-      reply = await asyncio.wait_for(client().chat.completions.create(
-          model=MODEL, messages=marked(messages), tools=tools,
-          tool_choice="none" if wrap_up else "auto", reasoning_effort=EFFORT,
-          max_completion_tokens=MAX_OUTPUT_TOKENS), timeout)
+      reply = await asyncio.wait_for(client().chat.completions.create(**req), timeout)
     except asyncio.TimeoutError:
       if wrap_up:
         return head, reason

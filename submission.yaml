@@ -20,4 +20,6 @@ install: >-
 serve: /opt/harness/venv/bin/python {src}/serve.py
 env:
   # local dev only: remove before the final dev-set run that produces artifacts/
-  COST_CAP_USD: "5"
+  COST_CAP_USD: "2"
+  # optional cheaper dev runs: uncomment below, or switch model_api to google-cloud/gemma-4-26b
+  # REASONING_EFFORT: "medium"

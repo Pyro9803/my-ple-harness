@@ -2,10 +2,13 @@
 
 import time
 
-# USD per 1M tokens: (uncached input, cached input, output).
+# USD per 1M tokens: (uncached input, cached input, output incl. thinking).
+# Vertex AI rates (gemini-3.8-flash uses introductory rate through 2026-12-31).
 PRICES = {
-    "gemini-3.8-flash": (0.15, 0.0375, 0.60),
+    "gemini-3.8-flash": (0.75, 0.075, 3.75),
     "gemini-3.1-pro": (1.25, 0.3125, 10.00),
+    "gemini-4-hydrogen": (1.50, 0.075, 7.50),
+    "gemma-4-26b": (0.15, 0.015, 0.60),
 }
 FALLBACK_PRICE = (1.25, 0.3125, 10.00)  # unknown model: assume a pro-tier price
 
