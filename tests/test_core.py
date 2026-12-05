@@ -1,0 +1,129 @@
+import asyncio
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import pytest  # noqa: E402
+
+from pleh import agent, orchestrator, verdict  # noqa: E402
+from pleh.budget import Budget, cost_usd  # noqa: E402
+from pleh.tools import clip, replace_once, slice_lines  # noqa: E402
+
+
+def test_cost_flash_matches_first_run():
+  # first run: 18,862,209 in (17,749,922 cached), 264,921 out -> about $1
+  c = cost_usd("gemini-3.8-flash", 18_862_209, 264_921, 17_749_922)
+  assert 0.9 < c < 1.1
+
+
+def test_unknown_model_priced_conservatively():
+  assert cost_usd("mystery", 1_000_000, 0, 0) == 1.25
+
+
+def test_budget_caps_and_time():
+  now = [0.0]
+  b = Budget("gemini-3.8-flash", deadline=1000.0, cap_usd=1.0, clock=lambda: now[0])
+  assert b.at(0.15) == 150 and b.share_left() == 1.0
+  b.add(6_000_000, 0, 0)  # $0.90
+  assert b.money_soft() and not b.money_hard()
+  b.add(1_000_000, 0, 0)
+  assert b.money_hard()
+  now[0] = 900
+  assert b.left() == 100
+
+
+def test_no_cap_means_unlimited():
+  b = Budget("gemini-3.8-flash", None, cap_usd=0)
+  b.add(10**9, 10**9, 0)
+  assert not b.money_soft() and b.left() is None and b.at(0.5) == 0
+
+
+@pytest.mark.parametrize("text,want", [
+    ("## Issues\nnone\nVERDICT: PASS", "PASS"),
+    ("**VERDICT: PASS**", "PASS"),
+    ("verdict - fail", "FAIL"),
+    ("VERDICT: PASS\nlater\nVERDICT: FAIL", "FAIL"),
+    ("PASS", "FAIL"),  # a bare PASS is not an explicit verdict
+    ("", "FAIL"),
+    (None, "FAIL"),
+])
+def test_verdict(text, want):
+  assert verdict.parse(text) == want
+
+
+def test_slice_and_clip_and_replace():
+  text = "\n".join(f"l{i}" for i in range(1, 11))
+  assert slice_lines(text) == text
+  assert slice_lines(text, 3, 2) == "[lines 3-4 of 10]\nl3\nl4"
+  assert "characters cut" in clip("x" * 50, limit=10)
+  assert replace_once("a b c", "b", "B") == "a B c"
+  with pytest.raises(ValueError):
+    replace_once("a a", "a", "b")
+
+
+def test_shorten_cuts_older_half():
+  msgs = [{"role": "tool", "content": "x" * 5000} for _ in range(4)]
+  assert agent.shorten(msgs)
+  assert len(msgs[0]["content"]) < 1200 and len(msgs[3]["content"]) == 5000
+
+
+class FakeSession:
+  def __init__(self, total=21600):
+    self.now = 0.0
+    self.deadline = total
+    self.instruction, self.workdir, self.mcp_servers = "Do the task.", "/w", []
+    self.final_message, self.logs, self.cmds = "", [], []
+
+  async def log(self, t):
+    self.logs.append(t)
+
+  async def exec(self, command, timeout_sec=120):
+    self.cmds.append(command)
+    return {"exit_code": 0, "output": "OK" if "tar" in command else ""}
+
+  async def read_file(self, path):
+    return b"notes"
+
+
+def run_flow(verdicts, monkeypatch, step_sec=600):
+  s = FakeSession()
+  monkeypatch.setattr(orchestrator.agent, "MODEL", "gemini-3.8-flash")
+  r = orchestrator.Run(s)
+  r.b.clock = lambda: s.now
+  r.b.start, r.b.total = 0.0, s.deadline
+  seq, roles = iter(verdicts), []
+
+  async def fake_run(ctx, msgs, until, final=False):
+    role = msgs[0]["content"].split("Your role: ")[1].split(".")[0]
+    roles.append(role)
+    s.now = max(s.now + step_sec, 0)
+    if role == "INDEPENDENT VERIFIER":
+      return f"report\nVERDICT: {next(seq, 'PASS')}", "done"
+    if final:
+      s.final_message = role
+    return role, "done"
+
+  monkeypatch.setattr(orchestrator.agent, "run", fake_run)
+  asyncio.run(r.solve())
+  return s, roles
+
+
+def test_flow_fix_then_optimize_then_report(monkeypatch):
+  s, roles = run_flow(["FAIL", "PASS", "PASS", "PASS", "PASS"], monkeypatch)
+  assert roles[:2] == ["ORIENT", "BUILDER"]
+  assert roles[-1] == "REPORTER" and s.final_message == "REPORTER"
+  assert roles.count("INDEPENDENT VERIFIER") >= 2
+  assert any("tar -czf" in c for c in s.cmds)
+  assert s.now <= s.deadline
+
+
+def test_flow_restores_snapshot_after_late_failure(monkeypatch):
+  s, roles = run_flow(["PASS"] + ["FAIL"] * 20, monkeypatch)
+  assert any("tar -xzf" in c for c in s.cmds)
+
+
+def test_flow_never_snapshots_without_pass(monkeypatch):
+  s, roles = run_flow(["FAIL"] * 20, monkeypatch)
+  assert not any("tar -" in c for c in s.cmds)
+  assert roles[-1] == "REPORTER"

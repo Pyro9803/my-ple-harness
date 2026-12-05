@@ -1,0 +1,168 @@
+"""One role's tool-calling loop on the OpenAI Chat Completions API."""
+
+import asyncio
+import os
+import re
+
+import openai
+
+MODEL = os.environ.get("MODEL_NAME", "")
+MAX_EFFORT_MODELS = ("claude", "glm", "gpt-6", "deepseek-v4")
+EFFORT = os.environ.get("REASONING_EFFORT") or (
+    "max" if any(m in MODEL.lower() for m in MAX_EFFORT_MODELS) else "high")
+MAX_OUTPUT_TOKENS = int(os.environ.get("MAX_OUTPUT_TOKENS", "32000"))
+# past this prompt size a step saves its state to the notes and hands over to
+# a fresh conversation: cheaper turns, and no context overflow
+HANDOVER_TOKENS = int(os.environ.get("HANDOVER_TOKENS", "250000"))
+WRAP_UP_SEC = 240  # longest a wrap-up call may take
+SAFETY_SEC = 20  # every call ends this long before the task deadline
+RETRY_WAITS = (5, 15, 30, 60, 120)
+MAX_NUDGES = 3
+CUT_KEEP = 1000
+CACHE_MARK = "claude" in MODEL.lower()
+CONTEXT_FULL = re.compile(
+    r"context.?(length|window)|prompt is too long|maximum prompt length"
+    r"|exceed[^.]{0,40}(token|context)", re.I)
+
+WRAP_UP = {"role": "user", "content": "Time or budget for this step is up. Do not"
+           " call tools. Reply now with your answer."}
+HANDOVER = {"role": "user", "content": "This conversation is getting long. Write"
+            " everything the next step needs to carry on (state, decisions, what is"
+            " left to do, the build script path) into the notes file now, then reply"
+            " with a short summary."}
+
+# The evaluator sets OPENAI_BASE_URL and OPENAI_API_KEY. A max-effort answer can
+# take many minutes before its first byte, so the timeout matches the egress
+# proxy's 30-minute idle limit.
+_client = None
+
+
+def client():
+  global _client
+  if _client is None:
+    _client = openai.AsyncOpenAI(max_retries=5, timeout=1800)
+  return _client
+
+
+def marked(messages):
+  """For Claude, mark the system prompt and newest message for prompt caching."""
+  if not CACHE_MARK:
+    return messages
+  out = list(messages)
+  for i in {0, len(out) - 1}:
+    m, content = out[i], out[i].get("content")
+    if isinstance(content, str) and content:
+      out[i] = {**m, "content": [{"type": "text", "text": content,
+                                  "cache_control": {"type": "ephemeral"}}]}
+    else:
+      out[i] = {**m, "cache_control": {"type": "ephemeral"}}
+  return out
+
+
+def shorten(messages):
+  """Cuts the older half of long tool results; returns whether anything changed."""
+  long = [n for n, m in enumerate(messages)
+          if m["role"] == "tool" and len(m["content"]) > 2 * CUT_KEEP]
+  for n in long[:max(1, len(long) // 2)] if long else []:
+    messages[n]["content"] = (messages[n]["content"][:CUT_KEEP]
+                              + "\n[... cut to save context; run the tool again if needed]")
+  return bool(long)
+
+
+class Ctx:
+  """What every role shares in one task."""
+
+  def __init__(self, session, budget, toolbox):
+    self.session, self.budget, self.toolbox = session, budget, toolbox
+
+
+async def run(ctx, messages, until, final=False):
+  """Runs the loop until the model answers without a tool call.
+
+  `until` is the seconds-left threshold at which this step wraps up. Returns
+  (text, reason) with reason one of 'done', 'wrap_up', 'handover', 'broke'.
+  """
+  s, b, tools = ctx.session, ctx.budget, ctx.toolbox.functions()
+  nudges, head, waits, reason = 0, "", iter(RETRY_WAITS), "done"
+  while True:
+    if b.money_hard():
+      await s.log("money cap reached: step stops")
+      return head, "wrap_up"
+    left = b.left()
+    wrap_up = (left is not None and left < until) or b.money_soft()
+    if wrap_up and messages[-1].get("content") != WRAP_UP["content"]:
+      messages.append(dict(WRAP_UP))
+      reason = "wrap_up"
+    if left is None:
+      timeout = None
+    elif wrap_up:
+      timeout = max(min(WRAP_UP_SEC, left - SAFETY_SEC), 1)
+    else:
+      timeout = left - until
+    try:
+      reply = await asyncio.wait_for(client().chat.completions.create(
+          model=MODEL, messages=marked(messages), tools=tools,
+          tool_choice="none" if wrap_up else "auto", reasoning_effort=EFFORT,
+          max_completion_tokens=MAX_OUTPUT_TOKENS), timeout)
+    except asyncio.TimeoutError:
+      if wrap_up:
+        return head, reason
+      continue
+    except openai.APIError as exc:
+      status = getattr(exc, "status_code", None)
+      if status == 400 and CONTEXT_FULL.search(str(exc)) and shorten(messages):
+        await s.log("context full: cut old tool results")
+        continue
+      wait = next(waits, None)
+      if wait is None or not (status is None or status in (408, 409, 429) or status >= 500):
+        await s.log(f"model call failed for good: {str(exc)[:300]}")
+        return head, "broke"
+      if left is not None:
+        wait = max(min(wait, left - until), 1)
+      await s.log(f"model call failed ({str(exc)[:200]}); again in {wait:.0f} s")
+      await asyncio.sleep(wait)
+      continue
+    waits = iter(RETRY_WAITS)
+    prompt_tokens = 0
+    if reply.usage:
+      details = getattr(reply.usage, "prompt_tokens_details", None)
+      cached = getattr(details, "cached_tokens", 0) or 0
+      prompt_tokens = reply.usage.prompt_tokens
+      b.add(prompt_tokens, reply.usage.completion_tokens, cached)
+      await s.usage(MODEL, prompt_tokens, reply.usage.completion_tokens, cached)
+      if b.calls % 10 == 0:  # live spend for scripts/dashboard.py
+        await s.log(f"cost: {b.summary()}")
+    message = reply.choices[0].message
+    cut = reply.choices[0].finish_reason == "length"
+    text = head + (message.content or "")
+    if final and text:
+      s.final_message = text
+    # sent back as returned: Gemini refuses a tool call without its thought signature
+    turn = message.model_dump(exclude_none=True)
+    if wrap_up or not message.tool_calls:
+      turn.pop("tool_calls", None)
+      if message.content:
+        messages.append(turn)
+      if wrap_up or (message.content and not cut) or nudges == MAX_NUDGES:
+        return text, reason
+      nudges, head = nudges + 1, text
+      messages.append({"role": "user", "content": (
+          "Your reply was cut off; continue where it stopped." if cut
+          else "Continue, and finish with your answer.")})
+      continue
+    nudges, head = 0, ""
+    messages.append(turn)
+    for call in turn["tool_calls"]:
+      await s.log(f"{call['function']['name']} {call['function']['arguments'][:200]}")
+      content = await ctx.toolbox.run(call["function"])
+      messages.append({"role": "tool", "tool_call_id": call["id"], "content": content})
+    note = []
+    if left is not None:
+      note.append(f"{int((b.left() - until) // 60)} minutes left for this step")
+    if b.cap:
+      note.append(f"${b.spent:.2f} of ${b.cap:.2f} spent")
+    if note:
+      messages[-1]["content"] += f"\n[{'; '.join(note)}]"
+    if prompt_tokens > HANDOVER_TOKENS and reason != "handover":
+      messages.append(dict(HANDOVER))
+      reason = "handover"

@@ -1,0 +1,125 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+`pleh` is a harness (WebSocket server) entered in the Kaggle / ple-bench competition "Physical Engineering's Last
+Exam". The evaluator connects once per task. The harness then drives `google-cloud/gemini-3.8-flash` through the
+task, using `exec`/`read_file`/`write_file` requests that run inside the task container. The goal is the highest
+score on the 56 **hidden** test tasks. The 29 public dev tasks are only a measuring stick: never tune for one of them.
+
+The kit, the dev-set runner and the docs live in the sibling checkout `../ple` (`docs/rules.md`, `docs/protocol.md`,
+`kit/README.md`).
+
+## Commands
+
+```bash
+# tests (no network; taskbridge needs openai + websockets importable)
+uv run --with pytest --with openai==3.26.1 --with websockets==15.0.1 python -m pytest -q tests
+# one test
+uv run --with pytest --with openai==3.26.1 --with websockets==15.0.1 python -m pytest -q tests/test_core.py::test_verdict
+
+# full entry check: builds the bundle, tests the model, runs a smoke task and an MCP task (needs Docker + the proxy)
+cd ../ple && set -a && . ./local.env && set +a && uv run python -m kit check ../my-ple-harness
+
+# a 3-task dev round (wind-diaphragm-shear, lv-cable-sizing, fire-solve-convergence); appends rows to EXPERIMENTS.md
+scripts/dev3.sh "<label>"          # TASKS=id,id overrides the set; PLE_DIR overrides ../ple
+python3 scripts/summarize.py ../ple/runs/<run> <label>   # re-summarise an existing run
+scripts/view_all.sh [port]         # one Harbor viewer (default :8090) over every run, via symlinks in ../ple/runs/_all
+python3 scripts/dashboard.py       # :8091 table of every trial, newest first: status, last phase, score, cost
+                                   # (live cost from the "cost: spent $..." log line agent.run writes every 10 calls)
+```
+
+The model proxy (`MODEL_PROXY_URL=http://localhost:4000`, from `../ple/local.env`) must be up. Local runs bill the
+user's GCP project.
+
+## Architecture
+
+`serve.py` puts the repo root on `sys.path` and calls `taskbridge.run(pleh.orchestrator.solve)`. `taskbridge.py`
+is the kit's protocol library, copied verbatim: do not edit it.
+
+```mermaid
+flowchart TD
+    E[Evaluator] -- task over WebSocket --> S[serve.py / taskbridge]
+    S --> O[orchestrator.Run.solve]
+    O --> OR[ORIENT<br/>until 90% time left]
+    OR --> B[BUILD<br/>until 55% left]
+    B --> M{deliverables<br/>missing?}
+    M -- yes --> B2[BUILD again<br/>missing files first]
+    M -- no --> V
+    B2 --> V[VERIFY<br/>independent recompute]
+    V -- "VERDICT: FAIL" --> F[FIX step]
+    V -- "VERDICT: PASS" --> SN[snapshot deliverables<br/>tar to /tmp/harness/best]
+    SN --> OP[OPTIMIZE step<br/>max 3 rounds]
+    F --> V
+    OP --> V
+    V -. "15% time left, money soft cap,<br/>or 8 rounds" .-> FC{unchecked work<br/>after a snapshot?}
+    FC -- yes --> FV[final VERIFY]
+    FV -- FAIL --> RS[restore snapshot]
+    FV -- PASS --> R
+    FC -- no --> R
+    RS --> R[REPORT<br/>writes final_message]
+    R --> E
+```
+
+Each role is a **fresh conversation**: system prompt from `pleh/prompts.py` plus the task. State moves between
+roles only through files in the task container. Keep scratch work out of the deliverable folders, because some tasks
+grade whole output directories.
+
+- `/tmp/harness/notes.md`: written by ORIENT. Sections: Deliverables, Grading, Requirements (R1..., HARD flags),
+  Method, Objective, Plan and Status. Builders update Status; the verifier is told the notes may be wrong.
+- `/tmp/harness/deliverables.txt`: one final file path per line. Used for the missing-file check, the snapshot and
+  the restore.
+- `/tmp/harness/build/`: the builder's single build script, which regenerates every deliverable from one run.
+- `/tmp/harness/verify/`: the verifier's own scripts and unpacked copies.
+
+```mermaid
+sequenceDiagram
+    participant O as orchestrator
+    participant A as agent.run
+    participant L as model (Chat Completions)
+    participant T as Toolbox
+    participant C as task container
+    O->>A: messages, until (seconds-left threshold)
+    loop until the model answers without tools
+        A->>L: chat.completions.create (effort high)
+        L-->>A: reply + usage
+        A->>A: Budget.add (cost); session.usage
+        A->>T: tool calls
+        T->>C: exec / read_file / write_file / MCP
+        C-->>T: output (clipped to 20k chars)
+        T-->>A: tool results (+ minutes / $ left)
+    end
+    Note over A: time < until or $ >= 85% cap: WRAP_UP (tool_choice none)<br/>prompt > HANDOVER_TOKENS: save state to notes, reason "handover"
+    A-->>O: (text, reason)
+```
+
+Things that span files:
+
+- **Time.** `Budget.at(share)` turns a share of the total time into a seconds-left threshold. `orchestrator.step_until`
+  caps each verify step at 8% and each fix/optimize step at 12% of the total, never past `STOP_WORK` (15%).
+  `time_for` refuses a step that would get under `MIN_STEP_SEC`.
+- **Money.** `COST_CAP_USD` comes from `submission.yaml` `env:`. `eval/run.py --env-file` does not reach the serve
+  container. Prices are in `pleh/budget.py`; an unknown model is priced at the pro tier. **Remove `COST_CAP_USD`
+  before the final dev-set run that produces `artifacts/`**: the contest's models are sponsored and only the 6-hour
+  limit applies there.
+- **Handover.** `agent.run` returns `reason="handover"` once the prompt grows past 250k tokens. `Run.work` then
+  restarts the builder with `CONTINUE` + the notes.
+- **Verdict.** Only an explicit last `VERDICT: PASS|FAIL` line counts (`pleh/verdict.py`). An empty or unclear
+  report is FAIL, so nothing gets snapshotted by accident.
+- **Gemini quirks.** Assistant turns are sent back exactly as `model_dump(exclude_none=True)` returned them, because
+  Gemini rejects tool calls without their thought signature. Gemini refuses `reasoning_effort="max"`. Claude models
+  get `cache_control` marks (`agent.marked`).
+
+## Competition rules that constrain code changes
+
+- No task-specific branching and no hard-coded answers. Prompts stay generic across mechanical, civil, electrical
+  and structural tasks, and across `checks`, `checks-judge` and `rubric` grading.
+- The harness must never read graders, reference files or its own `artifacts/`. Its only network access is the
+  model endpoint, through the egress proxy.
+- `artifacts/` must come from `eval/run.py` on this exact harness and `model_api`.
+- Scoring for checks tasks is `0.4·p + 0.6·G·O'`. `G` is 0 when any hard constraint fails, so feasibility comes
+  before optimising. Where a task grades through a register, a met constraint only counts if it is registered.
+- The baseline and every dev round are logged in `EXPERIMENTS.md`. Compare score **and** cost before you keep a
+  change.

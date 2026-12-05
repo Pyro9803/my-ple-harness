@@ -1,49 +1,32 @@
-# plan-verify: planner, worker, and verifier on Claude Opus 5.5
+# pleh: a phased harness for Physical Engineering's Last Exam
 
-Builds on [`minimal`](../minimal/) by running the same agent loop across three
-distinct roles (planner, worker, and verifier) in separate conversations using
-`google-cloud/claude-opus-5-5`. Run `diff -u ../minimal/serve.py serve.py` to
-see the exact changes from `minimal`.
+One model (`google-cloud/gemini-3.8-flash`), several roles in fresh conversations, sharing state through a notes
+file in the task container (`/tmp/harness/notes.md`).
 
-## How it works
+| Phase | Role | Ends when this share of the time is left |
+|---|---|---|
+| Orient | read every document; write deliverables, grading rules, requirement matrix, method, plan to the notes | 90% |
+| Build | one build script writes every deliverable; a complete version early | 55% |
+| Verify → fix | independent verifier recomputes; `VERDICT: FAIL` sends its issues back to a builder | 15% |
+| Verify → optimize | `VERDICT: PASS` snapshots the deliverables, then a builder improves the objective (max 3 rounds) | 15% |
+| Final check | unchecked work after the last PASS is verified once; a FAIL restores the snapshot | |
+| Report | writes the final message from the delivered files | 60 s |
 
-`agent()` wraps `minimal`'s tool-calling loop (including backoff retries and
-context-overflow trimming) as a reusable function that takes a message history,
-a tool list, and a step deadline. `solve()` calls it across three stages:
+A builder whose prompt passes `HANDOVER_TOKENS` (250k) saves its state to the notes and continues in a fresh
+conversation. Each step reports usage; `COST_CAP_USD` (set in `submission.yaml` `env:` for local runs only) makes
+every step wrap up at 85% of the cap and stops model calls at 100%.
 
-1. The planner (`bash`, `read_file`) explores the project files and writes a
-   structured plan covering each required deliverable, its path and format, the
-   engineering method, and how to verify the result.
-2. The worker (`bash`, `read_file`, `write_file`) takes the task instruction and the planner's plan, produces the deliverables, and writes the summary used as `final_message`.
-3. The verifier (`bash`, `read_file`) starts a fresh conversation containing
-   only the task instruction, the plan, and the worker's summary (without the
-   worker's intermediate reasoning). It inspects the generated deliverables and
-   replies either `PASS` or a numbered list of issues. Any issues are fed back
-   into the worker's conversation for a fix round (up to two verify-and-fix
-   rounds total).
-
-### Time budget allocation
-
-| Step | Wraps up when |
+| Path | Purpose |
 |---|---|
-| Planner | 10% of total task time is used (`PLAN_SHARE`) |
-| Worker | 25% of total task time remains (`CHECK_SHARE`) |
-| Verifier | 12.5% of total task time remains |
-| Fix round | 4 minutes remain (`WRAP_UP_SEC`) |
+| `serve.py` | entrypoint |
+| `pleh/orchestrator.py` | phases, time shares, snapshot and restore |
+| `pleh/agent.py` | tool-calling loop, retries, wrap-up, handover |
+| `pleh/tools.py` | bash, read/write/edit file, task MCP tools |
+| `pleh/prompts.py` | role prompts (generic: no task is named) |
+| `pleh/budget.py`, `pleh/verdict.py` | cost and time accounting, verdict parsing |
+| `taskbridge.py` | the serve protocol (from the kit, unchanged) |
+| `tests/` | `uv run --with pytest --with openai==3.26.1 --with websockets==15.0.1 python -m pytest -q tests` |
+| `scripts/dev3.sh` | 3-task dev round, appends to `EXPERIMENTS.md` |
 
-A verification or fix step only starts if at least 2 minutes remain before its
-wrap-up deadline (`MIN_STEP_SEC`); otherwise it is skipped so the harness
-doesn't start a toolless turn. Each step's final wrap-up call gets up to 4
-minutes (`WRAP_UP_SEC`). Like `minimal`, this starter does not call task MCP
-servers, so `kit check` prints a warning at the `mcp` stage.
-
-| File | Purpose |
-|---|---|
-| `serve.py` | Multi-role loop, time budgeting, and role prompts |
-| `taskbridge.py` | Serve protocol implementation (shared across Python samples) |
-| `requirements.txt` | Pinned `openai` and `websockets` dependencies |
-| `submission.yaml` | Model declaration, build command, and server startup command |
-
-## Customizing
-
-You can switch `model_api` in `submission.yaml` to any model in [`docs/models.md`](../../docs/models.md). The code reads `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `MODEL_NAME`, and `MAX_OUTPUT_TOKENS` (default `32000`, configurable under `env:`). Role prompts (`PLANNER`, `WORKER`, `VERIFIER`) and time-share constants live at the top of `serve.py`.
+Before the final dev-set run that produces `artifacts/`, remove `COST_CAP_USD` from `submission.yaml`: the
+contest's models are sponsored and only the 6-hour limit applies there.

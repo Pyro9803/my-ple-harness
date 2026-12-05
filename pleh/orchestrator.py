@@ -1,0 +1,178 @@
+"""Phases: orient -> build -> (verify -> fix | snapshot + optimize)* -> report."""
+
+import os
+import shlex
+
+import taskbridge
+
+from . import agent, prompts, verdict
+from .budget import Budget
+from .tools import Toolbox, clip
+
+# shares of the total time: a phase wraps up when this share is left
+ORIENT_UNTIL = 0.90
+BUILD_UNTIL = 0.55
+STOP_WORK = 0.15  # verify/fix/optimize stop here; the rest finishes and reports
+VERIFY_LEN, FIX_LEN = 0.08, 0.12  # longest single step, as shares of the total
+MIN_STEP_SEC = 180
+REPORT_UNTIL_SEC = 60  # at least; see report_until
+REPORT_SHARE = 0.03
+MAX_ROUNDS = 8
+MAX_OPT_ROUNDS = 3
+SNAP = f"{prompts.HOME}/best/snap.tgz"
+SNAP_MAX_BYTES = 500_000_000
+
+
+def cap_from_env():
+  try:
+    return float(os.environ.get("COST_CAP_USD") or 0)
+  except ValueError:
+    return 0.0
+
+
+class Run:
+
+  def __init__(self, session):
+    self.s = session
+    self.b = Budget(agent.MODEL, session.deadline, cap_from_env())
+    self.tb = Toolbox(session)
+    self.ctx = agent.Ctx(session, self.b, self.tb)
+
+  def system(self, template):
+    return template.format(workdir=self.s.workdir, mcp=self.tb.mcp_prompt)
+
+  def time_for(self, until):
+    left = self.b.left()
+    return (left is None or left - until >= MIN_STEP_SEC) and not self.b.money_soft()
+
+  def step_until(self, length):
+    """Wrap-up threshold of a step that may take `length` of the total time."""
+    left = self.b.left()
+    if left is None:
+      return 0.0
+    return max(self.b.at(STOP_WORK), left - self.b.at(length))
+
+  def report_until(self):
+    return max(REPORT_UNTIL_SEC, self.b.at(REPORT_SHARE))
+
+  async def sh(self, command, timeout=120):
+    try:
+      r = await self.s.exec(command, timeout_sec=timeout)
+      return r.get("exit_code"), r.get("output", "")
+    except taskbridge.TaskError as exc:
+      return -1, str(exc)
+
+  async def notes(self):
+    try:
+      return clip((await self.s.read_file(prompts.NOTES)).decode("utf-8", "replace"), 60_000)
+    except taskbridge.TaskError:
+      return "(no notes file yet)"
+
+  async def missing(self):
+    code, out = await self.sh(
+        f"test -s {prompts.DELIVERABLES} || {{ echo NO_LIST; exit; }};"
+        f" while IFS= read -r p; do [ -z \"$p\" ] || [ -s \"$p\" ] || echo \"$p\";"
+        f" done < {prompts.DELIVERABLES}")
+    return out.strip()
+
+  async def snapshot(self):
+    d = prompts.DELIVERABLES
+    code, out = await self.sh(
+        f"mkdir -p {prompts.HOME}/best && size=$(xargs -d '\\n' du -cb < {d} | tail -1 | cut -f1);"
+        f" [ \"$size\" -le {SNAP_MAX_BYTES} ] && tar -czf {SNAP} -P -T {d} && echo OK", 300)
+    await self.s.log(f"snapshot: {out.strip()[-200:]}")
+    return "OK" in out
+
+  async def restore(self):
+    code, out = await self.sh(f"tar -xzf {SNAP} -P && echo OK", 300)
+    await self.s.log(f"restored best snapshot: {out.strip()[-200:]}")
+
+  async def work(self, first_message, until):
+    """A builder step; hands over to fresh conversations while it needs to."""
+    msgs = [{"role": "system", "content": self.system(prompts.BUILD)},
+            {"role": "user", "content": first_message}]
+    text, reason = await agent.run(self.ctx, msgs, until, final=True)
+    while reason == "handover" and self.time_for(until):
+      await self.s.log("handover to a fresh builder conversation")
+      msgs = [{"role": "system", "content": self.system(prompts.BUILD)},
+              {"role": "user", "content": f"{self.s.instruction}\n\n"
+               + prompts.CONTINUE.format(notes=await self.notes())}]
+      text, reason = await agent.run(self.ctx, msgs, until, final=True)
+    return text, reason
+
+  async def verify(self, until):
+    paths = await self.sh(f"cat {prompts.DELIVERABLES}")
+    msgs = [{"role": "system", "content": self.system(prompts.VERIFY)},
+            {"role": "user", "content": (
+                f"## Task\n{self.s.instruction}\n\n## Deliverable paths\n{paths[1]}\n\n"
+                f"## Notes (may be wrong)\n{await self.notes()}")}]
+    text, reason = await agent.run(self.ctx, msgs, until)
+    if reason in ("wrap_up", "broke") and "VERDICT" not in (text or ""):
+      return "FAIL", text or "(the verifier gave no report)"
+    return verdict.parse(text), text
+
+  async def solve(self):
+    s, b = self.s, self.b
+    await self.sh(f"mkdir -p {prompts.HOME}/build {prompts.HOME}/verify")
+    await self.tb.connect_mcp()
+    await s.log(f"model {agent.MODEL}, effort {agent.EFFORT}, cap {b.cap}")
+
+    # orient
+    msgs = [{"role": "system", "content": self.system(prompts.ORIENT)},
+            {"role": "user", "content": s.instruction}]
+    await agent.run(self.ctx, msgs, b.at(ORIENT_UNTIL))
+
+    # build
+    await self.work(s.instruction, b.at(BUILD_UNTIL))
+    gone = await self.missing()
+    if gone and self.time_for(b.at(STOP_WORK)):
+      await s.log(f"deliverables missing after build: {gone[:500]}")
+      what = (f"The list of deliverable paths, {prompts.DELIVERABLES}, is missing: write it,"
+              " then make sure every file on it exists." if gone == "NO_LIST" else
+              f"These deliverables are still missing or empty; write them first:\n{gone}")
+      await self.work(f"{s.instruction}\n\n{what}\n\n" + await self.notes(),
+                      self.step_until(FIX_LEN))
+
+    # verify -> fix, or snapshot -> optimize
+    has_snap, dirty, opt_rounds, last = False, True, 0, "FAIL"
+    for n in range(MAX_ROUNDS):
+      if not self.time_for(self.step_until(VERIFY_LEN)):
+        break
+      last, report = await self.verify(self.step_until(VERIFY_LEN))
+      dirty = False
+      await s.log(f"round {n + 1}: verifier {last}; {b.summary()}")
+      if last == "PASS":
+        has_snap = await self.snapshot() or has_snap
+        if opt_rounds >= MAX_OPT_ROUNDS:
+          break
+        opt_rounds += 1
+        follow = prompts.OPTIMIZE.format(report=report)
+      else:
+        follow = prompts.FIX.format(report=report)
+      if not self.time_for(self.step_until(FIX_LEN)):
+        break
+      await self.work(f"{s.instruction}\n\n## Notes\n{await self.notes()}\n\n{follow}",
+                      self.step_until(FIX_LEN))
+      dirty = True
+
+    # work after the last verdict is unchecked: check it once more if time allows
+    floor = self.report_until() + MIN_STEP_SEC
+    if dirty and has_snap and self.time_for(floor):
+      left = b.left()
+      until = floor if left is None else max(floor, left - b.at(VERIFY_LEN))
+      last, _ = await self.verify(until)
+      await s.log(f"final check: verifier {last}")
+    if has_snap and last == "FAIL":
+      await self.restore()
+
+    # report
+    msgs = [{"role": "system", "content": self.system(prompts.REPORT)},
+            {"role": "user", "content": f"## Task\n{s.instruction}\n\n## Notes\n{await self.notes()}"}]
+    if not b.money_hard():
+      await agent.run(self.ctx, msgs, self.report_until() / 3, final=True)
+    await s.log(f"done: {b.summary()}")
+    return s.final_message
+
+
+async def solve(session):
+  return await Run(session).solve()
