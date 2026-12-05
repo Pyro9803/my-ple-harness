@@ -8,13 +8,15 @@ PRICES = {
     "gemini-3.8-flash": (0.75, 0.075, 3.75),
     "gemini-3.1-pro": (1.25, 0.3125, 10.00),
     "gemini-4-hydrogen": (1.50, 0.075, 7.50),
+    "gemini-2.5-flash-lite": (0.10, 0.01, 0.40),
     "gemma-4-26b": (0.15, 0.015, 0.60),
+    "gpt-oss-120b": (0.09, 0.09, 0.36),
 }
 FALLBACK_PRICE = (1.25, 0.3125, 10.00)  # unknown model: assume a pro-tier price
 
 
 def price_of(model):
-  name = model.lower().removeprefix("google-cloud/")
+  name = model.lower().split("/", 1)[-1]
   for key, price in PRICES.items():
     if name.startswith(key):
       return price

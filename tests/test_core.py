@@ -16,6 +16,8 @@ def test_cost_flash_matches_first_run():
   c = cost_usd("gemini-3.8-flash", 18_862_209, 264_921, 17_749_922)
   assert 3.0 < c < 3.3
   assert cost_usd("gemma-4-26b", 1_000_000, 1_000_000, 0) == pytest.approx(0.75)
+  assert cost_usd("openai-compatible/gemini-2.5-flash-lite", 1_000_000, 1_000_000, 900_000) == pytest.approx(0.419)
+  assert cost_usd("gemini/gemini-2.5-flash-lite", 1_000_000, 0, 0) == pytest.approx(0.10)
 
 
 def test_unknown_model_priced_conservatively():
