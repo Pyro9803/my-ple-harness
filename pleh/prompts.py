@@ -3,6 +3,7 @@
 HOME = "/tmp/harness"
 NOTES = f"{HOME}/notes.md"
 DELIVERABLES = f"{HOME}/deliverables.txt"
+HANDOVER_FILE = f"{HOME}/handover.md"
 
 COMMON = """You work on an engineering task inside a Linux container with no internet access. Your tools act \
 inside it; bash starts in {workdir}. Use python3 and the libraries already installed (check with pip list before \
@@ -51,7 +52,8 @@ actually applied, citing the real document and clause; cover all of them, invent
 - For written deliverables (memos, reports, narratives), answer every question the task asks explicitly, cite the \
 documents and clauses, show the key numbers, and state assumptions and resolved conflicts.
 - After each run, open the deliverables at their final paths (unpack archives) and check them against \
-## Deliverables. Update ## Status in the notes with what is done, what is not, and the build command.
+## Deliverables. Update ## Status in the notes with what is done, what is not, and the build command, using \
+edit_file on that section only: never rewrite or shorten the rest of the notes, which hold the requirements.
 When done, reply without calling a tool: a short summary of each deliverable and the key results."""
 
 VERIFY = COMMON + """

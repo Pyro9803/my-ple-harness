@@ -29,6 +29,8 @@ python3 scripts/summarize.py ../ple/runs/<run> <label>   # re-summarise an exist
 scripts/view_all.sh [port]         # one Harbor viewer (default :8090) over every run, via symlinks in ../ple/runs/_all
 python3 scripts/dashboard.py       # :8091 table of every trial, newest first: status, last phase, score, cost
                                    # (live cost from the "cost: spent $..." log line agent.run writes every 10 calls)
+                                   # click a task: /trial lists captured deliverables (zip members too) and renders
+                                   # DXF/IFC/STL/OBJ/GLB with three.js (scripts/viewer.html, libraries from CDN)
 ```
 
 The model proxy (`MODEL_PROXY_URL=http://localhost:4000`, from `../ple/local.env`) must be up. Local runs bill the
@@ -44,7 +46,7 @@ flowchart TD
     E[Evaluator] -- task over WebSocket --> S[serve.py / taskbridge]
     S --> O[orchestrator.Run.solve]
     O --> OR[ORIENT<br/>until 90% time left]
-    OR --> B[BUILD<br/>until 55% left]
+    OR --> B[BUILD<br/>until 70% left]
     B --> M{deliverables<br/>missing?}
     M -- yes --> B2[BUILD again<br/>missing files first]
     M -- no --> V
@@ -69,6 +71,8 @@ grade whole output directories.
 
 - `/tmp/harness/notes.md`: written by ORIENT. Sections: Deliverables, Grading, Requirements (R1..., HARD flags),
   Method, Objective, Plan and Status. Builders update Status; the verifier is told the notes may be wrong.
+- `/tmp/harness/handover.md`: a builder's state when it hands over. `Run.notes()` appends it to the notes, which
+  builders only edit in `## Status` (a handover once overwrote 21 KB of requirements with 6 KB of status).
 - `/tmp/harness/deliverables.txt`: one final file path per line. Used for the missing-file check, the snapshot and
   the restore.
 - `/tmp/harness/build/`: the builder's single build script, which regenerates every deliverable from one run.
@@ -91,7 +95,7 @@ sequenceDiagram
         C-->>T: output (clipped to 20k chars)
         T-->>A: tool results (+ minutes / $ left)
     end
-    Note over A: time < until or $ >= 85% cap: WRAP_UP (tool_choice none)<br/>prompt > HANDOVER_TOKENS: save state to notes, reason "handover"
+    Note over A: time < until or $ >= 85% cap: WRAP_UP (tool_choice none)<br/>prompt > HANDOVER_TOKENS (builders only): save state to handover.md, reason "handover"
     A-->>O: (text, reason)
 ```
 

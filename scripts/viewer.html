@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Deliverables · __TITLE__</title>
+<style>
+  body { margin: 0; font: 14px system-ui, sans-serif; color: #1b1b1b; background: #fafafa; display: grid;
+         grid-template-columns: 340px 1fr; height: 100vh; }
+  aside { overflow: auto; padding: 16px; border-right: 1px solid #e5e5e5; background: #fff; }
+  h1 { font-size: 15px; margin: 0 0 4px; } .sub { color: #555; font-size: 12px; margin-bottom: 12px; word-break: break-all; }
+  ul { list-style: none; padding: 0; margin: 0 0 16px; } li { padding: 4px 0; border-bottom: 1px solid #f0f0f0; }
+  li .name { word-break: break-all; } li .acts { white-space: nowrap; float: right; padding-left: 8px; }
+  button, a.btn { font: inherit; font-size: 12px; padding: 2px 8px; border: 1px solid #bbb; border-radius: 4px;
+                  background: #f5f5f5; color: inherit; text-decoration: none; cursor: pointer; }
+  button:focus-visible, a.btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+  #layers label { display: block; font-size: 12px; } #layers .sw { display: inline-block; width: 10px; height: 10px;
+                  margin-right: 6px; border-radius: 2px; vertical-align: middle; }
+  main { position: relative; } #view { width: 100%; height: 100%; display: block; }
+  #status { position: absolute; left: 12px; top: 10px; background: rgba(255,255,255,.9); padding: 4px 8px;
+            border-radius: 4px; font-size: 12px; }
+  #msg { margin: 12px 0; font-size: 12px; color: #444; } pre { white-space: pre-wrap; font-size: 12px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<aside>
+  <h1>__TASK__</h1>
+  <div class="sub">__TRIAL__</div>
+  <ul id="files"></ul>
+  <div id="layers"></div>
+  <div id="msg"></div>
+  <p><a class="btn" href="/">← all runs</a></p>
+</aside>
+<main>
+  <canvas id="view" aria-label="3D view of the selected deliverable"></canvas>
+  <div id="status" role="status">Pick a DXF, IFC, STL, OBJ or GLB file.</div>
+</main>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { STLLoader } from "three/addons/loaders/STLLoader.js";
+import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+const FILES = __FILES__;  // [{label, url, ext}]
+const VIEW3D = new Set(["dxf", "ifc", "stl", "obj", "glb", "gltf"]);
+const status = (t) => { document.getElementById("status").textContent = t; };
+
+const canvas = document.getElementById("view");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf7f7f7);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1e7);
+const controls = new OrbitControls(camera, canvas);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x888888, 2.2));
+const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(1, 2, 3); scene.add(sun);
+let root = new THREE.Group(); scene.add(root);
+
+function resize() {
+  const { clientWidth: w, clientHeight: h } = canvas.parentElement;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize); resize();
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+
+function fit(obj, topDown) {
+  const box = new THREE.Box3().setFromObject(obj);
+  if (box.isEmpty()) return;
+  const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2 || 1;
+  camera.near = r / 1000; camera.far = r * 100; camera.updateProjectionMatrix();
+  controls.target.copy(c);
+  camera.position.copy(c).add(topDown ? new THREE.Vector3(0, 0, r * 2.2) : new THREE.Vector3(r * 1.4, -r * 1.4, r * 1.2));
+  camera.up.set(0, topDown ? 1 : 0, topDown ? 0 : 1);
+  controls.update();
+}
+
+function reset() {
+  scene.remove(root); root.traverse((o) => { o.geometry?.dispose(); });
+  root = new THREE.Group(); scene.add(root);
+  document.getElementById("layers").innerHTML = ""; document.getElementById("msg").textContent = "";
+}
+
+const hue = (s) => { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return (h % 360) / 360; };
+
+async function loadDXF(buf) {
+  const { default: DxfParser } = await import("https://esm.sh/dxf-parser@1.1.2");
+  const dxf = new DxfParser().parseSync(new TextDecoder().decode(buf));
+  const byLayer = new Map(), skipped = {};
+  const seg = (layer, a, b) => {
+    if (!byLayer.has(layer)) byLayer.set(layer, []);
+    byLayer.get(layer).push(a.x, a.y, a.z || 0, b.x, b.y, b.z || 0);
+  };
+  const arc = (layer, c, r, a0, a1) => {
+    if (a1 <= a0) a1 += Math.PI * 2;
+    const n = Math.max(8, Math.ceil((a1 - a0) / (Math.PI / 32)));
+    for (let i = 0; i < n; i++) {
+      const t0 = a0 + (a1 - a0) * i / n, t1 = a0 + (a1 - a0) * (i + 1) / n;
+      seg(layer, { x: c.x + r * Math.cos(t0), y: c.y + r * Math.sin(t0), z: c.z },
+                 { x: c.x + r * Math.cos(t1), y: c.y + r * Math.sin(t1), z: c.z });
+    }
+  };
+  const walk = (entities, off) => {
+    for (const e of entities || []) {
+      const L = e.layer || "0", o = (p) => ({ x: p.x + off.x, y: p.y + off.y, z: (p.z || 0) + off.z });
+      if ((e.type === "LINE" || e.type === "LWPOLYLINE" || e.type === "POLYLINE") && e.vertices) {
+        const v = e.vertices.map(o);
+        for (let i = 0; i + 1 < v.length; i++) seg(L, v[i], v[i + 1]);
+        if (e.shape && v.length > 2) seg(L, v[v.length - 1], v[0]);
+      } else if (e.type === "CIRCLE") arc(L, o(e.center), e.radius, 0, Math.PI * 2);
+      else if (e.type === "ARC") arc(L, o(e.center), e.radius, e.startAngle, e.endAngle);
+      else if (e.type === "INSERT" && dxf.blocks?.[e.name]) walk(dxf.blocks[e.name].entities, o(e.position || { x: 0, y: 0 }));
+      else skipped[e.type] = (skipped[e.type] || 0) + 1;  // shortcut: TEXT, HATCH, scaled/rotated INSERTs not drawn
+    }
+  };
+  walk(dxf.entities, { x: 0, y: 0, z: 0 });
+  const panel = document.getElementById("layers");
+  panel.innerHTML = "<b>Layers</b>";
+  for (const [layer, pts] of [...byLayer].sort()) {
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+    const color = new THREE.Color().setHSL(hue(layer), 0.7, 0.4);
+    const lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color })); root.add(lines);
+    const label = document.createElement("label");
+    label.innerHTML = `<input type="checkbox" checked> <span class="sw" style="background:#${color.getHexString()}"></span>${layer} (${pts.length / 6})`;
+    label.querySelector("input").onchange = (ev) => { lines.visible = ev.target.checked; };
+    panel.append(label);
+  }
+  const sk = Object.entries(skipped).map(([k, v]) => `${k} ${v}`).join(", ");
+  document.getElementById("msg").textContent = sk ? `Not drawn: ${sk}` : "";
+  fit(root, true);
+  return `${byLayer.size} layers`;
+}
+
+async function loadIFC(buf) {
+  const WebIFC = await import("https://esm.sh/web-ifc@0.0.57");
+  const api = new WebIFC.IfcAPI();
+  api.SetWasmPath("https://unpkg.com/web-ifc@0.0.57/", true);
+  await api.Init();
+  const model = api.OpenModel(new Uint8Array(buf));
+  const mats = new Map(); let count = 0;
+  api.StreamAllMeshes(model, (mesh) => {
+    const placed = mesh.geometries;
+    for (let i = 0; i < placed.size(); i++) {
+      const pg = placed.get(i), geo = api.GetGeometry(model, pg.geometryExpressID);
+      const v = api.GetVertexArray(geo.GetVertexData(), geo.GetVertexDataSize());
+      const idx = api.GetIndexArray(geo.GetIndexData(), geo.GetIndexDataSize());
+      const pos = new Float32Array(v.length / 2), nrm = new Float32Array(v.length / 2);
+      for (let k = 0, j = 0; k < v.length; k += 6, j += 3) {
+        pos[j] = v[k]; pos[j + 1] = v[k + 1]; pos[j + 2] = v[k + 2];
+        nrm[j] = v[k + 3]; nrm[j + 1] = v[k + 4]; nrm[j + 2] = v[k + 5];
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      g.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
+      g.setIndex(new THREE.BufferAttribute(idx, 1));
+      const c = pg.color, key = `${c.x},${c.y},${c.z},${c.w}`;
+      if (!mats.has(key)) mats.set(key, new THREE.MeshLambertMaterial({
+        color: new THREE.Color(c.x, c.y, c.z), transparent: c.w < 1, opacity: c.w, side: THREE.DoubleSide }));
+      const m = new THREE.Mesh(g, mats.get(key));
+      m.matrix.fromArray(pg.flatTransformation); m.matrixAutoUpdate = false;
+      root.add(m); count++;
+      geo.delete();
+    }
+  });
+  api.CloseModel(model);
+  root.rotation.x = Math.PI / 2;  // IFC meshes come Y-up; the viewer is Z-up
+  root.updateMatrixWorld(true);
+  fit(root, false);
+  return `${count} meshes`;
+}
+
+async function loadMesh(ext, buf) {
+  let obj;
+  if (ext === "stl") obj = new THREE.Mesh(new STLLoader().parse(buf), new THREE.MeshLambertMaterial({ color: 0x8899aa }));
+  else if (ext === "obj") obj = new OBJLoader().parse(new TextDecoder().decode(buf));
+  else obj = (await new GLTFLoader().parseAsync(buf, "")).scene;
+  root.add(obj); fit(root, false);
+  return ext.toUpperCase();
+}
+
+async function show(f) {
+  reset(); status(`Loading ${f.label} …`);
+  try {
+    const buf = await (await fetch(f.url)).arrayBuffer();
+    const what = f.ext === "dxf" ? await loadDXF(buf) : f.ext === "ifc" ? await loadIFC(buf) : await loadMesh(f.ext, buf);
+    status(`${f.label}: ${what}. Drag to orbit, right-drag to pan, scroll to zoom.`);
+  } catch (err) {
+    status(`Could not show ${f.label}: ${err.message || err}`);
+  }
+}
+
+const list = document.getElementById("files");
+for (const f of FILES) {
+  const li = document.createElement("li");
+  li.innerHTML = `<span class="acts"></span><span class="name"></span>`;
+  li.querySelector(".name").textContent = f.label;
+  const acts = li.querySelector(".acts");
+  if (VIEW3D.has(f.ext)) {
+    const b = document.createElement("button"); b.textContent = "View"; b.onclick = () => show(f); acts.append(b, " ");
+  }
+  const a = document.createElement("a"); a.className = "btn"; a.href = f.url; a.target = "_blank"; a.rel = "noopener";
+  a.textContent = "Open"; acts.append(a);
+  list.append(li);
+}
+if (!FILES.length) list.innerHTML = "<li>No captured deliverables for this trial yet.</li>";
+const first = FILES.find((f) => VIEW3D.has(f.ext));
+if (first) show(first);
+</script>
+</body>
+</html>

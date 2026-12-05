@@ -6,6 +6,8 @@ import re
 
 import openai
 
+from .prompts import HANDOVER_FILE
+
 MODEL = os.environ.get("MODEL_NAME", "")
 MAX_EFFORT_MODELS = ("claude", "glm", "gpt-6", "deepseek-v4")
 EFFORT = os.environ.get("REASONING_EFFORT") or (
@@ -28,8 +30,8 @@ WRAP_UP = {"role": "user", "content": "Time or budget for this step is up. Do no
            " call tools. Reply now with your answer."}
 HANDOVER = {"role": "user", "content": "This conversation is getting long. Write"
             " everything the next step needs to carry on (state, decisions, what is"
-            " left to do, the build script path) into the notes file now, then reply"
-            " with a short summary."}
+            f" left to do, the build script path) into {HANDOVER_FILE} now (overwrite"
+            " it; leave the notes file as it is), then reply with a short summary."}
 
 # The evaluator sets OPENAI_BASE_URL and OPENAI_API_KEY. A max-effort answer can
 # take many minutes before its first byte, so the timeout matches the egress

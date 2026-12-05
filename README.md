@@ -6,13 +6,14 @@ file in the task container (`/tmp/harness/notes.md`).
 | Phase | Role | Ends when this share of the time is left |
 |---|---|---|
 | Orient | read every document; write deliverables, grading rules, requirement matrix, method, plan to the notes | 90% |
-| Build | one build script writes every deliverable; a complete version early | 55% |
+| Build | one build script writes every deliverable; a complete version early | 70% |
 | Verify → fix | independent verifier recomputes; `VERDICT: FAIL` sends its issues back to a builder | 15% |
 | Verify → optimize | `VERDICT: PASS` snapshots the deliverables, then a builder improves the objective (max 3 rounds) | 15% |
 | Final check | unchecked work after the last PASS is verified once; a FAIL restores the snapshot | |
 | Report | writes the final message from the delivered files | 60 s |
 
-A builder whose prompt passes `HANDOVER_TOKENS` (250k) saves its state to the notes and continues in a fresh
+A builder whose prompt passes `HANDOVER_TOKENS` (250k) saves its state to `/tmp/harness/handover.md` (never
+over the notes) and continues in a fresh
 conversation. Each step reports usage; `COST_CAP_USD` (set in `submission.yaml` `env:` for local runs only) makes
 every step wrap up at 85% of the cap and stops model calls at 100%.
 

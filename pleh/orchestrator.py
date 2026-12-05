@@ -11,7 +11,7 @@ from .tools import Toolbox, clip
 
 # shares of the total time: a phase wraps up when this share is left
 ORIENT_UNTIL = 0.90
-BUILD_UNTIL = 0.55
+BUILD_UNTIL = 0.70  # build ends by ~1.8 h of 6 h, so verify/fix rounds start sooner
 STOP_WORK = 0.15  # verify/fix/optimize stop here; the rest finishes and reports
 VERIFY_LEN, FIX_LEN = 0.08, 0.12  # longest single step, as shares of the total
 MIN_STEP_SEC = 180
@@ -62,11 +62,19 @@ class Run:
     except taskbridge.TaskError as exc:
       return -1, str(exc)
 
-  async def notes(self):
+  async def read(self, path):
     try:
-      return clip((await self.s.read_file(prompts.NOTES)).decode("utf-8", "replace"), 60_000)
+      return (await self.s.read_file(path)).decode("utf-8", "replace")
     except taskbridge.TaskError:
-      return "(no notes file yet)"
+      return ""
+
+  async def notes(self):
+    """The notes, plus the latest handover state when a builder wrote one."""
+    notes = await self.read(prompts.NOTES) or "(no notes file yet)"
+    hand = await self.read(prompts.HANDOVER_FILE)
+    if hand:
+      notes += f"\n\n## Handover from the previous builder ({prompts.HANDOVER_FILE})\n{hand}"
+    return clip(notes, 60_000)
 
   async def missing(self):
     code, out = await self.sh(
@@ -123,7 +131,7 @@ class Run:
     await agent.run(self.ctx, msgs, b.at(ORIENT_UNTIL))
 
     # build
-    await self.work(s.instruction, b.at(BUILD_UNTIL))
+    await self.work(f"{s.instruction}\n\n## Notes\n{await self.notes()}", b.at(BUILD_UNTIL))
     gone = await self.missing()
     if gone and self.time_for(b.at(STOP_WORK)):
       await s.log(f"deliverables missing after build: {gone[:500]}")

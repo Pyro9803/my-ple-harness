@@ -12,6 +12,8 @@ import json
 import os
 import re
 import sys
+import zipfile
+from urllib.parse import parse_qs, quote, urlparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -82,6 +84,7 @@ def trial_row(trial: Path, runs: Path):
   end = finished or dt.datetime.now().astimezone()
   return {
       "run": str(trial.relative_to(runs)).split("/")[0], "task": trial.name.split("__")[0],
+      "rel": str(trial.relative_to(runs)),
       "trial": str(trial), "started": started, "elapsed_min": (end - started).total_seconds() / 60,
       "status": status, "score": score, "usd": usd, "source": source,
       "tin": tin, "tcache": tcache, "tout": tout,
@@ -114,7 +117,8 @@ def page(runs: Path):
     score = "-" if r["score"] is None else f"{r['score']:.3f}"
     body.append(
         f"<tr class='{cls}'><td>{r['started']:%m-%d %H:%M}</td><td>{html.escape(r['run'])}</td>"
-        f"<td title='{html.escape(r['trial'])}'>{html.escape(r['task'])}</td>"
+        f"<td title='{html.escape(r['trial'])}'><a href='/trial?t={quote(r['rel'])}'>"
+        f"{html.escape(r['task'])}</a></td>"
         f"<td>{html.escape(r['status'])}</td><td>{html.escape(r['phase'])}</td>"
         f"<td class='n'>{r['elapsed_min']:.0f} min</td><td class='n'>{score}</td>"
         f"<td class='n'>{usd}</td><td class='n'>{fmt_tok(r['tin'])}</td>"
@@ -132,10 +136,67 @@ tr.run td{{background:#eef6ff}} tr.err td{{background:#fff0f0}}
 </style></head><body>
 <h1>PLE dev runs</h1>
 <div class="sum">{len(rows)} trials · {running} running · mean score {mean} · total spend ${spent:.2f}
- · * = live estimate · refreshes every 15 s · {html.escape(str(runs))}</div>
+ · * = live estimate · click a task to view its deliverables (DXF/IFC in 3D) · refreshes every 15 s · {html.escape(str(runs))}</div>
 <table><thead><tr><th>Started</th><th>Run</th><th>Task</th><th>Status</th><th>Last phase</th>
 <th class='n'>Elapsed</th><th class='n'>Score</th><th class='n'>Cost</th><th class='n'>In</th><th class='n'>Cached</th><th class='n'>Out</th></tr></thead>
 <tbody>{''.join(body) or '<tr><td colspan=11>no trials yet</td></tr>'}</tbody></table></body></html>"""
+
+
+VIEWER = Path(__file__).with_name("viewer.html")
+CTYPES = {"pdf": "application/pdf", "md": "text/plain; charset=utf-8", "txt": "text/plain; charset=utf-8",
+          "json": "application/json", "csv": "text/plain; charset=utf-8", "py": "text/plain; charset=utf-8",
+          "html": "text/plain; charset=utf-8"}  # html as text: never run a deliverable's scripts here
+
+
+def inside(base: Path, rel: str) -> Path:
+  """Resolves `rel` under `base`; raises ValueError if it escapes."""
+  p = (base / rel).resolve()
+  if p != base and base not in p.parents:
+    raise ValueError("path outside the runs folder")
+  return p
+
+
+def deliverables(trial: Path):
+  """Captured deliverable files of a trial, with members of zip files listed too."""
+  root = trial / "deliverables" / "files"
+  out = []
+  for f in sorted(p for p in root.rglob("*") if p.is_file()) if root.is_dir() else []:
+    rel = str(f.relative_to(root))
+    out.append({"label": rel.split("/")[-1], "f": rel, "m": ""})
+    if f.suffix.lower() == ".zip":
+      try:
+        with zipfile.ZipFile(f) as z:
+          out += [{"label": f"{f.name} › {n}", "f": rel, "m": n} for n in z.namelist() if not n.endswith("/")]
+      except zipfile.BadZipFile:
+        pass
+  if (trial / "deliverables" / "final_message.md").is_file():
+    out.append({"label": "final_message.md", "f": "../final_message.md", "m": ""})
+  return out
+
+
+def trial_page(runs: Path, rel: str):
+  trial = inside(runs, rel)
+  files = [{"label": d["label"], "ext": d["label"].rsplit(".", 1)[-1].lower() if "." in d["label"] else "",
+            "url": f"/raw?t={quote(rel)}&f={quote(d['f'])}&m={quote(d['m'])}"} for d in deliverables(trial)]
+  task = trial.name.split("__")[0]
+  return (VIEWER.read_text()
+          .replace("__TITLE__", html.escape(task)).replace("__TASK__", html.escape(task))
+          .replace("__TRIAL__", html.escape(rel))
+          .replace("__FILES__", json.dumps(files).replace("</", "<\\/")))
+
+
+def raw_file(runs: Path, rel: str, f: str, member: str):
+  base = inside(runs, rel) / "deliverables"
+  path = inside(base, f"files/{f}")
+  if member:
+    with zipfile.ZipFile(path) as z:
+      if member not in z.namelist():
+        raise ValueError("no such zip member")
+      data, name = z.read(member), member
+  else:
+    data, name = path.read_bytes(), path.name
+  ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+  return data, CTYPES.get(ext, "application/octet-stream")
 
 
 def main():
@@ -147,11 +208,20 @@ def main():
 
   class H(BaseHTTPRequestHandler):
     def do_GET(self):
-      if self.path == "/api":
-        data = json.dumps(scan(runs), default=str).encode()
-        ctype = "application/json"
-      else:
-        data, ctype = page(runs).encode(), "text/html; charset=utf-8"
+      url = urlparse(self.path)
+      q = {k: v[0] for k, v in parse_qs(url.query).items()}
+      try:
+        if url.path == "/api":
+          data, ctype = json.dumps(scan(runs), default=str).encode(), "application/json"
+        elif url.path == "/trial":
+          data, ctype = trial_page(runs, q["t"]).encode(), "text/html; charset=utf-8"
+        elif url.path == "/raw":
+          data, ctype = raw_file(runs, q["t"], q["f"], q.get("m", ""))
+        else:
+          data, ctype = page(runs).encode(), "text/html; charset=utf-8"
+      except (KeyError, ValueError, OSError, zipfile.BadZipFile) as exc:
+        self.send_error(404, str(exc))
+        return
       self.send_response(200)
       self.send_header("Content-Type", ctype)
       self.send_header("Content-Length", str(len(data)))
