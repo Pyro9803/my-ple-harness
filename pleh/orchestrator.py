@@ -1,5 +1,6 @@
 """Phases: orient -> build -> (verify -> fix | snapshot + optimize)* -> report."""
 
+import contextlib
 import os
 import shlex
 
@@ -76,6 +77,25 @@ class Run:
       notes += f"\n\n## Handover from the previous builder ({prompts.HANDOVER_FILE})\n{hand}"
     return clip(notes, 60_000)
 
+  async def dump(self, label, text):
+    """Logs `text` whole, in chunks under the 20k-character log limit, so a run can be traced afterwards."""
+    text = text or "(empty)"
+    parts = [text[i:i + 19_000] for i in range(0, len(text), 19_000)]
+    for i, part in enumerate(parts, 1):
+      await self.s.log(f"=== {label} ({i}/{len(parts)}) ===\n{part}")
+
+  async def trace(self):
+    """Logs the team's shared files: they live in the task container and vanish with it."""
+    with contextlib.suppress(Exception):
+      await self.dump("notes", await self.read(prompts.NOTES))
+      await self.dump("handover", await self.read(prompts.HANDOVER_FILE))
+      _, out = await self.sh(
+          f"cat {prompts.DELIVERABLES}; echo '--- sizes (missing = not on disk)';"
+          f" while IFS= read -r p; do [ -z \"$p\" ] && continue; ls -l \"$p\" 2>/dev/null || echo \"missing $p\";"
+          f" done < {prompts.DELIVERABLES}; echo '--- scratch'; find {prompts.HOME} -type f -size -50M"
+          f" -not -path '*/verify/unpacked/*' | head -200 | xargs -r ls -l")
+      await self.dump("deliverables and scratch files", out)
+
   async def missing(self):
     code, out = await self.sh(
         f"test -s {prompts.DELIVERABLES} || {{ echo NO_LIST; exit; }};"
@@ -149,6 +169,7 @@ class Run:
       last, report = await self.verify(self.step_until(VERIFY_LEN))
       dirty = False
       await s.log(f"round {n + 1}: verifier {last}; {b.summary()}")
+      await self.dump(f"round {n + 1} verifier report", report)
       if last == "PASS":
         has_snap = await self.snapshot() or has_snap
         if opt_rounds >= MAX_OPT_ROUNDS:
@@ -168,13 +189,15 @@ class Run:
     if dirty and has_snap and self.time_for(floor):
       left = b.left()
       until = floor if left is None else max(floor, left - b.at(VERIFY_LEN))
-      last, _ = await self.verify(until)
+      last, report = await self.verify(until)
       dirty = False
       await s.log(f"final check: verifier {last}")
+      await self.dump("final check verifier report", report)
     # unverified work (no time or money left for the final check) never beats a PASS
     if has_snap and (dirty or last == "FAIL"):
       await self.restore()
 
+    await self.trace()  # before the report: the deliverables are final and the final message must not be late
     # report
     msgs = [{"role": "system", "content": self.system(prompts.REPORT)},
             {"role": "user", "content": f"## Task\n{s.instruction}\n\n## Notes\n{await self.notes()}"}]
@@ -185,4 +208,9 @@ class Run:
 
 
 async def solve(session):
-  return await Run(session).solve()
+  run = Run(session)
+  try:
+    return await run.solve()
+  except BaseException:
+    await run.trace()  # solve() traces before its report; this covers a crash before that
+    raise

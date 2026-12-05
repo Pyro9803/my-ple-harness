@@ -144,3 +144,11 @@ def test_flow_restores_when_optimize_is_left_unverified(monkeypatch):
 def test_flow_keeps_optimized_work_that_passes_the_final_check(monkeypatch):
   s, roles = run_flow(["PASS"] * 20, monkeypatch, step_sec=1500)
   assert not any("tar -xzf" in c for c in s.cmds)
+
+
+def test_dump_chunks_under_log_limit():
+  s = FakeSession()
+  run = orchestrator.Run(s)
+  asyncio.run(run.dump("notes", "x" * 40_000))
+  assert len(s.logs) == 3 and all(len(t) <= 20_000 for t in s.logs)
+  assert s.logs[0].startswith("=== notes (1/3) ===")

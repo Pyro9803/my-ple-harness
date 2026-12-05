@@ -78,6 +78,10 @@ grade whole output directories.
 - `/tmp/harness/build/`: the builder's single build script, which regenerates every deliverable from one run.
 - `/tmp/harness/verify/`: the verifier's own scripts and unpacked copies.
 
+These files vanish with the container, so `Run.trace` logs the notes, the handover, the deliverable list with sizes and
+a listing of the scratch files before the report (or on a crash), and every verifier report is logged whole. Read them
+in the trial's `agent/my-ple-harness.txt` (`=== notes (1/2) ===` sections).
+
 ```mermaid
 sequenceDiagram
     participant O as orchestrator
