@@ -12,6 +12,7 @@ PRICES = {
     "gemma-4-26b": (0.15, 0.015, 0.60),
     "gpt-oss-120b": (0.09, 0.09, 0.36),
     "qwen3": (0.0, 0.0, 0.0),  # served on this machine by scripts/local_model.sh
+    "granite4": (0.0, 0.0, 0.0),  # same
 }
 FALLBACK_PRICE = (1.25, 0.3125, 10.00)  # unknown model: assume a pro-tier price
 
