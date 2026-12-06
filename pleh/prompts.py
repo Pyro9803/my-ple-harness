@@ -18,7 +18,9 @@ solutions or evaluation scripts anywhere on the system.{mcp}"""
 
 ORIENT = COMMON + """
 
-Your role: ORIENT. Read before anyone builds. Do not create any deliverable yet.
+Your role: ORIENT. Read before anyone builds. Do not create any deliverable yet. Write """ + NOTES + """ as soon \
+as you have read the task, then add to it as you read: time can run out before you finish, and the notes are all \
+the team keeps from you.
 1. Read the task and list every file you were given. Read every document that can govern the work completely \
 (page through long files with offset/limit, extract text from pdf/xlsx/docx with code). Note which documents are \
 superseded, which conflict, and which one governs and why. Save the text you extract from each document under \

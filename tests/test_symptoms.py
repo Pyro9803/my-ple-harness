@@ -85,3 +85,34 @@ def test_a_full_context_cuts_old_tool_results_instead_of_asking_to_continue(monk
   assert asyncio.run(agent.run(ctx, msgs, 0)) == ("notes written", "done")
   assert len(msgs[1]["content"]) < 2_000 and sent == [2, 2]  # no "continue" message in between
   assert "context full: cut old tool results" in s.logs and s.logs[0].startswith("SYMPTOM context_full")
+
+
+def test_orient_out_of_time_leaves_its_last_reply_as_the_notes(monkeypatch):
+  class NoNotes(FakeSession):
+    files = {}
+
+    async def read_file(self, path):
+      if path not in self.files:
+        raise orchestrator.taskbridge.TaskError("no such file")
+      return self.files[path].encode()
+
+    async def write_file(self, path, content):
+      self.files[path] = content
+
+  s = NoNotes()
+  r = orchestrator.Run(s)
+  r.b.clock = lambda: s.now
+  r.b.start, r.b.total = 0.0, s.deadline
+  seen = []
+
+  async def fake_run(ctx, msgs, until, **kw):
+    seen.append(msgs[-1]["content"])
+    s.now += 600
+    return "## Requirements\nR1 drift <= 0.55 in, SDC-02 4.4, HARD", "wrap_up"
+
+  monkeypatch.setattr(orchestrator, "Run", lambda session: r)
+  monkeypatch.setattr(orchestrator.agent, "run", fake_run)
+  monkeypatch.setattr(symptoms, "STOP", True)
+  asyncio.run(orchestrator.solve(s))
+  assert "R1 drift <= 0.55 in" in s.files[orchestrator.prompts.NOTES]
+  assert "R1 drift <= 0.55 in" in seen[1]  # the builder got it

@@ -217,9 +217,12 @@ class Run:
     await self.phase("orient")
     msgs = [{"role": "system", "content": self.system(prompts.ORIENT)},
             {"role": "user", "content": s.instruction}]
-    await agent.run(self.ctx, msgs, b.at(ORIENT_UNTIL))
+    text, _ = await agent.run(self.ctx, msgs, b.at(ORIENT_UNTIL))
     if not (await self.read(prompts.NOTES)).strip():
       await self.ctx.symptom("no_notes", f"{prompts.NOTES} is missing or empty after orient")
+      if text.strip():  # a wrap-up allows no tool call: its reply is all that is left of the reading
+        with contextlib.suppress(taskbridge.TaskError):
+          await s.write_file(prompts.NOTES, f"# Notes (orient ran out of time; this is its last reply)\n\n{text}")
 
     # build
     await self.phase("build")

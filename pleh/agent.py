@@ -184,6 +184,7 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
       if message.content:
         messages.append(turn)
       if wrap_up or (message.content and not cut) or nudges == MAX_NUDGES:
+        await s.log(f"step ends ({reason}): {' '.join(text.split())[:400] or '(no text)'}")
         if m := GAVE_UP.search(text):
           await ctx.symptom("gave_up", text[max(0, m.start() - 80):m.end() + 120])
         return text, reason
