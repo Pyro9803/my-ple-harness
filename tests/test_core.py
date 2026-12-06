@@ -97,7 +97,7 @@ def run_flow(verdicts, monkeypatch, step_sec=600, after_optimize=None):
   r.b.start, r.b.total = 0.0, s.deadline
   seq, roles = iter(verdicts), []
 
-  async def fake_run(ctx, msgs, until, final=False, handover=False):
+  async def fake_run(ctx, msgs, until, final=False, handover=False, **kw):
     role = msgs[0]["content"].split("Your role: ")[1].split(".")[0]
     roles.append(role)
     s.now = max(s.now + step_sec, 0)
@@ -158,7 +158,7 @@ def test_cut_short_verifier_never_passes(monkeypatch):
   s = FakeSession()
   r = orchestrator.Run(s)
 
-  async def fake_run(ctx, msgs, until, final=False, handover=False):
+  async def fake_run(ctx, msgs, until, final=False, handover=False, **kw):
     return "looked at half of it\nVERDICT: PASS", "wrap_up"
 
   monkeypatch.setattr(orchestrator.agent, "run", fake_run)
@@ -174,7 +174,7 @@ def test_handover_keeps_the_step_instructions(monkeypatch):
   r.b.start, r.b.total, r.b.deadline = 0.0, 21600, 21600
   seen = []
 
-  async def fake_run(ctx, msgs, until, final=False, handover=False):
+  async def fake_run(ctx, msgs, until, final=False, handover=False, **kw):
     seen.append(msgs[1]["content"])
     return "saved", "handover" if len(seen) == 1 else "done"
 
@@ -193,3 +193,28 @@ def test_no_verify_without_room_to_finish():
   assert not r.verify_room(r.step_until(orchestrator.VERIFY_LEN))
   s.now = 21600 - 8000
   assert r.verify_room(r.step_until(orchestrator.VERIFY_LEN))
+
+
+def test_rescue_writes_missing_deliverables_past_the_soft_cap(monkeypatch):
+  s = FakeSession()
+  monkeypatch.setattr(orchestrator.agent, "MODEL", "gemini-3.8-flash")
+  r = orchestrator.Run(s)
+  r.b.clock = lambda: s.now
+  r.b.start, r.b.total, r.b.deadline, r.b.cap = 0.0, 21600, 21600, 2.0
+  calls = []
+
+  async def fake_run(ctx, msgs, until, final=False, handover=False, **kw):
+    calls.append((msgs[1]["content"], kw.get("past_soft_cap", False)))
+    s.now += 300
+    r.b.spent = 1.8  # the soft cap ($1.70) is hit during the first step
+    return "ok", "done"
+
+  async def missing():
+    return "/out/submission.zip"
+
+  monkeypatch.setattr(orchestrator.agent, "run", fake_run)
+  monkeypatch.setattr(r, "missing", missing)
+  asyncio.run(r.solve())
+  rescue = [c for c in calls if "almost out" in c[0]]
+  assert len(rescue) == 1 and rescue[0][1] and "/out/submission.zip" in rescue[0][0]
+  assert any("rescue: deliverables missing" in t for t in s.logs)

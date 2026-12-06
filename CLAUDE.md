@@ -62,9 +62,12 @@ flowchart TD
     V -. "10% time left, no room for a full verify,<br/>money soft cap, or 8 rounds" .-> FC{unchecked work<br/>after a snapshot?}
     FC -- yes --> FV[final VERIFY]
     FV -- FAIL --> RS[restore snapshot]
-    FV -- PASS --> R
-    FC -- no --> R
-    RS --> R[REPORT<br/>writes final_message]
+    FV -- PASS --> MS
+    FC -- no --> MS
+    RS --> MS{deliverables<br/>still missing?}
+    MS -- yes --> RE[RESCUE builder<br/>past the money soft cap]
+    RE --> R[REPORT<br/>writes final_message]
+    MS -- no --> R
     R --> E
 ```
 
@@ -118,6 +121,9 @@ Things that span files:
   container. Prices are in `pleh/budget.py`; an unknown model is priced at the pro tier. **Remove `COST_CAP_USD`
   before the final dev-set run that produces `artifacts/`**: the contest's models are sponsored and only the 6-hour
   limit applies there.
+- **Rescue.** A missing deliverable scores zero (v3 lost two tasks this way at the $2 cap). Before the report,
+  missing files get one builder step that may spend the money between the soft and the hard cap.
+- **Dev time limit.** `TIME_LIMIT_SEC` (submission.yaml `env:`, dev only) shortens the run; phase shares stay.
 - **Handover.** `agent.run` returns `reason="handover"` once the prompt grows past 250k tokens. `Run.work` then
   restarts the builder with `CONTINUE` + the notes.
 - **Verdict.** Only an explicit last `VERDICT: PASS|FAIL` line counts (`pleh/verdict.py`). An empty or unclear

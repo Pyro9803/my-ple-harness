@@ -10,6 +10,7 @@ file in the task container (`/tmp/harness/notes.md`).
 | Verify → fix | independent verifier recomputes; `VERDICT: FAIL` (or an audit cut short) sends its issues back to a builder | 10% |
 | Verify → optimize | `VERDICT: PASS` snapshots the deliverables, then a builder improves the objective (max 3 rounds) | 10% |
 | Final check | unchecked work after the last PASS is verified once; a FAIL restores the snapshot | |
+| Rescue | deliverables still missing get one last builder step, past the money soft cap | |
 | Report | writes the final message from the delivered files | 60 s |
 
 A builder whose prompt passes `HANDOVER_TOKENS` (250k) saves its state to `/tmp/harness/handover.md` (never

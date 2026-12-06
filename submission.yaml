@@ -17,7 +17,11 @@ name: my-ple-harness
 # gemini-2.5-flash-lite is not available on this project. Before the final artifacts/ run:
 #   1) set model_api to the model chosen for the entry
 #   2) remove COST_CAP_USD
-model_api: google-cloud/gemini-3.8-flash
+# LOCAL PLUMBING MODE (free, not for scores): qwen3:4b served by scripts/local_model.sh; dev3.sh passes
+# --model-base-url. Back to dev on flash: model_api google-cloud/gemini-3.8-flash, drop model_base_url and the
+# four local env lines below.
+model_api: openai-compatible/qwen3:4b
+model_base_url: https://llm.example.org/v1
 install: >-
   uv venv --python 3.12 /opt/harness/venv
   && uv pip install --python /opt/harness/venv/bin/python -r {src}/requirements.txt
@@ -25,3 +29,7 @@ serve: /opt/harness/venv/bin/python {src}/serve.py
 env:
   # local dev only: remove before the final dev-set run that produces artifacts/
   COST_CAP_USD: "2"
+  HANDOVER_TOKENS: "22000"  # local: 32k context
+  MAX_OUTPUT_TOKENS: "6000"  # local
+  CALL_TIMEOUT_SEC: "900"  # local: ~19 tokens/s
+  TIME_LIMIT_SEC: "5400"  # local: 1.5 h instead of 6 h on the laptop GPU

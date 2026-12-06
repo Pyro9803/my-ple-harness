@@ -3,6 +3,7 @@
 import contextlib
 import os
 import shlex
+import time
 
 import taskbridge
 
@@ -35,7 +36,11 @@ class Run:
 
   def __init__(self, session):
     self.s = session
-    self.b = Budget(agent.MODEL, session.deadline, cap_from_env())
+    deadline = session.deadline
+    limit = float(os.environ.get("TIME_LIMIT_SEC") or 0)  # dev only: a shorter run with the same phase shares
+    if limit > 0 and deadline is not None:
+      deadline = min(deadline, time.monotonic() + limit)
+    self.b = Budget(agent.MODEL, deadline, cap_from_env())
     self.tb = Toolbox(session)
     self.ctx = agent.Ctx(session, self.b, self.tb)
 
@@ -120,18 +125,23 @@ class Run:
     code, out = await self.sh(f"tar -xzf {SNAP} -P && echo OK", 300)
     await self.s.log(f"restored best snapshot: {out.strip()[-200:]}")
 
-  async def work(self, until, follow=""):
+  def missing_note(self, gone):
+    return (f"The list of deliverable paths, {prompts.DELIVERABLES}, is missing: write it, then make sure every"
+            " file on it exists." if gone == "NO_LIST" else
+            f"These deliverables are still missing or empty; write them first:\n{gone}")
+
+  async def work(self, until, follow="", past_soft_cap=False):
     """A builder step on the task, the notes and `follow`; hands over to fresh conversations while it needs to."""
     ask = f"\n\n{follow}" if follow else ""
     msgs = [{"role": "system", "content": self.system(prompts.BUILD)},
             {"role": "user", "content": f"{self.s.instruction}\n\n## Notes\n{await self.notes()}{ask}"}]
-    text, reason = await agent.run(self.ctx, msgs, until, final=True, handover=True)
+    text, reason = await agent.run(self.ctx, msgs, until, final=True, handover=True, past_soft_cap=past_soft_cap)
     while reason == "handover" and self.time_for(until):
       await self.s.log("handover to a fresh builder conversation")
       msgs = [{"role": "system", "content": self.system(prompts.BUILD)},
               {"role": "user", "content": f"{self.s.instruction}\n\n"
                + prompts.CONTINUE.format(notes=await self.notes()) + ask}]
-      text, reason = await agent.run(self.ctx, msgs, until, final=True, handover=True)
+      text, reason = await agent.run(self.ctx, msgs, until, final=True, handover=True, past_soft_cap=past_soft_cap)
     await self.sh(f"rm -f {prompts.HANDOVER_FILE}")  # its state is stale once this step ends
     return text, reason
 
@@ -165,10 +175,7 @@ class Run:
     gone = await self.missing()
     if gone and self.time_for(b.at(STOP_WORK)):
       await s.log(f"deliverables missing after build: {gone[:500]}")
-      what = (f"The list of deliverable paths, {prompts.DELIVERABLES}, is missing: write it,"
-              " then make sure every file on it exists." if gone == "NO_LIST" else
-              f"These deliverables are still missing or empty; write them first:\n{gone}")
-      await self.work(self.step_until(FIX_LEN), what)
+      await self.work(self.step_until(FIX_LEN), self.missing_note(gone))
 
     # verify -> fix, or snapshot -> optimize
     has_snap, dirty, opt_rounds, last = False, True, 0, "FAIL"
@@ -205,6 +212,11 @@ class Run:
     if has_snap and (dirty or last == "FAIL"):
       await self.restore()
 
+    # a missing deliverable scores zero: spend the time and money kept back to write what exists
+    gone, left = await self.missing(), b.left()
+    if gone and not b.money_hard() and (left is None or left - self.report_until() >= MIN_STEP_SEC):
+      await s.log(f"rescue: deliverables missing at the end: {gone[:500]}")
+      await self.work(self.report_until(), prompts.RESCUE.format(what=self.missing_note(gone)), past_soft_cap=True)
     await self.trace()  # before the report: the deliverables are final and the final message must not be late
     # report
     msgs = [{"role": "system", "content": self.system(prompts.REPORT)},
