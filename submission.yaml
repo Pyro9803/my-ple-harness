@@ -17,11 +17,13 @@ name: my-ple-harness
 # gemini-2.5-flash-lite is not available on this project. Before the final artifacts/ run:
 #   1) set model_api to the model chosen for the entry
 #   2) remove COST_CAP_USD
-# LOCAL PLUMBING MODE (free, not for scores): granite4:micro served by scripts/local_model.sh, two tasks at once
-# (qwen3:4b-instruct is more careful but spills to CPU with two slots on 6 GB); dev3.sh passes
+# LOCAL MODE (free): qwen3:4b-instruct-np (qwen3:4b-instruct + PARAMETER num_predict 6000: Ollama 0.40 ignores
+# max_completion_tokens on /v1 and a looping reply ran 30 min) served by scripts/local_model.sh, one task at a time (OLLAMA_NUM_PARALLEL=1,
+# LOCAL_TRIALS=1); granite4:micro runs two at once but scored 0 (pleh-20261206-111707)
+# (qwen3:4b-instruct spills to CPU with two slots on 6 GB); dev3.sh passes
 # --model-base-url. Back to dev on flash: model_api google-cloud/gemini-3.8-flash, drop model_base_url and the
 # five local env lines below.
-model_api: openai-compatible/granite4:micro
+model_api: openai-compatible/qwen3:4b-instruct-np
 model_base_url: https://llm.example.org/v1
 install: >-
   uv venv --python 3.12 /opt/harness/venv
@@ -32,6 +34,6 @@ env:
   COST_CAP_USD: "2"
   HANDOVER_TOKENS: "22000"  # local: 32k context
   MAX_OUTPUT_TOKENS: "6000"  # local
-  CALL_TIMEOUT_SEC: "900"  # local: ~65 tokens/s per slot
+  CALL_TIMEOUT_SEC: "900"  # local: ~50 tokens/s
   TIME_LIMIT_SEC: "5400"  # local: 1.5 h instead of 6 h on the laptop GPU
-  REASONING_EFFORT: "none"  # local: granite4 rejects the field ("does not support thinking")
+  REASONING_EFFORT: "none"  # local: instruct models reject the field ("does not support thinking")
