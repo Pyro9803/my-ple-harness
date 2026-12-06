@@ -31,5 +31,5 @@ env:
   COST_CAP_USD: "2"
   HANDOVER_TOKENS: "22000"  # local: 32k context
   MAX_OUTPUT_TOKENS: "6000"  # local
-  CALL_TIMEOUT_SEC: "900"  # local: ~19 tokens/s
+  CALL_TIMEOUT_SEC: "900"  # local: ~50 tokens/s with thinking on
   TIME_LIMIT_SEC: "5400"  # local: 1.5 h instead of 6 h on the laptop GPU
