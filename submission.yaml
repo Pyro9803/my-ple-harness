@@ -35,6 +35,6 @@ env:
   HANDOVER_TOKENS: "33000"  # local: 48k context (num_ctx in the qwen3.5:4b-np Modelfile)
   MAX_OUTPUT_TOKENS: "6000"  # local
   CALL_TIMEOUT_SEC: "900"  # local: ~30 tokens/s
-  TIME_LIMIT_SEC: "5400"  # local: 1.5 h instead of 6 h on the laptop GPU
+  TIME_LIMIT_SEC: "10800"  # local: 3 h instead of 6 h on the laptop GPU (1.5 h left orient 9 min)
   REASONING_EFFORT: "none"  # local: the field is not sent; qwen3.5 then thinks by default ("none" sent turns it off)
   STOP_ON_SYMPTOMS: "1"  # dev: end a task early when nothing is built or the model breaks (pleh/symptoms.py)
