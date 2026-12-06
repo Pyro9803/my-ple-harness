@@ -20,3 +20,5 @@ One row per task per dev round (`scripts/dev3.sh "<label>"`). Cost is estimated 
 | local granite4:micro x2 plumbing | **mean** | **0.000** | $0.00 | | pleh-20261206-111707 |
 | local qwen3:4b-instruct-np, HARD checks + bounded build | seismic-diaphragm-shear | 0.000 | $0.00 | 89 min | ok |
 | local qwen3:4b-instruct-np, HARD checks + bounded build | **mean** | **0.000** | $0.00 | | pleh-20261206-145322 |
+| local qwen3.5:4b-np thinking, doc extraction + symptoms | seismic-diaphragm-shear | 0.000 | $0.00 | 30 min | ok; bad_deliverables_list, no_notes, nothing_built, reply_cut |
+| local qwen3.5:4b-np thinking, doc extraction + symptoms | **mean** | **0.000** | $0.00 | | pleh-20261206-165124 |

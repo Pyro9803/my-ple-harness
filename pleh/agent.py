@@ -166,8 +166,14 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
         await s.log(f"cost: {b.summary()}")
     message = reply.choices[0].message
     cut = reply.choices[0].finish_reason == "length"
-    if cut:
-      await ctx.symptom("reply_cut", f"{reply.usage.completion_tokens if reply.usage else '?'} output tokens")
+    out = reply.usage.completion_tokens if reply.usage else MAX_OUTPUT_TOKENS
+    if cut and out < 0.9 * MAX_OUTPUT_TOKENS:  # cut before its own cap: the context window is full
+      await ctx.symptom("context_full", f"{prompt_tokens} prompt tokens, cut after {out} output tokens")
+      if shorten(messages):  # asking it to continue would only add to the context
+        await s.log("context full: cut old tool results")
+        continue
+    elif cut:
+      await ctx.symptom("reply_cut", f"{out} output tokens")
     text = head + (message.content or "")
     if final and text:
       s.final_message = text

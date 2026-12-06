@@ -17,7 +17,7 @@ name: my-ple-harness
 # gemini-2.5-flash-lite is not available on this project. Before the final artifacts/ run:
 #   1) set model_api to the model chosen for the entry
 #   2) remove COST_CAP_USD
-# LOCAL MODE (free): qwen3.5:4b-np (qwen3.5:4b + PARAMETER num_predict 6000: Ollama 0.40 ignores
+# LOCAL MODE (free): qwen3.5:4b-np (qwen3.5:4b + PARAMETER num_predict 6000 and num_ctx 49152: Ollama 0.40 ignores
 # max_completion_tokens on /v1 and a looping reply ran 30 min) served by scripts/local_model.sh, one task at a time (OLLAMA_NUM_PARALLEL=1,
 # LOCAL_TRIALS=1). qwen3.5:4b thinks by default (3.2 GB on the GPU); qwen3:4b-instruct-np scored 0
 # (pleh-20261206-145322), granite4:micro too (pleh-20261206-111707); dev3.sh passes
@@ -32,7 +32,7 @@ serve: /opt/harness/venv/bin/python {src}/serve.py
 env:
   # local dev only: remove before the final dev-set run that produces artifacts/
   COST_CAP_USD: "2"
-  HANDOVER_TOKENS: "22000"  # local: 32k context
+  HANDOVER_TOKENS: "33000"  # local: 48k context (num_ctx in the qwen3.5:4b-np Modelfile)
   MAX_OUTPUT_TOKENS: "6000"  # local
   CALL_TIMEOUT_SEC: "900"  # local: ~30 tokens/s
   TIME_LIMIT_SEC: "5400"  # local: 1.5 h instead of 6 h on the laptop GPU

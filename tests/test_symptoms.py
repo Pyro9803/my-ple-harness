@@ -58,3 +58,30 @@ def test_dev_mode_stops_when_nothing_gets_built(monkeypatch):
   final = asyncio.run(orchestrator.solve(s))
   assert final.startswith("Stopped early") and roles == ["ORIENT", "BUILDER"]
   assert any(t.startswith("SYMPTOM nothing_built [build]") for t in s.logs)
+
+
+def test_a_full_context_cuts_old_tool_results_instead_of_asking_to_continue(monkeypatch, tmp_path):
+  cut = reply("The notes are")
+  cut.choices[0].finish_reason, cut.usage = "length", SimpleNamespace(
+      prompt_tokens=32_700, completion_tokens=40, prompt_tokens_details=None)
+  replies = iter([cut, reply("notes written")])
+  sent = []
+
+  async def create(**req):
+    sent.append(len(req["messages"]))
+    return next(replies)
+
+  monkeypatch.setattr(agent, "client", lambda: SimpleNamespace(chat=SimpleNamespace(
+      completions=SimpleNamespace(create=create))))
+  monkeypatch.setattr(agent, "USAGE_FILE", str(tmp_path / "usage.json"))
+  s = FakeSession()
+
+  async def usage(*a):
+    pass
+
+  s.usage = usage
+  ctx = agent.Ctx(s, Budget("gemini-3.8-flash", None, 0, local=True), SimpleNamespace(functions=lambda: []))
+  msgs = [{"role": "user", "content": "orient"}, {"role": "tool", "tool_call_id": "1", "content": "x" * 50_000}]
+  assert asyncio.run(agent.run(ctx, msgs, 0)) == ("notes written", "done")
+  assert len(msgs[1]["content"]) < 2_000 and sent == [2, 2]  # no "continue" message in between
+  assert "context full: cut old tool results" in s.logs and s.logs[0].startswith("SYMPTOM context_full")
