@@ -9,6 +9,7 @@ import taskbridge
 
 from . import agent, prompts, verdict
 from .budget import Budget
+from .symptoms import Stop
 from .tools import Toolbox, clip
 
 # shares of the total time: a phase wraps up when this share is left
@@ -45,6 +46,17 @@ class Run:
     self.b = Budget(agent.MODEL, deadline, cap_from_env())
     self.tb = Toolbox(session)
     self.ctx = agent.Ctx(session, self.b, self.tb)
+
+  async def phase(self, name):
+    """Logs the start of a step; symptoms carry its name."""
+    self.ctx.symptom.phase = name
+    await self.s.log(f"phase {name}: {self.b.summary()}")
+
+  async def built(self):
+    """Whether at least one listed deliverable is on disk."""
+    _, out = await self.sh(f"grep '^/' {prompts.DELIVERABLES} 2>/dev/null | while IFS= read -r p; do"
+                           f" [ -s \"$p\" ] && {{ echo BUILT; break; }}; done")
+    return "BUILT" in out
 
   def system(self, template):
     return template.format(workdir=self.s.workdir, mcp=self.tb.mcp_prompt)
@@ -173,6 +185,8 @@ class Run:
             {"role": "user", "content": (
                 f"## Task\n{self.s.instruction}\n\n## Deliverable paths\n{paths[1]}\n\n"
                 f"## Notes (may be wrong)\n{notes}")}]
+    if not verdict.hard_ids(notes):
+      await self.ctx.symptom("empty_audit", "no R<n> line flagged HARD under ## Requirements in the notes")
     text, reason = await agent.run(self.ctx, msgs, until)
     gaps, broken = await self.hard_check(text, notes)
     # v2's verifier passed a broken limit it never computed: a PASS must first finish its audit
@@ -200,22 +214,32 @@ class Run:
     await s.log(f"model {agent.MODEL}, effort {agent.EFFORT}, cap {b.cap}")
 
     # orient
+    await self.phase("orient")
     msgs = [{"role": "system", "content": self.system(prompts.ORIENT)},
             {"role": "user", "content": s.instruction}]
     await agent.run(self.ctx, msgs, b.at(ORIENT_UNTIL))
+    if not (await self.read(prompts.NOTES)).strip():
+      await self.ctx.symptom("no_notes", f"{prompts.NOTES} is missing or empty after orient")
 
     # build
+    await self.phase("build")
     await self.work(b.at(BUILD_UNTIL), spend_until=b.cap * BUILD_SPEND if b.cap else None)
     gone = await self.missing()
+    if gone == "NO_LIST" or any(not p.startswith("/") for p in gone.splitlines()):
+      await self.ctx.symptom("bad_deliverables_list", gone[:300])
     if gone and self.time_for(b.at(STOP_WORK)):
       await s.log(f"deliverables missing after build: {gone[:500]}")
+      await self.phase("build missing")
       await self.work(self.step_until(FIX_LEN), self.missing_note(gone))
+    if not await self.built():
+      await self.ctx.symptom("nothing_built", (await self.missing())[:300])
 
     # verify -> fix, or snapshot -> optimize
     has_snap, dirty, opt_rounds, last = False, True, 0, "FAIL"
     for n in range(MAX_ROUNDS):
       if not self.verify_room(self.step_until(VERIFY_LEN)):
         break
+      await self.phase(f"verify {n + 1}")
       last, report = await self.verify(self.step_until(VERIFY_LEN))
       dirty = False
       await s.log(f"round {n + 1}: verifier {last}; {b.summary()}")
@@ -230,6 +254,7 @@ class Run:
         follow = prompts.FIX.format(report=report)
       if not self.time_for(self.step_until(FIX_LEN)):
         break
+      await self.phase(f"{'optimize' if last == 'PASS' else 'fix'} {n + 1}")
       await self.work(self.step_until(FIX_LEN), follow)
       dirty = True
 
@@ -238,6 +263,7 @@ class Run:
     left = b.left()
     until = floor if left is None else max(floor, left - b.at(VERIFY_LEN))
     if dirty and has_snap and self.verify_room(until):
+      await self.phase("final check")
       last, report = await self.verify(until)
       dirty = False
       await s.log(f"final check: verifier {last}")
@@ -250,13 +276,16 @@ class Run:
     gone, left = await self.missing(), b.left()
     if gone and not b.money_hard() and (left is None or left - self.report_until() >= MIN_STEP_SEC):
       await s.log(f"rescue: deliverables missing at the end: {gone[:500]}")
+      await self.phase("rescue")
       await self.work(self.report_until(), prompts.RESCUE.format(what=self.missing_note(gone)), past_soft_cap=True)
     await self.trace()  # before the report: the deliverables are final and the final message must not be late
     # report
+    await self.phase("report")
     msgs = [{"role": "system", "content": self.system(prompts.REPORT)},
             {"role": "user", "content": f"## Task\n{s.instruction}\n\n## Notes\n{await self.notes()}"}]
     if not b.money_hard():
       await agent.run(self.ctx, msgs, self.report_until() / 3, final=True)
+    await s.log(f"symptoms: {self.ctx.symptom.summary()}")
     await s.log(f"done: {b.summary()}")
     return s.final_message
 
@@ -265,6 +294,10 @@ async def solve(session):
   run = Run(session)
   try:
     return await run.solve()
+  except Stop as stop:  # dev only (STOP_ON_SYMPTOMS=1): what is on disk is still graded
+    await session.log(f"stopped early on symptom {stop}; symptoms: {run.ctx.symptom.summary()}")
+    await run.trace()
+    return f"Stopped early by the harness (dev mode) on symptom {stop}."
   except BaseException:
     await run.trace()  # solve() traces before its report; this covers a crash before that
     raise

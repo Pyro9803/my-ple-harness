@@ -9,6 +9,7 @@ import re
 import openai
 
 from .prompts import HANDOVER_FILE
+from .symptoms import Symptoms
 
 MODEL = os.environ.get("MODEL_NAME", "")
 MAX_EFFORT_MODELS = ("claude", "glm", "gpt-6", "deepseek-v4")
@@ -29,6 +30,10 @@ CACHE_MARK = "claude" in MODEL.lower()
 CONTEXT_FULL = re.compile(
     r"context.?(length|window)|prompt is too long|maximum prompt length"
     r"|exceed[^.]{0,40}(token|context)", re.I)
+GAVE_UP = re.compile(
+    r"\b(?:I|we)\s+(?:cannot|can't|can not|am unable to|are unable to|do not have|don't have|have no)\s+"
+    r"(?:\w+\s+){0,2}?(?:access|read|open|proceed|complete|generate|produce|perform|fulfil|fulfill)\b", re.I)
+FAILED_TOOL = re.compile(r"error\b|exit code (?!0\b)")
 
 WRAP_UP = {"role": "user", "content": "Time or budget for this step is up. Do not"
            " call tools. Reply now with your answer."}
@@ -88,6 +93,7 @@ class Ctx:
 
   def __init__(self, session, budget, toolbox):
     self.session, self.budget, self.toolbox = session, budget, toolbox
+    self.symptom = Symptoms(session.log)
 
 
 async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=False, spend_until=None):
@@ -100,6 +106,7 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
   """
   s, b, tools = ctx.session, ctx.budget, ctx.toolbox.functions()
   nudges, head, waits, reason = 0, "", iter(RETRY_WAITS), "done"
+  last_err, same_err, last_fail, fails = "", 0, "", 0
   while True:
     if b.money_hard():
       await s.log("money cap reached: step stops")
@@ -132,16 +139,21 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
       if status == 400 and CONTEXT_FULL.search(str(exc)) and shorten(messages):
         await s.log("context full: cut old tool results")
         continue
+      err = str(exc)[:200]
+      same_err, last_err = (same_err + 1 if err == last_err else 1), err
+      if same_err == 3:
+        await ctx.symptom("model_error_loop", err)
       wait = next(waits, None)
       if wait is None or not (status is None or status in (408, 409, 429) or status >= 500):
         await s.log(f"model call failed for good: {str(exc)[:300]}")
+        await ctx.symptom("model_broken", err)
         return head, "broke"
       if left is not None:
         wait = max(min(wait, left - SAFETY_SEC), 1)
       await s.log(f"model call failed ({str(exc)[:200]}); again in {wait:.0f} s")
       await asyncio.sleep(wait)
       continue
-    waits = iter(RETRY_WAITS)
+    waits, last_err = iter(RETRY_WAITS), ""
     prompt_tokens = 0
     if reply.usage:
       details = getattr(reply.usage, "prompt_tokens_details", None)
@@ -154,6 +166,8 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
         await s.log(f"cost: {b.summary()}")
     message = reply.choices[0].message
     cut = reply.choices[0].finish_reason == "length"
+    if cut:
+      await ctx.symptom("reply_cut", f"{reply.usage.completion_tokens if reply.usage else '?'} output tokens")
     text = head + (message.content or "")
     if final and text:
       s.final_message = text
@@ -164,6 +178,8 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
       if message.content:
         messages.append(turn)
       if wrap_up or (message.content and not cut) or nudges == MAX_NUDGES:
+        if m := GAVE_UP.search(text):
+          await ctx.symptom("gave_up", text[max(0, m.start() - 80):m.end() + 120])
         return text, reason
       nudges, head = nudges + 1, text
       messages.append({"role": "user", "content": (
@@ -176,6 +192,15 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
       await s.log(f"{call['function']['name']} {call['function']['arguments'][:200]}")
       content = await ctx.toolbox.run(call["function"])
       messages.append({"role": "tool", "tool_call_id": call["id"], "content": content})
+      name = call["function"]["name"]
+      if name == "read_file" and content.count("\ufffd") * 20 > len(content):
+        await ctx.symptom("unreadable_file", call["function"]["arguments"][:200])
+      if FAILED_TOOL.match(content):
+        fails, last_fail = (fails + 1 if content == last_fail else 1), content
+        if fails == 3:
+          await ctx.symptom("tool_error_loop", f"{name}: {content[:200]}")
+      else:
+        fails, last_fail = 0, ""
     note = []
     if left is not None:
       note.append(f"{max(0, int((b.left() - until) // 60))} minutes left for this step")

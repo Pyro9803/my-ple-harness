@@ -1,0 +1,60 @@
+import asyncio
+import os
+import sys
+from types import SimpleNamespace
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from pleh import agent, orchestrator, symptoms  # noqa: E402
+from pleh.budget import Budget  # noqa: E402
+from test_core import FakeSession  # noqa: E402
+
+
+def reply(content=None, call=None):
+  turn = {"role": "assistant", "content": content}
+  if call:
+    turn["tool_calls"] = [{"id": "1", "type": "function", "function": {"name": call, "arguments": "{}"}}]
+  msg = SimpleNamespace(content=content, tool_calls=turn.get("tool_calls"),
+                        model_dump=lambda exclude_none=True: dict(turn))
+  return SimpleNamespace(usage=None, choices=[SimpleNamespace(message=msg, finish_reason="stop")])
+
+
+def test_a_stuck_step_logs_its_symptoms(monkeypatch):
+  replies = iter([reply(call="bash")] * 3 + [reply(call="read_file"),
+                 reply("I cannot access the actual content of the documents.")])
+
+  async def create(**req):
+    return next(replies)
+
+  async def run_tool(fn):
+    return "��PK\x03" if fn["name"] == "read_file" else "exit code 1\nNo module named 'pandas'"
+
+  monkeypatch.setattr(agent, "client", lambda: SimpleNamespace(chat=SimpleNamespace(
+      completions=SimpleNamespace(create=create))))
+  s = FakeSession()
+  ctx = agent.Ctx(s, Budget("gemini-3.8-flash", None, 0, local=False),
+                  SimpleNamespace(functions=lambda: [], run=run_tool))
+  asyncio.run(agent.run(ctx, [{"role": "user", "content": "build"}], 0))
+  codes = [t.split()[1] for t in s.logs if t.startswith("SYMPTOM")]
+  assert codes == ["tool_error_loop", "unreadable_file", "gave_up"]
+  assert ctx.symptom.summary() == "tool_error_loop, unreadable_file, gave_up"
+
+
+def test_dev_mode_stops_when_nothing_gets_built(monkeypatch):
+  s = FakeSession()  # its shell finds no deliverable on disk
+  r = orchestrator.Run(s)
+  r.b.clock = lambda: s.now
+  r.b.start, r.b.total = 0.0, s.deadline
+  roles = []
+
+  async def fake_run(ctx, msgs, until, **kw):
+    roles.append(msgs[0]["content"].split("Your role: ")[1].split(".")[0])
+    s.now += 600
+    return "ok", "done"
+
+  monkeypatch.setattr(orchestrator, "Run", lambda session: r)
+  monkeypatch.setattr(orchestrator.agent, "run", fake_run)
+  monkeypatch.setattr(symptoms, "STOP", True)
+  final = asyncio.run(orchestrator.solve(s))
+  assert final.startswith("Stopped early") and roles == ["ORIENT", "BUILDER"]
+  assert any(t.startswith("SYMPTOM nothing_built [build]") for t in s.logs)

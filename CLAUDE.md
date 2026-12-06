@@ -88,6 +88,13 @@ These files vanish with the container, so `Run.trace` logs the notes, the handov
 a listing of the scratch files before the report (or on a crash), and every verifier report is logged whole. Read them
 in the trial's `agent/my-ple-harness.txt` (`=== notes (1/2) ===` sections).
 
+Each step starts with a `phase <name>: <spend, tokens, elapsed>` line. Known signs of trouble are logged as
+`SYMPTOM <code> [<phase>]: <detail>` (codes and meanings in `pleh/symptoms.py`), with a `symptoms:` summary before
+`done:`; `scripts/summarize.py` adds the codes to the EXPERIMENTS.md status cell and the dashboard shows them as red
+pills. Start a diagnosis with `grep -E 'phase|SYMPTOM'` on the log. With `STOP_ON_SYMPTOMS=1` (dev only, remove
+before the artifacts run) a stop symptom (`nothing_built`, `model_broken`) ends the task at once: the 4B local run
+spent 60 more minutes after its build steps had produced nothing.
+
 ```mermaid
 sequenceDiagram
     participant O as orchestrator

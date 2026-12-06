@@ -22,7 +22,7 @@ name: my-ple-harness
 # LOCAL_TRIALS=1); granite4:micro runs two at once but scored 0 (pleh-20261206-111707)
 # (qwen3:4b-instruct spills to CPU with two slots on 6 GB); dev3.sh passes
 # --model-base-url. Back to dev on flash: model_api google-cloud/gemini-3.8-flash, drop model_base_url and the
-# five local env lines below.
+# six local env lines below.
 model_api: openai-compatible/qwen3:4b-instruct-np
 model_base_url: https://llm.example.org/v1
 install: >-
@@ -37,3 +37,4 @@ env:
   CALL_TIMEOUT_SEC: "900"  # local: ~50 tokens/s
   TIME_LIMIT_SEC: "5400"  # local: 1.5 h instead of 6 h on the laptop GPU
   REASONING_EFFORT: "none"  # local: instruct models reject the field ("does not support thinking")
+  STOP_ON_SYMPTOMS: "1"  # dev: end a task early when nothing is built or the model breaks (pleh/symptoms.py)

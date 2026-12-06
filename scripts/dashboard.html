@@ -506,6 +506,7 @@ function renderTrials() {
     if (f.snapshots) fPills.push(`<span class="pill pill-ok">S:${f.snapshots}</span>`);
     if (f.restores) fPills.push(`<span class="pill pill-warn">RST:${f.restores}</span>`);
     if (f.rescue) fPills.push(`<span class="pill pill-warn">RESC</span>`);
+    for (const code of f.symptoms || []) fPills.push(`<span class="pill pill-err" title="harness SYMPTOM line in the agent log">${code}</span>`);
     if (f.handovers) fPills.push(`<span class="pill">HO:${f.handovers}</span>`);
     if (f.orient_notes === false) fPills.push(`<span class="pill pill-err" title="notes.md was never written during orient">no-notes</span>`);
     if (f.tool_fail_pct != null) {

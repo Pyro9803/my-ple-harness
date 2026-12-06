@@ -31,7 +31,7 @@ LIVE = re.compile(
     r" tokens in ([\d,]+) \(cached ([\d,]+)\), out ([\d,]+)")
 PHASE = re.compile(
     r"harness: (round \d+: verifier \w+|deliverables missing|handover|"
-    r"snapshot|restored|rescue:|final check: verifier \w+|done:)")
+    r"snapshot|restored|rescue:|final check: verifier \w+|done:|phase [^:]+|stopped early)")
 HEADER_RE = re.compile(
     r"harness: model ([^,\n]+), effort ([^,\n]+), cap ([\d.]+)")
 VERIFIER_RES_RE = re.compile(
@@ -237,6 +237,7 @@ def _parse_log_text(path: Path):
       "snapshots": len(re.findall(r"harness: snapshot:", text)),
       "restores": len(re.findall(r"harness: restored best snapshot:", text)),
       "rescue": len(re.findall(r"harness: rescue:", text)),
+      "symptoms": sorted(set(re.findall(r"harness: SYMPTOM (\w+)", text))),
       "money_hard_cap": "harness: money cap reached" in text,
       "retries": len(re.findall(r"harness: model call failed", text)),
       "orient_notes": orient_notes,
@@ -581,6 +582,7 @@ def trial_row(trial: Path, runs: Path, run_info: dict):
       "snapshots": log_info.get("snapshots", 0),
       "restores": log_info.get("restores", 0),
       "rescue": log_info.get("rescue", 0),
+      "symptoms": log_info.get("symptoms", []),
       "money_hard_cap": bool(log_info.get("money_hard_cap")),
       "money_soft_cap": bool(cap_usd is not None and usd is not None and usd >= cap_usd * 0.85),
       "orient_notes": log_info.get("orient_notes"),
