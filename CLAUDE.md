@@ -23,7 +23,8 @@ uv run --with pytest --with openai==3.26.1 --with websockets==15.0.1 python -m p
 # full entry check: builds the bundle, tests the model, runs a smoke task and an MCP task (needs Docker + the proxy)
 cd ../ple && set -a && . ./local.env && set +a && uv run python -m kit check ../my-ple-harness
 
-# a 3-task dev round (wind-diaphragm-shear, lv-cable-sizing, fire-solve-convergence); appends rows to EXPERIMENTS.md
+# a 3-task dev round on code-graded tasks (seismic-diaphragm-shear, data-hall-device-takeoff,
+# heat-rejection-life-cycle-cost); one attempt, no export to artifacts/; appends rows to EXPERIMENTS.md
 scripts/dev3.sh "<label>"          # TASKS=id,id overrides the set; PLE_DIR overrides ../ple
 python3 scripts/summarize.py ../ple/runs/<run> <label>   # re-summarise an existing run
 scripts/view_all.sh [port]         # one Harbor viewer (default :8090) over every run, via symlinks in ../ple/runs/_all

@@ -4,7 +4,8 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 ple=${PLE_DIR:-$here/../ple}
-tasks=${TASKS:-wind-diaphragm-shear,lv-cable-sizing,fire-solve-convergence}
+# code-graded (checks) tasks only: no judge cost or quota; wind-diaphragm-shear is the baseline's task
+tasks=${TASKS:-seismic-diaphragm-shear,data-hall-device-takeoff,heat-rejection-life-cycle-cost}
 out=$ple/runs/pleh-$(date +%Y%m%d-%H%M%S)
 cd "$ple"
 set -a; . ./local.env; set +a
