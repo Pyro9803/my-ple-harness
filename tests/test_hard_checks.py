@@ -1,0 +1,125 @@
+import asyncio
+import os
+import subprocess
+import sys
+from types import SimpleNamespace
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from pleh import agent, orchestrator, verdict  # noqa: E402
+from pleh.budget import Budget  # noqa: E402
+from test_core import FakeSession  # noqa: E402
+
+NOTES = """## Requirements
+| R1 | relative diaphragm deflection <= 0.55 in | OBD 4.4 | HARD |
+| R2 | deck types <= 4 | Criteria 6.1 | soft |
+| R3 | chord stress <= 0.6 Fy | AISC | HARD |
+## Excluded
+| R9 | snow drift | not in scope | HARD |
+"""
+
+
+def test_hard_lines_are_read_only_under_their_heading():
+  report = """## Issues
+R5 | a register row the verifier quoted | x | y | 9.0 | no | -
+## HARD checks
+| R1 | relative deflection | 0.594 in | 0.55 in | 1.08 | yes | /tmp/harness/verify/drift.py |
+R3 | chord stress | 20 ksi | 21.6 ksi | 93% | no | -
+VERDICT: PASS"""
+  gaps, broken, scripts = verdict.hard_issues(report, NOTES)
+  assert verdict.hard_ids(NOTES) == {"1", "3"}  # not R2 (soft), not R9 (excluded)
+  assert broken == ["R1 relative deflection: 0.594 in against the limit 0.55 in (utilization 1.08)",
+                    "R3 chord stress: missing from the register"]
+  assert gaps == ["R3: no script of your own for a computed value"]
+  assert scripts == ["/tmp/harness/verify/drift.py"]
+
+
+def test_a_hard_requirement_without_a_line_is_a_gap():
+  gaps, broken, _ = verdict.hard_issues("## HARD checks\nR1 | d | 0.5 | 0.55 | 0.91 | n/a | met by /x\n", NOTES)
+  assert gaps == ["R3: no line in ## HARD checks", "R1: no script of your own for a computed value"]
+  assert broken == []
+
+
+def run_with_bash(tmp_path, monkeypatch, replies):
+  monkeypatch.setattr(orchestrator.prompts, "HOME", str(tmp_path))
+  monkeypatch.setattr(orchestrator.prompts, "DELIVERABLES", str(tmp_path / "deliverables.txt"))
+  (tmp_path / "deliverables.txt").write_text(f"{tmp_path}/out.csv\n")
+  (tmp_path / "out.csv").write_text("x")
+  s = FakeSession()
+  r = orchestrator.Run(s)
+  r.b.clock = lambda: s.now
+  r.b.start, r.b.total, r.b.deadline = 0.0, 21600, 21600
+  asks = []
+
+  async def sh(command, timeout=120):
+    p = subprocess.run(["bash", "-c", command], capture_output=True, text=True)
+    return p.returncode, p.stdout + p.stderr
+
+  async def notes():
+    return NOTES
+
+  async def fake_run(ctx, msgs, until, **kw):
+    asks.append(msgs[-1]["content"])
+    (tmp_path / "verify").mkdir(exist_ok=True)
+    (tmp_path / "verify" / "own.py").write_text("print(0.594)")
+    return replies[len(asks) - 1], "done"
+
+  monkeypatch.setattr(r, "sh", sh)
+  monkeypatch.setattr(r, "notes", notes)
+  monkeypatch.setattr(orchestrator.agent, "run", fake_run)
+  return r, asks
+
+
+def test_a_pass_with_a_broken_limit_fails_after_the_audit_is_completed(tmp_path, monkeypatch):
+  own = f"{tmp_path}/verify/own.py"
+  replies = [f"## HARD checks\nR1 | deflection | 0.549 in | 0.55 in | 0.998 | yes | {own}\nVERDICT: PASS",
+             f"## HARD checks\nR1 | deflection | 0.594 in | 0.55 in | 1.08 | yes | {own}\n"
+             f"R3 | chord stress | 20 ksi | 21.6 ksi | 0.93 | yes | {own}\nVERDICT: PASS"]
+  r, asks = run_with_bash(tmp_path, monkeypatch, replies)
+  last, report = asyncio.run(r.verify(0))
+  assert len(asks) == 2 and "R3: no line in ## HARD checks" in asks[1]  # the verifier was asked to finish
+  assert last == "FAIL" and "HARD: R1 deflection: 0.594 in against the limit 0.55 in" in report
+
+
+def test_a_complete_audit_keeps_its_verdict(tmp_path, monkeypatch):
+  own = f"{tmp_path}/verify/own.py"
+  replies = [f"## HARD checks\nR1 | deflection | 0.50 in | 0.55 in | 0.91 | yes | {own}\n"
+             f"R3 | chord stress | 20 ksi | 21.6 ksi | 0.93 | yes | {own}\nVERDICT: PASS"]
+  r, asks = run_with_bash(tmp_path, monkeypatch, replies)
+  assert asyncio.run(r.verify(0)) == ("PASS", replies[0]) and len(asks) == 1
+
+
+def test_a_script_from_the_builder_is_not_the_verifiers_own(tmp_path, monkeypatch):
+  own = f"{tmp_path}/verify/own.py"
+  replies = [f"## HARD checks\nR1 | d | 0.5 | 0.55 | 0.91 | yes | {own}\nR3 | s | 20 | 21.6 | 0.93 | yes | {own}\n"
+             "VERDICT: PASS"] * 2
+  r, asks = run_with_bash(tmp_path, monkeypatch, replies)
+  (tmp_path / "verify").mkdir()
+
+  async def fake_run(ctx, msgs, until, **kw):
+    asks.append(msgs[-1]["content"])
+    (tmp_path / "verify" / "own.py").write_text(f"import sys; sys.path.insert(0, '{tmp_path}/build')")
+    return replies[0], "done"
+
+  monkeypatch.setattr(orchestrator.agent, "run", fake_run)
+  last, report = asyncio.run(r.verify(0))
+  assert last == "FAIL" and "uses the builder's files" in report
+
+
+def test_a_step_wraps_up_once_it_has_spent_its_share(monkeypatch):
+  reqs = []
+
+  async def create(**req):
+    reqs.append(req)
+    msg = SimpleNamespace(content="summary", tool_calls=None,
+                          model_dump=lambda exclude_none=True: {"role": "assistant", "content": "summary"})
+    return SimpleNamespace(usage=None, choices=[SimpleNamespace(message=msg, finish_reason="stop")])
+
+  monkeypatch.setattr(agent, "client", lambda: SimpleNamespace(chat=SimpleNamespace(
+      completions=SimpleNamespace(create=create))))
+  b = Budget("gemini-3.8-flash", None, 2.0, local=False)
+  b.spent = 0.8  # under the soft cap ($1.70), over this step's $0.70
+  ctx = agent.Ctx(FakeSession(), b, SimpleNamespace(functions=lambda: []))
+  msgs = [{"role": "user", "content": "build"}]
+  assert asyncio.run(agent.run(ctx, msgs, 0, spend_until=0.7)) == ("summary", "wrap_up")
+  assert reqs[0]["tool_choice"] == "none" and msgs[1] == agent.WRAP_UP

@@ -86,7 +86,19 @@ documents: list every applicable requirement that has no row.
 Reply with:
 ## Issues - numbered, most score-costly first; each with evidence (file, row or value, expected vs found) and the fix.
 ## Headroom - concrete improvements to the objective or quality, best first.
+## HARD checks - one line for every HARD requirement in the notes' matrix (and for any the notes missed, numbered \
+after the matrix's last R), in exactly this form:
+R<n> | <quantity> | <your worst-case value, units> | <limit, units> | <utilization> | <registered> | <script>
+utilization: value/limit for a maximum, limit/value for a minimum, as a plain number (1.08 is 8% over; above 1 \
+breaks the limit), or met / not met where there is no number. registered: yes, no, or n/a when no register is \
+required. script: the path of your own script under """ + HOME + """/verify/ that computed the value. The \
+harness reads these lines: a broken limit or an unregistered requirement fails the audit, whatever the verdict.
 The last line must be exactly VERDICT: PASS (no issue that costs credit) or VERDICT: FAIL."""
+
+AUDIT_GAPS = """Your audit is incomplete:
+{gaps}
+Recompute each listed requirement with your own script under """ + HOME + """/verify/ (never from the build \
+script or its outputs), then reply with the complete ## HARD checks lines again and the VERDICT line."""
 
 FIX = """A verifier checked the deliverables and reported the issues below. Fix every issue that holds up against \
 the source documents, through the build script, then re-run it and re-check the files at their final paths. If an \

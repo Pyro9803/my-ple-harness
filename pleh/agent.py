@@ -90,12 +90,12 @@ class Ctx:
     self.session, self.budget, self.toolbox = session, budget, toolbox
 
 
-async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=False):
+async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=False, spend_until=None):
   """Runs the loop until the model answers without a tool call.
 
   `until` is the seconds-left threshold at which this step wraps up. Only a
   step that can resume from the notes (`handover`) is asked to hand over when
-  its prompt grows past HANDOVER_TOKENS. Returns
+  its prompt grows past HANDOVER_TOKENS. `spend_until` (USD) also wraps it up. Returns
   (text, reason) with reason one of 'done', 'wrap_up', 'handover', 'broke'.
   """
   s, b, tools = ctx.session, ctx.budget, ctx.toolbox.functions()
@@ -105,7 +105,8 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
       await s.log("money cap reached: step stops")
       return head, "wrap_up"
     left = b.left()
-    wrap_up = (left is not None and left < until) or (b.money_soft() and not past_soft_cap)
+    wrap_up = ((left is not None and left < until) or (b.money_soft() and not past_soft_cap)
+               or (spend_until is not None and b.spent >= spend_until))
     if wrap_up and messages[-1].get("content") != WRAP_UP["content"]:
       messages.append(dict(WRAP_UP))
       reason = "wrap_up"

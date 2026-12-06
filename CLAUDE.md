@@ -49,7 +49,7 @@ flowchart TD
     E[Evaluator] -- task over WebSocket --> S[serve.py / taskbridge]
     S --> O[orchestrator.Run.solve]
     O --> OR[ORIENT<br/>until 90% time left]
-    OR --> B[BUILD<br/>until 70% left]
+    OR --> B[BUILD<br/>until 80% left<br/>or 35% of a money cap]
     B --> M{deliverables<br/>missing?}
     M -- yes --> B2[BUILD again<br/>missing files first]
     M -- no --> V
@@ -127,7 +127,15 @@ Things that span files:
 - **Handover.** `agent.run` returns `reason="handover"` once the prompt grows past 250k tokens. `Run.work` then
   restarts the builder with `CONTINUE` + the notes.
 - **Verdict.** Only an explicit last `VERDICT: PASS|FAIL` line counts (`pleh/verdict.py`). An empty or unclear
-  report is FAIL, so nothing gets snapshotted by accident.
+  report is FAIL, so nothing gets snapshotted by accident. The harness then overrides a PASS to FAIL when a
+  deliverable is missing, or when the verifier's `## HARD checks` lines (`R<n> | quantity | value | limit |
+  utilization | registered | script`) show a utilization above 1, an unregistered requirement, or an incomplete
+  audit: a HARD id from the notes with no line, or no fresh script of the verifier's own under `verify/` (one that
+  reads `build/` does not count). An incomplete audit first gets one `AUDIT_GAPS` follow-up in the same
+  conversation. v2's verifier passed a limit it never recomputed (wind: 0.549 in reported, 0.594 graded).
+- **First build.** It ends at 80% of the time left or at 35% of a money cap (`BUILD_SPEND`), whichever comes first,
+  so a missing deliverable gets its own build step: 4 of 4 first builds in v2/v3 ended with none on disk although
+  the prompt asked for an early version.
 - **Gemini quirks.** Assistant turns are sent back exactly as `model_dump(exclude_none=True)` returned them, because
   Gemini rejects tool calls without their thought signature. Gemini refuses `reasoning_effort="max"`. Claude models
   get `cache_control` marks (`agent.marked`).

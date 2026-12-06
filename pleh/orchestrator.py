@@ -13,7 +13,9 @@ from .tools import Toolbox, clip
 
 # shares of the total time: a phase wraps up when this share is left
 ORIENT_UNTIL = 0.90
-BUILD_UNTIL = 0.70  # build ends by ~1.8 h of 6 h, so verify/fix rounds start sooner
+# the first build ends by ~1.2 h of 6 h, or once it has spent this share of a money cap: then a missing deliverable
+# gets a build step of its own (4 of 4 first builds in v2/v3 ended with none on disk, one after spending 80% of $2)
+BUILD_UNTIL, BUILD_SPEND = 0.80, 0.35
 STOP_WORK = 0.10  # verify/fix/optimize stop here; the rest finishes and reports
 VERIFY_LEN, FIX_LEN = 0.10, 0.12  # longest single step, as shares of the total
 MIN_STEP_SEC = 180
@@ -137,38 +139,59 @@ class Run:
     return note + ("These deliverables are still missing or empty; write them first:\n" + "\n".join(files)
                    if files else "")
 
-  async def work(self, until, follow="", past_soft_cap=False):
+  async def work(self, until, follow="", past_soft_cap=False, spend_until=None):
     """A builder step on the task, the notes and `follow`; hands over to fresh conversations while it needs to."""
     ask = f"\n\n{follow}" if follow else ""
+    limits = dict(final=True, handover=True, past_soft_cap=past_soft_cap, spend_until=spend_until)
     msgs = [{"role": "system", "content": self.system(prompts.BUILD)},
             {"role": "user", "content": f"{self.s.instruction}\n\n## Notes\n{await self.notes()}{ask}"}]
-    text, reason = await agent.run(self.ctx, msgs, until, final=True, handover=True, past_soft_cap=past_soft_cap)
+    text, reason = await agent.run(self.ctx, msgs, until, **limits)
     while reason == "handover" and self.time_for(until):
       await self.s.log("handover to a fresh builder conversation")
       msgs = [{"role": "system", "content": self.system(prompts.BUILD)},
               {"role": "user", "content": f"{self.s.instruction}\n\n"
                + prompts.CONTINUE.format(notes=await self.notes()) + ask}]
-      text, reason = await agent.run(self.ctx, msgs, until, final=True, handover=True, past_soft_cap=past_soft_cap)
+      text, reason = await agent.run(self.ctx, msgs, until, **limits)
     await self.sh(f"rm -f {prompts.HANDOVER_FILE}")  # its state is stale once this step ends
     return text, reason
 
+  async def hard_check(self, report, notes):
+    """The verifier's ## HARD checks lines, with its scripts checked on disk: (gaps, broken)."""
+    gaps, broken, scripts = verdict.hard_issues(report, notes)
+    if scripts:  # its own and fresh (verify/ is wiped before each audit), not the builder's code
+      _, out = await self.sh(
+          f"for p in {' '.join(shlex.quote(p) for p in scripts)}; do case \"$p\" in {prompts.HOME}/verify/*) ;;"
+          f" *) echo \"$p: not under {prompts.HOME}/verify/\"; continue;; esac; [ -s \"$p\" ] || echo \"$p: missing\";"
+          f" grep -qs '{prompts.HOME}/build' \"$p\" && echo \"$p: uses the builder's files\"; done")
+      gaps += out.strip().splitlines()
+    return gaps, broken
+
   async def verify(self, until):
     await self.sh(f"rm -rf {prompts.HOME}/verify && mkdir -p {prompts.HOME}/verify")  # no stale unpacked copies
-    paths = await self.sh(f"cat {prompts.DELIVERABLES}")
+    paths, notes = await self.sh(f"cat {prompts.DELIVERABLES}"), await self.notes()
     msgs = [{"role": "system", "content": self.system(prompts.VERIFY)},
             {"role": "user", "content": (
                 f"## Task\n{self.s.instruction}\n\n## Deliverable paths\n{paths[1]}\n\n"
-                f"## Notes (may be wrong)\n{await self.notes()}")}]
+                f"## Notes (may be wrong)\n{notes}")}]
     text, reason = await agent.run(self.ctx, msgs, until)
+    gaps, broken = await self.hard_check(text, notes)
+    # v2's verifier passed a broken limit it never computed: a PASS must first finish its audit
+    if gaps and reason == "done" and verdict.parse(text) == "PASS" and self.time_for(until):
+      msgs.append({"role": "user", "content": prompts.AUDIT_GAPS.format(gaps="\n".join(gaps))})
+      more, reason = await agent.run(self.ctx, msgs, until)
+      text = f"{text}\n\n(After the harness asked to complete the audit:)\n{more}"
+      gaps, broken = await self.hard_check(text, notes)
     if reason in ("wrap_up", "broke"):  # an audit cut short never passes
       why = "ran out of time" if reason == "wrap_up" else "stopped on a model error"
       return "FAIL", (text or "(the verifier gave no report)") + (
           f"\n(The verifier {why} before finishing; any PASS above is treated as FAIL: the audit is incomplete.)")
-    last = verdict.parse(text)
-    if last == "PASS" and (gone := await self.missing()):  # a weak verifier once passed five missing files
-      return "FAIL", f"{text}\n(The harness found deliverables missing, so this PASS counts as FAIL.)\n" + (
-          self.missing_note(gone))
-    return last, text
+    gone = await self.missing()  # a weak verifier once passed five missing files
+    found = ([self.missing_note(gone)] if gone else []) + [f"HARD: {x}" for x in broken] + [
+        f"Audit incomplete: {x}" for x in gaps]
+    await self.s.log(f"hard checks: {len(broken)} broken or unregistered, {len(gaps)} audit gaps")
+    if not found:
+      return verdict.parse(text), text
+    return "FAIL", text + "\n(The harness found these; any PASS above counts as FAIL.)\n" + "\n".join(found)
 
   async def solve(self):
     s, b = self.s, self.b
@@ -182,7 +205,7 @@ class Run:
     await agent.run(self.ctx, msgs, b.at(ORIENT_UNTIL))
 
     # build
-    await self.work(b.at(BUILD_UNTIL))
+    await self.work(b.at(BUILD_UNTIL), spend_until=b.cap * BUILD_SPEND if b.cap else None)
     gone = await self.missing()
     if gone and self.time_for(b.at(STOP_WORK)):
       await s.log(f"deliverables missing after build: {gone[:500]}")
