@@ -611,7 +611,7 @@ function renderLive() {
     ].map(([v, l]) => `<span class="live-stat"><b>${esc(v)}</b> ${esc(l)}</span>`).join("");
     const stream = events.length ? events.slice(-35).map(liveEventLine).join("")
       : `<div class="ev-log">No structured event stream in this pre-telemetry container. Workspace fallback is shown at right; new runs stream tool starts, exits, reads, writes, phase logs, and usage here.</div>`;
-    const files = fileGroup("Outputs", ws.output) + fileGroup("Harness", ws.harness) + fileGroup("Build", ws.build);
+    const files = fileGroup("Outputs", ws.output) + fileGroup("Harness", ws.harness) + fileGroup("Build", ws.build) + fileGroup("Verify", ws.verify);
     return `<div class="live-card"><div class="live-head"><b><a class="tlink" href="/trial?t=${encodeURIComponent(r.rel)}">${esc(r.task)}</a></b><span class="micro">${esc(r.run_label)} · ${esc(r.model)}</span></div>`
       + `<div class="live-stats">${stats}</div><div class="live-body"><div class="eventlog">${stream}</div><div class="filelist">${files || "<h4>Workspace</h4><div>No file data yet</div>"}</div></div></div>`;
   }).join("");

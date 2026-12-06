@@ -147,9 +147,10 @@ def legacy_workspace_snapshot(env):
       "exec", env, "sh", "-c",
       "find /filesystem -path '*/output/*' -type f ! -name .keep -printf 'output %p %s\\n' 2>/dev/null; "
       "find /tmp/harness -maxdepth 1 -type f -printf 'harness %f %s\\n' 2>/dev/null; "
-      "find /tmp/harness/build -maxdepth 1 -type f -printf 'build %f %s\\n' 2>/dev/null",
+      "find /tmp/harness/build -maxdepth 1 -type f -printf 'build %f %s\\n' 2>/dev/null; "
+      "find /tmp/harness/verify -maxdepth 1 -type f -printf 'verify %f %s\\n' 2>/dev/null",
   ])
-  files = {"output": [], "harness": [], "build": []}
+  files = {"output": [], "harness": [], "build": [], "verify": []}
   for line in out.splitlines():
     kind, rest = line.split(" ", 1) if " " in line else ("", "")
     if kind in files and rest.rsplit(" ", 1)[-1].isdigit():
