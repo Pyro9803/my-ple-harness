@@ -33,16 +33,18 @@ HANDOVER = {"role": "user", "content": "This conversation is getting long. Write
             f" left to do, the build script path) into {HANDOVER_FILE} now (overwrite"
             " it; leave the notes file as it is), then reply with a short summary."}
 
-# The evaluator sets OPENAI_BASE_URL and OPENAI_API_KEY. A max-effort answer can
-# take many minutes before its first byte, so the timeout matches the egress
-# proxy's 30-minute idle limit.
+# The evaluator sets OPENAI_BASE_URL and OPENAI_API_KEY. Healthy calls took under
+# 90 s (p99) in dev runs while stalled ones hung the full 30 minutes with no byte,
+# so a call gives up sooner (a max-effort answer gets longer) and run() retries it
+# with a log line instead of the SDK retrying silently.
+CALL_TIMEOUT_SEC = int(os.environ.get("CALL_TIMEOUT_SEC", "1200" if EFFORT == "max" else "600"))
 _client = None
 
 
 def client():
   global _client
   if _client is None:
-    _client = openai.AsyncOpenAI(max_retries=5, timeout=1800)
+    _client = openai.AsyncOpenAI(max_retries=0, timeout=CALL_TIMEOUT_SEC)
   return _client
 
 

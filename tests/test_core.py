@@ -165,3 +165,31 @@ def test_cut_short_verifier_never_passes(monkeypatch):
   last, report = asyncio.run(r.verify(0))
   assert last == "FAIL" and "ran out of time" in report
   assert any("rm -rf /tmp/harness/verify" in c for c in s.cmds)
+
+
+def test_handover_keeps_the_step_instructions(monkeypatch):
+  s = FakeSession()
+  r = orchestrator.Run(s)
+  r.b.clock = lambda: s.now
+  r.b.start, r.b.total, r.b.deadline = 0.0, 21600, 21600
+  seen = []
+
+  async def fake_run(ctx, msgs, until, final=False, handover=False):
+    seen.append(msgs[1]["content"])
+    return "saved", "handover" if len(seen) == 1 else "done"
+
+  monkeypatch.setattr(orchestrator.agent, "run", fake_run)
+  asyncio.run(r.work(0, "FIX THESE: issue 1"))
+  assert len(seen) == 2 and all("FIX THESE: issue 1" in m for m in seen)
+  assert "earlier conversation handed over" in seen[1]
+
+
+def test_no_verify_without_room_to_finish():
+  s = FakeSession()
+  r = orchestrator.Run(s)
+  r.b.clock = lambda: s.now
+  r.b.start, r.b.total, r.b.deadline = 0.0, 21600, 21600
+  s.now = 21600 - 3000  # 3000 s left: a verify ending at 2160 s left gets 840 s < half of 2160
+  assert not r.verify_room(r.step_until(orchestrator.VERIFY_LEN))
+  s.now = 21600 - 8000
+  assert r.verify_room(r.step_until(orchestrator.VERIFY_LEN))

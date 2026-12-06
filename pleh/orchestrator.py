@@ -53,6 +53,11 @@ class Run:
       return 0.0
     return max(self.b.at(STOP_WORK), left - self.b.at(length))
 
+  def verify_room(self, until):
+    """Whether a verify ending at `until` gets at least half a full verify step: a cut-short one always fails."""
+    left = self.b.left()
+    return self.time_for(until) and (left is None or left - until >= self.b.at(VERIFY_LEN) / 2)
+
   def report_until(self):
     return max(REPORT_UNTIL_SEC, self.b.at(REPORT_SHARE))
 
@@ -107,7 +112,7 @@ class Run:
     d = prompts.DELIVERABLES
     code, out = await self.sh(
         f"mkdir -p {prompts.HOME}/best && size=$(xargs -d '\\n' du -cb < {d} | tail -1 | cut -f1);"
-        f" [ \"$size\" -le {SNAP_MAX_BYTES} ] && tar -czf {SNAP} -P -T {d} && echo OK", 300)
+        f" [ \"$size\" -le {SNAP_MAX_BYTES} ] && tar -czf {SNAP}.tmp -P -T {d} && mv {SNAP}.tmp {SNAP} && echo OK", 300)
     await self.s.log(f"snapshot: {out.strip()[-200:]}")
     return "OK" in out
 
@@ -115,16 +120,17 @@ class Run:
     code, out = await self.sh(f"tar -xzf {SNAP} -P && echo OK", 300)
     await self.s.log(f"restored best snapshot: {out.strip()[-200:]}")
 
-  async def work(self, first_message, until):
-    """A builder step; hands over to fresh conversations while it needs to."""
+  async def work(self, until, follow=""):
+    """A builder step on the task, the notes and `follow`; hands over to fresh conversations while it needs to."""
+    ask = f"\n\n{follow}" if follow else ""
     msgs = [{"role": "system", "content": self.system(prompts.BUILD)},
-            {"role": "user", "content": first_message}]
+            {"role": "user", "content": f"{self.s.instruction}\n\n## Notes\n{await self.notes()}{ask}"}]
     text, reason = await agent.run(self.ctx, msgs, until, final=True, handover=True)
     while reason == "handover" and self.time_for(until):
       await self.s.log("handover to a fresh builder conversation")
       msgs = [{"role": "system", "content": self.system(prompts.BUILD)},
               {"role": "user", "content": f"{self.s.instruction}\n\n"
-               + prompts.CONTINUE.format(notes=await self.notes())}]
+               + prompts.CONTINUE.format(notes=await self.notes()) + ask}]
       text, reason = await agent.run(self.ctx, msgs, until, final=True, handover=True)
     await self.sh(f"rm -f {prompts.HANDOVER_FILE}")  # its state is stale once this step ends
     return text, reason
@@ -155,20 +161,19 @@ class Run:
     await agent.run(self.ctx, msgs, b.at(ORIENT_UNTIL))
 
     # build
-    await self.work(f"{s.instruction}\n\n## Notes\n{await self.notes()}", b.at(BUILD_UNTIL))
+    await self.work(b.at(BUILD_UNTIL))
     gone = await self.missing()
     if gone and self.time_for(b.at(STOP_WORK)):
       await s.log(f"deliverables missing after build: {gone[:500]}")
       what = (f"The list of deliverable paths, {prompts.DELIVERABLES}, is missing: write it,"
               " then make sure every file on it exists." if gone == "NO_LIST" else
               f"These deliverables are still missing or empty; write them first:\n{gone}")
-      await self.work(f"{s.instruction}\n\n{what}\n\n" + await self.notes(),
-                      self.step_until(FIX_LEN))
+      await self.work(self.step_until(FIX_LEN), what)
 
     # verify -> fix, or snapshot -> optimize
     has_snap, dirty, opt_rounds, last = False, True, 0, "FAIL"
     for n in range(MAX_ROUNDS):
-      if not self.time_for(self.step_until(VERIFY_LEN)):
+      if not self.verify_room(self.step_until(VERIFY_LEN)):
         break
       last, report = await self.verify(self.step_until(VERIFY_LEN))
       dirty = False
@@ -184,15 +189,14 @@ class Run:
         follow = prompts.FIX.format(report=report)
       if not self.time_for(self.step_until(FIX_LEN)):
         break
-      await self.work(f"{s.instruction}\n\n## Notes\n{await self.notes()}\n\n{follow}",
-                      self.step_until(FIX_LEN))
+      await self.work(self.step_until(FIX_LEN), follow)
       dirty = True
 
     # work after the last verdict is unchecked: check it once more if time allows
     floor = self.report_until() + MIN_STEP_SEC
-    if dirty and has_snap and self.time_for(floor):
-      left = b.left()
-      until = floor if left is None else max(floor, left - b.at(VERIFY_LEN))
+    left = b.left()
+    until = floor if left is None else max(floor, left - b.at(VERIFY_LEN))
+    if dirty and has_snap and self.verify_room(until):
       last, report = await self.verify(until)
       dirty = False
       await s.log(f"final check: verifier {last}")

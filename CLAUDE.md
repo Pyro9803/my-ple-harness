@@ -56,7 +56,7 @@ flowchart TD
     SN --> OP[OPTIMIZE step<br/>max 3 rounds]
     F --> V
     OP --> V
-    V -. "15% time left, money soft cap,<br/>or 8 rounds" .-> FC{unchecked work<br/>after a snapshot?}
+    V -. "10% time left, no room for a full verify,<br/>money soft cap, or 8 rounds" .-> FC{unchecked work<br/>after a snapshot?}
     FC -- yes --> FV[final VERIFY]
     FV -- FAIL --> RS[restore snapshot]
     FV -- PASS --> R
@@ -106,8 +106,11 @@ sequenceDiagram
 Things that span files:
 
 - **Time.** `Budget.at(share)` turns a share of the total time into a seconds-left threshold. `orchestrator.step_until`
-  caps each verify step at 8% and each fix/optimize step at 12% of the total, never past `STOP_WORK` (15%).
-  `time_for` refuses a step that would get under `MIN_STEP_SEC`.
+  caps each verify step at 10% and each fix/optimize step at 12% of the total, never past `STOP_WORK` (10%).
+  `time_for` refuses a step that would get under `MIN_STEP_SEC`; `verify_room` refuses a verify that would get under
+  half a verify step, because a verify cut short always counts as FAIL.
+- **Stalls.** Each model call gives up after `CALL_TIMEOUT_SEC` (600 s, 1200 s at max effort) and `agent.run` retries
+  it with a log line; v2 lost 30-90 min per task to calls that hung 30 min with no byte.
 - **Money.** `COST_CAP_USD` comes from `submission.yaml` `env:`. `eval/run.py --env-file` does not reach the serve
   container. Prices are in `pleh/budget.py`; an unknown model is priced at the pro tier. **Remove `COST_CAP_USD`
   before the final dev-set run that produces `artifacts/`**: the contest's models are sponsored and only the 6-hour

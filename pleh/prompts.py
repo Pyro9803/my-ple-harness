@@ -48,7 +48,9 @@ other and with the method. Never hand-edit a generated file.
 - Implement the governing method exactly as the documents define it. Reproduce any published verification example \
 first and compare against its expected numbers before trusting your implementation.
 - Get a complete, valid version of every deliverable on disk early, even if rough: a missing file scores zero. Then \
-deepen it.
+deepen it. Put every computation in script files under """ + HOME + """/build/ from the start, not in long \
+python -c commands, so exploring already builds the script. Never write under """ + HOME + """/verify/: it belongs \
+to the verifier and is wiped before each audit.
 - Satisfy every HARD requirement before optimizing anything.
 - If a deliverable path changes, update """ + DELIVERABLES + """ to match.
 - Where the task asks for a register, compliance list or traceability table, build it from the requirement matrix \

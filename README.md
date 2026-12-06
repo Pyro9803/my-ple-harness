@@ -7,8 +7,8 @@ file in the task container (`/tmp/harness/notes.md`).
 |---|---|---|
 | Orient | read every document; write deliverables, grading rules, requirement matrix, method, plan to the notes | 90% |
 | Build | one build script writes every deliverable; a complete version early | 70% |
-| Verify → fix | independent verifier recomputes; `VERDICT: FAIL` sends its issues back to a builder | 15% |
-| Verify → optimize | `VERDICT: PASS` snapshots the deliverables, then a builder improves the objective (max 3 rounds) | 15% |
+| Verify → fix | independent verifier recomputes; `VERDICT: FAIL` (or an audit cut short) sends its issues back to a builder | 10% |
+| Verify → optimize | `VERDICT: PASS` snapshots the deliverables, then a builder improves the objective (max 3 rounds) | 10% |
 | Final check | unchecked work after the last PASS is verified once; a FAIL restores the snapshot | |
 | Report | writes the final message from the delivered files | 60 s |
 
