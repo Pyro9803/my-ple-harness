@@ -128,7 +128,6 @@ def docker_out(args, timeout=10):
 
 
 def live_events(serve):
-  """Last structured harness events from a serve container; empty for pre-telemetry runs."""
   raw = docker_out(["exec", serve, "tail", "-c", "200000", "/tmp/pleh-live.jsonl"])
   events = []
   for line in raw.splitlines():
@@ -141,8 +140,7 @@ def live_events(serve):
   return events[-120:]
 
 
-def workspace_snapshot(env):
-  """Live deliverable/scratch filenames for legacy runs without serve telemetry."""
+def legacy_workspace_snapshot(env):
   if not env:
     return {}
   out = docker_out([
@@ -161,7 +159,6 @@ def workspace_snapshot(env):
 
 
 def live_egress():
-  """Live rows for every running serve stack, including structured telemetry when present."""
   names = docker_out(["ps", "--format", "{{.Names}}", "--filter", "name=plebench-egress-"]).split()
   out = []
   for n in names:
@@ -744,7 +741,6 @@ def live_env_for_trial(rel):
 
 
 def match_live(rows, live):
-  """Pairs running trials with live serve stacks by the run id in trial config."""
   running = sorted(
       (r for r in rows if r["status"] == "running" and r["calls"] is None),
       key=lambda r: r["_started_dt"])
@@ -769,7 +765,7 @@ def match_live(rows, live):
         "serve": item["serve"],
         "events": item["events"],
         "telemetry": "serve-jsonl" if item["events"] else "docker-fallback",
-        "workspace": workspace_snapshot(env) if env and not item["events"] else {},
+        "workspace": legacy_workspace_snapshot(env) if env and not item["events"] else {},
     }
     _apply_derived(r, item["ok_secs"])
     if any(abs(start - other["start"]) < 60 for other in live if other is not item):

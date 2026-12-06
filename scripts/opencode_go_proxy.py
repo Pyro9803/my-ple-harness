@@ -2,17 +2,10 @@
 """Local OpenAI-compatible proxy for OpenCode Go dev runs.
 
 OpenCode Go requires an x-opencode-session header, while the kit's generic
-model probe does not send provider-specific headers. This proxy listens on the
-Docker bridge, forwards OpenAI-compatible requests to OpenCode Go, replaces the
-harness's placeholder key with OPENCODE_API_KEY, and adds one stable session ID
-per proxy process. It never writes request bodies or keys to its log.
+model probe does not send provider-specific headers.
 
 Usage:
   OPENCODE_API_KEY=... python3 scripts/opencode_go_proxy.py
-
-For a dev run, point LOCAL_MODEL_URL at http://localhost:11435/v1, choose an
-openai-compatible/<go-model> in submission.yaml, and set MODEL_METERED=1 in its
-env block so Budget does not treat the remote metered model as free local inference.
 """
 
 import argparse
@@ -97,7 +90,7 @@ class Proxy(BaseHTTPRequestHandler):
             if data:
                 self.wfile.write(data)
             conn.close()
-        except Exception as exc:  # network/proxy fault: report type, never request data
+        except (OSError, http.client.HTTPException) as exc:
             return self.reply(502, {"error": f"{type(exc).__name__}: proxy upstream failed"})
 
     def reply(self, status, obj):

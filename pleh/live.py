@@ -1,9 +1,4 @@
-"""Structured live telemetry for the dashboard.
-
-The evaluator returns its task log only after a trial finishes. During a run,
-this wrapper mirrors harness activity into `/tmp/pleh-live.jsonl` in the serve
-container. Events carry metadata and clipped output, never file contents.
-"""
+"""The evaluator returns its task log only after a trial finishes."""
 
 import asyncio
 import contextlib
@@ -24,8 +19,6 @@ def clip(text, limit=CLIP):
 
 
 class LiveSession:
-  """Delegating task session that appends structured events to a JSONL file."""
-
   def __init__(self, session, path=LIVE_FILE):
     self._session = session
     self._path = path
