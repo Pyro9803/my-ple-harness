@@ -4,8 +4,12 @@ One row per task per dev round (`scripts/dev3.sh "<label>"`). Cost is estimated 
 
 | Version | Task | Score | Cost | Time | Status |
 |---|---|---|---|---|---|
-| baseline plan-verify | wind-diaphragm-shear | 0.133 | $1.00 | 52 min | ok |
-| v1 phased (stopped at ~90 min) | wind-diaphragm-shear | - | $1.11 | 91 min | evaluator: CancelledError |
-| v1 phased (stopped at ~90 min) | lv-cable-sizing | - | $1.44 | 90 min | evaluator: CancelledError |
+| baseline plan-verify | wind-diaphragm-shear | 0.133 | $3.16 | 52 min | ok |
+| v1 phased (stopped at ~90 min) | wind-diaphragm-shear | - | ~$3.7 | 91 min | evaluator: CancelledError |
+| v1 phased (stopped at ~90 min) | lv-cable-sizing | - | ~$4.8 | 90 min | evaluator: CancelledError |
 | v1 phased (stopped at ~90 min) | fire-solve-convergence | - | $0.00 | 0 min | not run |
-| v1 phased (stopped at ~90 min) | **mean** | - | $2.55 | | pleh-20261205-193350 |
+| v1 phased (stopped at ~90 min) | **mean** | - | $8.54 | | pleh-20261205-193350 |
+| v2 handover-fix | wind-diaphragm-shear | 0.154 | $13.29 | 309 min | ok (infeasible: max drift 0.594 in > 0.55; verifier passed it) |
+| v2 handover-fix | lv-cable-sizing | - | $11.16 | 251 min | judge 429 quota; without judge all engineering families pass, register recall 0.63 |
+| v2 handover-fix | fire-solve-convergence | - | $5.96 | 107 min | judge 429 quota (auto-retried attempt2 after its first trial was killed) |
+| v2 handover-fix | **total** | - | $30.41 | | pleh-20261205-215958; costs at real Vertex prices (rows above corrected too) |
