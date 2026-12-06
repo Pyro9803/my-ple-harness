@@ -109,15 +109,16 @@ class Run:
   async def missing(self):
     code, out = await self.sh(
         f"test -s {prompts.DELIVERABLES} || {{ echo NO_LIST; exit; }};"
-        f" while IFS= read -r p || [ -n \"$p\" ]; do [ -z \"$p\" ] || [ -s \"$p\" ] || echo \"$p\";"
-        f" done < {prompts.DELIVERABLES}")
+        f" while IFS= read -r p || [ -n \"$p\" ]; do case \"$p\" in '') ;; /*) [ -s \"$p\" ] || echo \"$p\";;"
+        f" *) echo \"$p\";; esac; done < {prompts.DELIVERABLES}")  # a line that is not an absolute path counts too
     return out.strip()
 
   async def snapshot(self):
     d = prompts.DELIVERABLES
     code, out = await self.sh(
-        f"mkdir -p {prompts.HOME}/best && size=$(xargs -d '\\n' du -cb < {d} | tail -1 | cut -f1);"
-        f" [ \"$size\" -le {SNAP_MAX_BYTES} ] && tar -czf {SNAP}.tmp -P -T {d} && mv {SNAP}.tmp {SNAP} && echo OK", 300)
+        f"mkdir -p {prompts.HOME}/best && size=$(grep '^/' {d} | xargs -d '\\n' du -cb -- | tail -1 | cut -f1);"
+        f" [ \"$size\" -le {SNAP_MAX_BYTES} ] && grep '^/' {d} | tar -czf {SNAP}.tmp -P -T -"
+        f" && mv {SNAP}.tmp {SNAP} && echo OK", 300)
     await self.s.log(f"snapshot: {out.strip()[-200:]}")
     return "OK" in out
 
@@ -126,9 +127,15 @@ class Run:
     await self.s.log(f"restored best snapshot: {out.strip()[-200:]}")
 
   def missing_note(self, gone):
-    return (f"The list of deliverable paths, {prompts.DELIVERABLES}, is missing: write it, then make sure every"
-            " file on it exists." if gone == "NO_LIST" else
-            f"These deliverables are still missing or empty; write them first:\n{gone}")
+    if gone == "NO_LIST":
+      return (f"The list of deliverable paths, {prompts.DELIVERABLES}, is missing: write it, then make sure every"
+              " file on it exists.")
+    lines = gone.splitlines()
+    bad, files = [p for p in lines if not p.startswith("/")], [p for p in lines if p.startswith("/")]
+    note = (f"{prompts.DELIVERABLES} must hold only the absolute paths of the final files, one per line, nothing"
+            " else. Rewrite it; these lines are not absolute paths:\n" + "\n".join(bad[:10]) + "\n" if bad else "")
+    return note + ("These deliverables are still missing or empty; write them first:\n" + "\n".join(files)
+                   if files else "")
 
   async def work(self, until, follow="", past_soft_cap=False):
     """A builder step on the task, the notes and `follow`; hands over to fresh conversations while it needs to."""
@@ -157,7 +164,11 @@ class Run:
       why = "ran out of time" if reason == "wrap_up" else "stopped on a model error"
       return "FAIL", (text or "(the verifier gave no report)") + (
           f"\n(The verifier {why} before finishing; any PASS above is treated as FAIL: the audit is incomplete.)")
-    return verdict.parse(text), text
+    last = verdict.parse(text)
+    if last == "PASS" and (gone := await self.missing()):  # a weak verifier once passed five missing files
+      return "FAIL", f"{text}\n(The harness found deliverables missing, so this PASS counts as FAIL.)\n" + (
+          self.missing_note(gone))
+    return last, text
 
   async def solve(self):
     s, b = self.s, self.b

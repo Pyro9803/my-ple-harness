@@ -1,0 +1,48 @@
+import asyncio
+import os
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from pleh import orchestrator  # noqa: E402
+from test_core import FakeSession  # noqa: E402
+
+
+def bash_run(tmp_path, monkeypatch, listing):
+  lst = tmp_path / "deliverables.txt"
+  lst.write_text(listing)
+  monkeypatch.setattr(orchestrator.prompts, "DELIVERABLES", str(lst))
+  monkeypatch.setattr(orchestrator, "SNAP", str(tmp_path / "snap.tgz"))
+  monkeypatch.setattr(orchestrator.prompts, "HOME", str(tmp_path))
+  r = orchestrator.Run(FakeSession())
+
+  async def sh(command, timeout=120):
+    p = subprocess.run(["bash", "-c", command], capture_output=True, text=True)
+    return p.returncode, p.stdout + p.stderr
+
+  monkeypatch.setattr(r, "sh", sh)
+  return r
+
+
+def test_prose_in_the_list_is_flagged_and_skipped_by_the_snapshot(tmp_path, monkeypatch):
+  ok = tmp_path / "ok.csv"
+  ok.write_text("x")
+  # granite4:micro copied the notes' Deliverables section into the list
+  r = bash_run(tmp_path, monkeypatch, f"## Deliverables\n- **takeoff.csv** - e JSON with design parameters\n{ok}\n")
+  gone = asyncio.run(r.missing())
+  assert gone.splitlines() == ["## Deliverables", "- **takeoff.csv** - e JSON with design parameters"]
+  note = r.missing_note(gone)
+  assert "not absolute paths" in note and "still missing" not in note
+  assert asyncio.run(r.snapshot())
+
+
+def test_a_pass_with_missing_deliverables_is_a_fail(tmp_path, monkeypatch):
+  r = bash_run(tmp_path, monkeypatch, f"{tmp_path}/design_record.json\n")
+
+  async def fake_run(ctx, msgs, until, final=False, handover=False, **kw):
+    return "1. design_record.json is missing\nVERDICT: PASS", "done"
+
+  monkeypatch.setattr(orchestrator.agent, "run", fake_run)
+  last, report = asyncio.run(r.verify(0))
+  assert last == "FAIL" and f"{tmp_path}/design_record.json" in report and "still missing" in report
