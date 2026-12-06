@@ -18,3 +18,5 @@ One row per task per dev round (`scripts/dev3.sh "<label>"`). Cost is estimated 
 | local granite4:micro x2 plumbing | seismic-diaphragm-shear | 0.000 | $0.00 | 48 min | ok |
 | local granite4:micro x2 plumbing | data-hall-device-takeoff | 0.000 | $0.00 | 61 min | ok |
 | local granite4:micro x2 plumbing | **mean** | **0.000** | $0.00 | | pleh-20261206-111707 |
+| local qwen3:4b-instruct-np, HARD checks + bounded build | seismic-diaphragm-shear | 0.000 | $0.00 | 89 min | ok |
+| local qwen3:4b-instruct-np, HARD checks + bounded build | **mean** | **0.000** | $0.00 | | pleh-20261206-145322 |

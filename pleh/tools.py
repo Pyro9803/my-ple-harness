@@ -1,7 +1,13 @@
 """Tools the model calls: bash, file I/O and the task's own MCP tools."""
 
+import io
 import json
 import re
+import zipfile
+
+import docx
+import openpyxl
+import pypdf
 
 import taskbridge
 
@@ -17,6 +23,46 @@ def clip(text, limit=RESULT_CHARS):
   half = limit // 2
   return (f"{text[:half]}\n[... {len(text) - limit} characters cut; read the"
           f" rest with read_file offset/limit or grep ...]\n{text[-half:]}")
+
+
+def _office_text(data):
+  """Text of an XLSX (every non-empty cell, formulas as written) or a DOCX (paragraphs, then tables)."""
+  names = zipfile.ZipFile(io.BytesIO(data)).namelist()
+  if "xl/workbook.xml" in names:
+    out = []
+    for ws in openpyxl.load_workbook(io.BytesIO(data)).worksheets:
+      out.append(f"## sheet {ws.title} ({ws.dimensions})")
+      for row in ws.iter_rows():
+        cells = [f"{c.coordinate}={c.value}" for c in row if c.value is not None]
+        if cells:
+          out.append(" | ".join(cells))
+    return "XLSX", "\n".join(out)
+  if "word/document.xml" in names:
+    d = docx.Document(io.BytesIO(data))  # shortcut: tables follow the text, not in place; fine for reading inputs
+    out = [p.text for p in d.paragraphs if p.text.strip()]
+    for i, t in enumerate(d.tables, 1):
+      out.append(f"## table {i}")
+      out += [" | ".join(c.text.strip() for c in r.cells) for r in t.rows]
+    return "DOCX", "\n".join(out)
+  return None, None
+
+
+def as_text(data):
+  """A file's bytes as text for the model: PDF, XLSX and DOCX are extracted, anything else is decoded."""
+  try:
+    if data.startswith(b"%PDF"):
+      pages = pypdf.PdfReader(io.BytesIO(data)).pages
+      kind, text = "PDF", "\n".join(f"--- page {i} ---\n{p.extract_text() or '(no text layer)'}"
+                                    for i, p in enumerate(pages, 1))
+    elif data.startswith(b"PK"):
+      kind, text = _office_text(data)
+    else:
+      kind = None
+  except Exception as exc:  # a damaged or unusual file still reads as raw text
+    return f"[harness: could not extract text ({type(exc).__name__}: {exc})]\n" + data.decode("utf-8", "replace")
+  if not kind:
+    return data.decode("utf-8", "replace")
+  return f"[harness: text extracted from a {kind} file; the file itself is binary]\n{text}"
 
 
 def slice_lines(text, offset=None, limit=None):
@@ -49,8 +95,8 @@ BASH = fn("bash", "Run a bash command in the task container and return exit code
           f" and output. timeout_sec defaults to {DEFAULT_TIMEOUT}, max {MAX_TIMEOUT};"
           " run longer jobs in the background with nohup and poll them.",
           ["command"], command=S, timeout_sec=I)
-READ = fn("read_file", "Read a text file. Use offset/limit (1-based lines) for"
-          " long files.", ["path"], path=S, offset=I, limit=I)
+READ = fn("read_file", "Read a file. PDF, XLSX and DOCX files come back as their extracted text. Use"
+          " offset/limit (1-based lines) for long files.", ["path"], path=S, offset=I, limit=I)
 WRITE = fn("write_file", "Create or overwrite a text file; parent folders are"
            " created.", ["path", "content"], path=S, content=S)
 EDIT = fn("edit_file", "Replace old_text, which must occur exactly once in the"
@@ -154,7 +200,7 @@ class Toolbox:
         note = " (timed out)" if r.get("timed_out") else ""
         return clip(f"exit code {r['exit_code']}{note}\n{r['output']}")
       if name == "read_file":
-        text = (await s.read_file(args["path"])).decode("utf-8", "replace")
+        text = as_text(await s.read_file(args["path"]))
         return clip(slice_lines(text, args.get("offset"), args.get("limit")))
       if name == "write_file":
         size = await s.write_file(args["path"], args["content"])

@@ -15,10 +15,10 @@ The kit, the dev-set runner and the docs live in the sibling checkout `../ple` (
 ## Commands
 
 ```bash
-# tests (no network; taskbridge needs openai + websockets importable)
-uv run --with pytest --with openai==3.26.1 --with websockets==15.0.1 python -m pytest -q tests
+# tests (no network; needs the pinned requirements importable)
+uv run --with pytest --with-requirements requirements.txt python -m pytest -q tests
 # one test
-uv run --with pytest --with openai==3.26.1 --with websockets==15.0.1 python -m pytest -q tests/test_core.py::test_verdict
+uv run --with pytest --with-requirements requirements.txt python -m pytest -q tests/test_core.py::test_verdict
 
 # full entry check: builds the bundle, tests the model, runs a smoke task and an MCP task (needs Docker + the proxy)
 cd ../ple && set -a && . ./local.env && set +a && uv run python -m kit check ../my-ple-harness
@@ -136,6 +136,9 @@ Things that span files:
 - **First build.** It ends at 80% of the time left or at 35% of a money cap (`BUILD_SPEND`), whichever comes first,
   so a missing deliverable gets its own build step: 4 of 4 first builds in v2/v3 ended with none on disk although
   the prompt asked for an early version.
+- **Documents.** `read_file` gives the model the text of a PDF, XLSX or DOCX (`tools.as_text`, with pypdf, openpyxl
+  and python-docx installed in the serve container), not its bytes. The 4B local run read garbled XLSX bytes and
+  decided the inputs were unreadable, although the task container had openpyxl and pdftotext.
 - **Gemini quirks.** Assistant turns are sent back exactly as `model_dump(exclude_none=True)` returned them, because
   Gemini rejects tool calls without their thought signature. Gemini refuses `reasoning_effort="max"`. Claude models
   get `cache_control` marks (`agent.marked`).

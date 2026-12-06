@@ -27,7 +27,7 @@ every step wrap up at 85% of the cap and stops model calls at 100%.
 | `pleh/prompts.py` | role prompts (generic: no task is named) |
 | `pleh/budget.py`, `pleh/verdict.py` | cost and time accounting, verdict parsing |
 | `taskbridge.py` | the serve protocol (from the kit, unchanged) |
-| `tests/` | `uv run --with pytest --with openai==3.26.1 --with websockets==15.0.1 python -m pytest -q tests` |
+| `tests/` | `uv run --with pytest --with-requirements requirements.txt python -m pytest -q tests` |
 | `scripts/dev3.sh` | 3-task dev round, appends to `EXPERIMENTS.md` |
 
 Before the final dev-set run that produces `artifacts/`, remove `COST_CAP_USD` from `submission.yaml`: the
