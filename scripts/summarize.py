@@ -11,7 +11,12 @@ from pleh.budget import cost_usd, is_local_url  # noqa: E402
 
 run, label = sys.argv[1], sys.argv[2]
 r = json.load(open(os.path.join(run, "results.json")))
-local = is_local_url(r.get("model_base_url") or "")
+try:
+  meta = json.load(open(os.path.join(run, "run_meta.json")))
+except (OSError, ValueError):
+  meta = {}
+metered = (meta.get("env") or {}).get("MODEL_METERED") == "1"
+local = False if metered else is_local_url(r.get("model_base_url") or "")
 rows, total = [], 0.0
 
 
