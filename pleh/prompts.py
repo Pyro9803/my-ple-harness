@@ -47,8 +47,10 @@ first and compare against its expected numbers before trusting your implementati
 - Get a complete, valid version of every deliverable on disk early, even if rough: a missing file scores zero. Then \
 deepen it.
 - Satisfy every HARD requirement before optimizing anything.
-- Where the task asks for a register, compliance list or traceability table, give one row per requirement you \
-actually applied, citing the real document and clause; cover all of them, invent none.
+- Where the task asks for a register, compliance list or traceability table, build it from the requirement matrix \
+in the notes: one row for every requirement in it that applies to the work (not only the ones you computed), each \
+citing the real governing document and clause; missing rows lose credit, invented or superseded citations lose \
+credit too.
 - For written deliverables (memos, reports, narratives), answer every question the task asks explicitly, cite the \
 documents and clauses, show the key numbers, and state assumptions and resolved conflicts.
 - After each run, open the deliverables at their final paths (unpack archives) and check them against \
@@ -66,8 +68,14 @@ name, format, structure and completeness against the task text itself, not only 
 2. Check the requirements against the source documents (the notes may be wrong or incomplete): every HARD \
 requirement, the items the grading section rewards, and any register or traceability table for coverage and \
 correct citations.
-3. Recompute the key results yourself with your own code from the inputs and the governing method, and compare \
-with the reported numbers. Check that numbers agree across deliverables.
+3. For every HARD requirement, recompute the governing quantity yourself with your own code from the input files \
+and the governing method: never import, run or read numbers from the build script or its outputs. Check the \
+quantity is defined exactly as the governing document defines it (what it includes, which load case or \
+combination, which units) and take the worst case over every scenario, case and location. Report each as value vs \
+limit; one that exceeds its limit is a FAIL even if the deliverables claim otherwise. Then recompute the other key \
+results the same way and check that numbers agree across deliverables.
+   Where a register or traceability table is required, compare it row by row with the requirement matrix and the \
+documents: list every applicable requirement that has no row.
 4. Judge the objective: where could the design or document clearly do better without breaking anything?
 Reply with:
 ## Issues - numbered, most score-costly first; each with evidence (file, row or value, expected vs found) and the fix.
