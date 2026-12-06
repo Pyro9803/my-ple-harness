@@ -13,8 +13,8 @@ from .tools import Toolbox, clip
 # shares of the total time: a phase wraps up when this share is left
 ORIENT_UNTIL = 0.90
 BUILD_UNTIL = 0.70  # build ends by ~1.8 h of 6 h, so verify/fix rounds start sooner
-STOP_WORK = 0.15  # verify/fix/optimize stop here; the rest finishes and reports
-VERIFY_LEN, FIX_LEN = 0.08, 0.12  # longest single step, as shares of the total
+STOP_WORK = 0.10  # verify/fix/optimize stop here; the rest finishes and reports
+VERIFY_LEN, FIX_LEN = 0.10, 0.12  # longest single step, as shares of the total
 MIN_STEP_SEC = 180
 REPORT_UNTIL_SEC = 60  # at least; see report_until
 REPORT_SHARE = 0.03
@@ -126,17 +126,19 @@ class Run:
               {"role": "user", "content": f"{self.s.instruction}\n\n"
                + prompts.CONTINUE.format(notes=await self.notes())}]
       text, reason = await agent.run(self.ctx, msgs, until, final=True, handover=True)
+    await self.sh(f"rm -f {prompts.HANDOVER_FILE}")  # its state is stale once this step ends
     return text, reason
 
   async def verify(self, until):
+    await self.sh(f"rm -rf {prompts.HOME}/verify && mkdir -p {prompts.HOME}/verify")  # no stale unpacked copies
     paths = await self.sh(f"cat {prompts.DELIVERABLES}")
     msgs = [{"role": "system", "content": self.system(prompts.VERIFY)},
             {"role": "user", "content": (
                 f"## Task\n{self.s.instruction}\n\n## Deliverable paths\n{paths[1]}\n\n"
                 f"## Notes (may be wrong)\n{await self.notes()}")}]
     text, reason = await agent.run(self.ctx, msgs, until)
-    if reason in ("wrap_up", "broke") and "VERDICT" not in (text or ""):
-      return "FAIL", text or "(the verifier gave no report)"
+    if reason in ("wrap_up", "broke"):  # an audit cut short never passes
+      return "FAIL", (text or "(the verifier gave no report)") + "\n(The verifier ran out of time before finishing.)"
     return verdict.parse(text), text
 
   async def solve(self):

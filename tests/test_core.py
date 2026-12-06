@@ -152,3 +152,16 @@ def test_dump_chunks_under_log_limit():
   asyncio.run(run.dump("notes", "x" * 40_000))
   assert len(s.logs) == 3 and all(len(t) <= 20_000 for t in s.logs)
   assert s.logs[0].startswith("=== notes (1/3) ===")
+
+
+def test_cut_short_verifier_never_passes(monkeypatch):
+  s = FakeSession()
+  r = orchestrator.Run(s)
+
+  async def fake_run(ctx, msgs, until, final=False, handover=False):
+    return "looked at half of it\nVERDICT: PASS", "wrap_up"
+
+  monkeypatch.setattr(orchestrator.agent, "run", fake_run)
+  last, report = asyncio.run(r.verify(0))
+  assert last == "FAIL" and "ran out of time" in report
+  assert any("rm -rf /tmp/harness/verify" in c for c in s.cmds)

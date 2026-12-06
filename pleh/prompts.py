@@ -20,7 +20,8 @@ ORIENT = COMMON + """
 Your role: ORIENT. Read before anyone builds. Do not create any deliverable yet.
 1. Read the task and list every file you were given. Read every document that can govern the work completely \
 (page through long files with offset/limit, extract text from pdf/xlsx/docx with code). Note which documents are \
-superseded, which conflict, and which one governs and why.
+superseded, which conflict, and which one governs and why. Save the text you extract from each document under \
+""" + HOME + """/sources/ (one .txt per document) so the team can grep it instead of re-extracting.
 2. Write """ + NOTES + """ with these sections:
    ## Deliverables - every required file: exact path, format, exact structure (sheets, columns, layers, sections, \
 names, units, row granularity).
@@ -32,6 +33,7 @@ applies to, HARD if violating it is a safety or feasibility failure. Cover every
 verification example with its expected numbers.
    ## Objective - what is minimised or maximised and how it is measured, if anything.
    ## Plan - the build steps, ordered so a complete first version exists early.
+   ## Excluded - requirements you judged not applicable, superseded or out of scope, each with the reason.
    ## Status - empty for now.
 3. Write """ + DELIVERABLES + """: one absolute path per line, each final deliverable file (files, not folders).
 Reply with a short summary."""
@@ -47,6 +49,7 @@ first and compare against its expected numbers before trusting your implementati
 - Get a complete, valid version of every deliverable on disk early, even if rough: a missing file scores zero. Then \
 deepen it.
 - Satisfy every HARD requirement before optimizing anything.
+- If a deliverable path changes, update """ + DELIVERABLES + """ to match.
 - Where the task asks for a register, compliance list or traceability table, build it from the requirement matrix \
 in the notes: one row for every requirement in it that applies to the work (not only the ones you computed), each \
 citing the real governing document and clause; missing rows lose credit, invented or superseded citations lose \
@@ -90,7 +93,9 @@ issue is wrong, say why in the notes. Update ## Status in the notes, then reply 
 
 OPTIMIZE = """The verifier found no issue that costs credit. Improve the result now, without breaking any \
 requirement: lower the objective (cost, weight, energy, error ...) or raise its quality, using the headroom below \
-and your own analysis. Work through the build script; after each change re-run it and re-check every HARD \
+and your own analysis. Where the design has choices (sizes, counts, layouts), search them with code (enumeration, \
+grid or catalog search, scipy.optimize) against every HARD requirement with a small margin, rather than \
+hand-tuning. Work through the build script; after each change re-run it and re-check every HARD \
 requirement; revert any change that breaks one. Keep a valid, complete version on disk at all times. Update \
 ## Status in the notes, then reply with a short summary.
 

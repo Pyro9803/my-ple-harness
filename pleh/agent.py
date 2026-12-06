@@ -100,7 +100,7 @@ async def run(ctx, messages, until, final=False, handover=False):
     elif wrap_up:
       timeout = max(min(WRAP_UP_SEC, left - SAFETY_SEC), 1)
     else:
-      timeout = left - until
+      timeout = max(left - until, min(WRAP_UP_SEC, left - SAFETY_SEC))  # don't kill a call near a step's end
     req = dict(model=MODEL, messages=marked(messages), tools=tools,
                tool_choice="none" if wrap_up else "auto",
                max_completion_tokens=MAX_OUTPUT_TOKENS)
@@ -122,7 +122,7 @@ async def run(ctx, messages, until, final=False, handover=False):
         await s.log(f"model call failed for good: {str(exc)[:300]}")
         return head, "broke"
       if left is not None:
-        wait = max(min(wait, left - until), 1)
+        wait = max(min(wait, left - SAFETY_SEC), 1)
       await s.log(f"model call failed ({str(exc)[:200]}); again in {wait:.0f} s")
       await asyncio.sleep(wait)
       continue
@@ -162,7 +162,7 @@ async def run(ctx, messages, until, final=False, handover=False):
       messages.append({"role": "tool", "tool_call_id": call["id"], "content": content})
     note = []
     if left is not None:
-      note.append(f"{int((b.left() - until) // 60)} minutes left for this step")
+      note.append(f"{max(0, int((b.left() - until) // 60))} minutes left for this step")
     if b.cap:
       note.append(f"${b.spent:.2f} of ${b.cap:.2f} spent")
     if note:
