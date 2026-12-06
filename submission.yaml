@@ -16,7 +16,7 @@ name: my-ple-harness
 # DEV: gemma-4-26b is ~5x cheaper than gemini-3.8-flash and tests the orchestration, not the score
 # (gemini-2.5-flash-lite is not available on this Vertex project). Before the final artifacts/ run:
 #   1) set model_api to the strong model chosen for the entry
-#   2) remove COST_CAP_USD
+#   2) remove COST_CAP_USD and HANDOVER_TOKENS
 model_api: google-cloud/gemma-4-26b
 install: >-
   uv venv --python 3.12 /opt/harness/venv
@@ -25,3 +25,4 @@ serve: /opt/harness/venv/bin/python {src}/serve.py
 env:
   # local dev only: remove before the final dev-set run that produces artifacts/
   COST_CAP_USD: "2"
+  HANDOVER_TOKENS: "100000"  # gemma's context is likely smaller than the 250k default
