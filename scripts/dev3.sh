@@ -13,9 +13,10 @@ set -a; . ./local.env; set +a
 # --no-export: a dev round must not overwrite the entry's artifacts/ (they come from the final full run).
 extra=()
 if grep -q '^model_api:[[:space:]]*openai-compatible/' "$here/submission.yaml"; then
-  # a model served on this machine (scripts/local_model.sh); Ollama ignores the key; one task at a time
+  # a model served on this machine (scripts/local_model.sh); Ollama ignores the key; LOCAL_TRIALS tasks at once
+  # (match OLLAMA_NUM_PARALLEL)
   export MODEL_API_KEY="${MODEL_API_KEY:-local}"
-  extra=(--model-base-url "${LOCAL_MODEL_URL:-http://localhost:11434/v1}" --trials 1)
+  extra=(--model-base-url "${LOCAL_MODEL_URL:-http://localhost:11434/v1}" --trials "${LOCAL_TRIALS:-2}")
 fi
 uv run python eval/run.py "$here" --tasks "$tasks" --attempts 1 --no-export --env-file local.env "${extra[@]}" \
   --out "$out" || true

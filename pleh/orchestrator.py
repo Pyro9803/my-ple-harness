@@ -100,8 +100,8 @@ class Run:
       await self.dump("notes", await self.read(prompts.NOTES))
       await self.dump("handover", await self.read(prompts.HANDOVER_FILE))
       _, out = await self.sh(
-          f"cat {prompts.DELIVERABLES}; echo '--- sizes (missing = not on disk)';"
-          f" while IFS= read -r p; do [ -z \"$p\" ] && continue; ls -l \"$p\" 2>/dev/null || echo \"missing $p\";"
+          f"cat {prompts.DELIVERABLES}; echo; echo '--- sizes (missing = not on disk)';"
+          f" while IFS= read -r p || [ -n \"$p\" ]; do [ -z \"$p\" ] && continue; ls -l \"$p\" 2>/dev/null || echo \"missing $p\";"
           f" done < {prompts.DELIVERABLES}; echo '--- scratch'; find {prompts.HOME} -type f -size -50M"
           f" -not -path '*/verify/unpacked/*' | head -200 | xargs -r ls -l")
       await self.dump("deliverables and scratch files", out)
@@ -109,7 +109,7 @@ class Run:
   async def missing(self):
     code, out = await self.sh(
         f"test -s {prompts.DELIVERABLES} || {{ echo NO_LIST; exit; }};"
-        f" while IFS= read -r p; do [ -z \"$p\" ] || [ -s \"$p\" ] || echo \"$p\";"
+        f" while IFS= read -r p || [ -n \"$p\" ]; do [ -z \"$p\" ] || [ -s \"$p\" ] || echo \"$p\";"
         f" done < {prompts.DELIVERABLES}")
     return out.strip()
 

@@ -1,4 +1,5 @@
 import asyncio
+import subprocess
 import os
 import sys
 
@@ -218,3 +219,19 @@ def test_rescue_writes_missing_deliverables_past_the_soft_cap(monkeypatch):
   rescue = [c for c in calls if "almost out" in c[0]]
   assert len(rescue) == 1 and rescue[0][1] and "/out/submission.zip" in rescue[0][0]
   assert any("rescue: deliverables missing" in t for t in s.logs)
+
+
+def test_missing_reads_a_last_line_without_newline(tmp_path, monkeypatch):
+  ok = tmp_path / "ok.txt"
+  ok.write_text("x")
+  lst = tmp_path / "deliverables.txt"
+  lst.write_text(f"{ok}\n{tmp_path}/gone.zip")  # models often omit the final newline
+  monkeypatch.setattr(orchestrator.prompts, "DELIVERABLES", str(lst))
+  r = orchestrator.Run(FakeSession())
+
+  async def sh(command, timeout=120):
+    p = subprocess.run(["bash", "-c", command], capture_output=True, text=True)
+    return p.returncode, p.stdout
+
+  monkeypatch.setattr(r, "sh", sh)
+  assert asyncio.run(r.missing()) == f"{tmp_path}/gone.zip"
