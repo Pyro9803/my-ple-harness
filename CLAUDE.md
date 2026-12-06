@@ -29,7 +29,9 @@ scripts/dev3.sh "<label>"          # TASKS=id,id overrides the set; PLE_DIR over
 python3 scripts/summarize.py ../ple/runs/<run> <label>   # re-summarise an existing run
 scripts/view_all.sh [port]         # one Harbor viewer (default :8090) over every run, via symlinks in ../ple/runs/_all
 python3 scripts/dashboard.py       # :8091 table of every trial, newest first: status, last phase, score, cost
-                                   # (live cost from the "cost: spent $..." log line agent.run writes every 10 calls)
+                                   # (live calls from the egress proxy log; live spend and tokens from
+                                   # /tmp/pleh-usage.json, which agent.run rewrites after every call in its
+                                   # serve container; the evaluator itself stores logs only at the end)
                                    # click a task: /trial lists captured deliverables (zip members too) and renders
                                    # DXF/IFC/STL/OBJ/GLB with three.js (scripts/viewer.html, libraries from CDN)
 ```

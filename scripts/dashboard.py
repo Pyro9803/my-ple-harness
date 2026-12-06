@@ -69,7 +69,8 @@ def egress_calls(text):
 
 
 def live_egress():
-  """[(start time, calls)] for every running serve stack's egress proxy."""
+  """[(start time, calls, usage)] for every running serve stack: calls from its egress proxy, usage (spend and
+  tokens, or None) from the file the harness keeps in its serve container (pleh.agent.USAGE_FILE)."""
   try:
     names = subprocess.run(["docker", "ps", "--format", "{{.Names}}", "--filter", "name=plebench-egress-"],
                            capture_output=True, text=True, timeout=10).stdout.split()
@@ -82,8 +83,15 @@ def live_egress():
     except subprocess.TimeoutExpired:
       continue
     start, calls = egress_calls(text)
-    if start is not None:
-      out.append((start, calls))
+    if start is None:
+      continue
+    try:
+      raw = subprocess.run(["docker", "exec", n.replace("-egress-", "-serve-"), "cat", "/tmp/pleh-usage.json"],
+                           capture_output=True, text=True, timeout=10).stdout
+      usage = json.loads(raw) if raw else None
+    except (subprocess.TimeoutExpired, ValueError):
+      usage = None
+    out.append((start, calls, usage))
   return out
 
 
@@ -138,9 +146,12 @@ def match_live(rows, live):
   running = sorted((r for r in rows if r["status"] == "running" and r["calls"] is None),
                    key=lambda r: r["started"])
   live = sorted(live)[-len(running):] if running else []
-  for i, (r, (start, calls)) in enumerate(zip(running, live)):
+  for i, (r, (start, calls, usage)) in enumerate(zip(running, live)):
     r["calls"] = calls
-    if any(abs(start - other) < 60 for j, (other, _) in enumerate(live) if j != i):
+    if usage:
+      r["usd"], r["source"] = usage["usd"], "live"
+      r["tin"], r["tcache"], r["tout"] = usage["input"], usage["cached"], usage["output"]
+    if any(abs(start - other[0]) < 60 for j, other in enumerate(live) if j != i):
       r["calls_note"] = "~"
 
 

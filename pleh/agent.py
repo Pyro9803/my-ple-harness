@@ -1,6 +1,8 @@
 """One role's tool-calling loop on the OpenAI Chat Completions API."""
 
 import asyncio
+import contextlib
+import json
 import os
 import re
 
@@ -20,6 +22,8 @@ WRAP_UP_SEC = 240  # longest a wrap-up call may take
 SAFETY_SEC = 20  # every call ends this long before the task deadline
 RETRY_WAITS = (5, 15, 30, 60, 120, 300)  # ~9 min: rides out a per-minute quota storm
 MAX_NUDGES = 3
+# in the serve container, not the task container: scripts/dashboard.py reads it live with docker exec
+USAGE_FILE = os.environ.get("USAGE_FILE", "/tmp/pleh-usage.json")
 CUT_KEEP = 1000
 CACHE_MARK = "claude" in MODEL.lower()
 CONTEXT_FULL = re.compile(
@@ -46,6 +50,14 @@ def client():
   if _client is None:
     _client = openai.AsyncOpenAI(max_retries=0, timeout=CALL_TIMEOUT_SEC)
   return _client
+
+
+def write_usage(b):
+  """Saves running spend and tokens for the live dashboard (the evaluator stores logs only at the end)."""
+  with contextlib.suppress(OSError):
+    with open(USAGE_FILE + ".tmp", "w") as f:
+      json.dump({"usd": b.spent, "calls": b.calls, **b.tokens}, f)
+    os.replace(USAGE_FILE + ".tmp", USAGE_FILE)
 
 
 def marked(messages):
@@ -135,6 +147,7 @@ async def run(ctx, messages, until, final=False, handover=False):
       cached = getattr(details, "cached_tokens", 0) or 0
       prompt_tokens = reply.usage.prompt_tokens
       b.add(prompt_tokens, reply.usage.completion_tokens, cached)
+      write_usage(b)
       await s.usage(MODEL, prompt_tokens, reply.usage.completion_tokens, cached)
       if b.calls % 10 == 0:  # live spend for scripts/dashboard.py
         await s.log(f"cost: {b.summary()}")
