@@ -8,6 +8,7 @@ tasks=${TASKS:-wind-diaphragm-shear,lv-cable-sizing,fire-solve-convergence}
 out=$ple/runs/pleh-$(date +%Y%m%d-%H%M%S)
 cd "$ple"
 set -a; . ./local.env; set +a
-# --attempts 1: the runner re-runs a failed trial up to 3 times by default, each one paid in full
-uv run python eval/run.py "$here" --tasks "$tasks" --attempts 1 --env-file local.env --out "$out" || true
+# --attempts 1: the runner re-runs a failed trial up to 3 times by default, each one paid in full.
+# --no-export: a dev round must not overwrite the entry's artifacts/ (they come from the final full run).
+uv run python eval/run.py "$here" --tasks "$tasks" --attempts 1 --no-export --env-file local.env --out "$out" || true
 python3 "$here/scripts/summarize.py" "$out" "${1:-$(git -C "$here" rev-parse --short HEAD)}" | tee -a "$here/EXPERIMENTS.md"
