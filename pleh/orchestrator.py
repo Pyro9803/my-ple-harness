@@ -9,6 +9,7 @@ import taskbridge
 
 from . import agent, prompts, verdict
 from .budget import Budget
+from .live import LiveSession
 from .symptoms import Stop
 from .tools import Toolbox, clip
 
@@ -294,11 +295,13 @@ class Run:
 
 
 async def solve(session):
-  run = Run(session)
+  live = LiveSession(session)
+  await live.emit("run_start", workdir=session.workdir, model=agent.MODEL)
+  run = Run(live)
   try:
     return await run.solve()
   except Stop as stop:  # dev only (STOP_ON_SYMPTOMS=1): what is on disk is still graded
-    await session.log(f"stopped early on symptom {stop}; symptoms: {run.ctx.symptom.summary()}")
+    await live.log(f"stopped early on symptom {stop}; symptoms: {run.ctx.symptom.summary()}")
     await run.trace()
     return f"Stopped early by the harness (dev mode) on symptom {stop}."
   except BaseException:

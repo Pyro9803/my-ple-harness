@@ -16,13 +16,13 @@ def _make_trial(runs: Path, run: str, attempt: str, task: str, suffix: str, *,
                 model="google-cloud/gemini-3.8-flash", image="plebench-serve:abcd1234ef56",
                 exceptions=None, started="2026-12-06T02:00:00Z", finished="2026-12-06T02:30:00Z",
                 tokens=None, reward=None, exc_type=None, log_text="", egress_lines=None,
-                verifier_files=None):
+                verifier_files=None, run_id=""):
   td = runs / run / attempt / "jobs" / "dev" / f"{task}__{suffix}"
   td.mkdir(parents=True, exist_ok=True)
   _write_json(td / "config.json", {
       "agent": {
           "model_name": model,
-          "kwargs": {"image": image, "exceptions": exceptions or ["host.docker.internal:4000"]},
+          "kwargs": {"image": image, "exceptions": exceptions or ["host.docker.internal:4000"], "run": run_id},
       }
   })
   res = {"started_at": started, "finished_at": finished}
@@ -152,3 +152,48 @@ def test_outcomes_parse_err_no_sub_infeasible_and_matrix_speed(tmp_path):
   assert len(diag["verifier_reports"]) == 1 and diag["verifier_reports"][0]["verdict"] == "FAIL"
   csv_text = dashboard.to_csv(rows)
   assert "mean_p" in csv_text and "qwen2.5:3b-instruct" in csv_text
+
+
+def test_live_telemetry_pairs_by_serve_run_id(tmp_path, monkeypatch):
+  _make_trial(tmp_path, "pleh-20261206-130000", "attempt1", "seismic-diaphragm-shear", "LIVE",
+              started="2026-12-06T02:00:00Z", finished=None, run_id="run-live")
+  events = [
+      {"event": "run_start", "elapsed": 0.0},
+      {"event": "exec_start", "elapsed": 1.0, "command": "python3 build.py"},
+      {"event": "exec_end", "elapsed": 2.0, "exit_code": 0, "output": "done"},
+  ]
+
+  def fake_docker(args, timeout=10):
+    if args[:2] == ["ps", "--format"] and any("plebench-egress" in x for x in args):
+      return "plebench-egress-live\n"
+    if args[:1] == ["ps"]:
+      return "seismic-diaphragm-shear__live__env-main-1\n"
+    if args[:1] == ["logs"]:
+      return "\n".join(json.dumps(x) for x in [
+          {"t": 100.0, "kind": "start"},
+          {"t": 101.0, "kind": "allowed"},
+          {"t": 111.0, "kind": "closed", "bytes_down": 100},
+      ])
+    if args[:1] == ["inspect"]:
+      return "run-live\n"
+    if args[:3] == ["exec", "plebench-serve-live", "cat"]:
+      return json.dumps({"usd": 0.25, "calls": 3, "input": 100, "cached": 50, "output": 10})
+    if args[:3] == ["exec", "plebench-serve-live", "tail"]:
+      return "\n".join(json.dumps(x) for x in events)
+    return ""
+
+  monkeypatch.setattr(dashboard, "docker_out", fake_docker)
+  rows = dashboard.scan(tmp_path, exp_path=tmp_path / "EXPERIMENTS.md")
+  assert len(rows) == 1
+  row = rows[0]
+  assert row["serve_run"] == "run-live" and row["live"]["serve"] == "plebench-serve-live"
+  assert row["live"]["telemetry"] == "serve-jsonl"
+  assert [x["event"] for x in row["live"]["events"]] == ["run_start", "exec_start", "exec_end"]
+  assert row["usd"] == 0.25 and row["calls"] == 1
+
+
+def test_metered_remote_model_behind_local_proxy_is_not_local(tmp_path):
+  env_file = tmp_path / "serve.env"
+  env_file.write_text("MODEL_METERED=1\nOPENAI_BASE_URL=http://host.docker.internal:11435/v1\n")
+  cfg = {"agent": {"kwargs": {"env_file": str(env_file), "exceptions": ["host.docker.internal:11435"]}}}
+  assert not dashboard._is_local_trial(cfg, {}, "openai-compatible/deepseek-v4.1-flash")
