@@ -20,4 +20,28 @@ if grep -q '^model_api:[[:space:]]*openai-compatible/' "$here/submission.yaml"; 
 fi
 uv run python eval/run.py "$here" --tasks "$tasks" --attempts 1 --no-export --env-file local.env "${extra[@]}" \
   --out "$out" || true
-python3 "$here/scripts/summarize.py" "$out" "${1:-$(git -C "$here" rev-parse --short HEAD)}" | tee -a "$here/EXPERIMENTS.md"
+label=${1:-$(git -C "$here" rev-parse --short HEAD)}
+python3 - "$here" "$out" "$label" "$tasks" <<'PY' || true
+import json, os, re, subprocess, sys
+here, out, label, tasks = sys.argv[1:5]
+if os.path.isdir(out):
+  sha = subprocess.check_output(["git", "-C", here, "rev-parse", "--short", "HEAD"], text=True).strip()
+  dirty = bool(subprocess.check_output(["git", "-C", here, "status", "--porcelain"], text=True).strip())
+  sub = open(os.path.join(here, "submission.yaml")).read()
+  m_api = re.search(r"^model_api:\s*(\S+)", sub, re.M)
+  env, in_env = {}, False
+  for line in sub.splitlines():
+    if re.match(r"^env:\s*$", line):
+      in_env = True; continue
+    if in_env:
+      if line and not line[0].isspace():
+        break
+      m = re.match(r"^\s+([A-Z0-9_]+):\s*['\"]?([^'\"#\n]+?)['\"]?\s*(?:#.*)?$", line)
+      if m:
+        env[m.group(1)] = m.group(2).strip()
+  meta = {"label": label, "git_sha": sha, "git_dirty": dirty,
+          "model_api": m_api.group(1) if m_api else "", "env": env, "tasks": tasks.split(",")}
+  with open(os.path.join(out, "run_meta.json"), "w") as f:
+    json.dump(meta, f, indent=2)
+PY
+python3 "$here/scripts/summarize.py" "$out" "$label" | tee -a "$here/EXPERIMENTS.md"

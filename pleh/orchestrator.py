@@ -116,8 +116,8 @@ class Run:
   async def snapshot(self):
     d = prompts.DELIVERABLES
     code, out = await self.sh(
-        f"mkdir -p {prompts.HOME}/best && size=$(grep '^/' {d} | xargs -d '\\n' du -cb -- | tail -1 | cut -f1);"
-        f" [ \"$size\" -le {SNAP_MAX_BYTES} ] && grep '^/' {d} | tar -czf {SNAP}.tmp -P -T -"
+        f"mkdir -p {prompts.HOME}/best && size=$(grep '^/' {d} | xargs -r -d '\\n' du -cb -- | tail -1 | cut -f1);"
+        f" [ -n \"$size\" ] && [ \"$size\" -le {SNAP_MAX_BYTES} ] && grep '^/' {d} | tar -czf {SNAP}.tmp -P -T -"
         f" && mv {SNAP}.tmp {SNAP} && echo OK", 300)
     await self.s.log(f"snapshot: {out.strip()[-200:]}")
     return "OK" in out

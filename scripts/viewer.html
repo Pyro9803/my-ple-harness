@@ -2,23 +2,76 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Deliverables · __TITLE__</title>
+<title>Trial · __TITLE__</title>
 <style>
-  body { margin: 0; font: 14px system-ui, sans-serif; color: #1b1b1b; background: #fafafa; display: grid;
-         grid-template-columns: 340px 1fr; height: 100vh; }
-  aside { overflow: auto; padding: 16px; border-right: 1px solid #e5e5e5; background: #fff; }
-  h1 { font-size: 15px; margin: 0 0 4px; } .sub { color: #555; font-size: 12px; margin-bottom: 12px; word-break: break-all; }
-  ul { list-style: none; padding: 0; margin: 0 0 16px; } li { padding: 4px 0; border-bottom: 1px solid #f0f0f0; }
-  li .name { word-break: break-all; } li .acts { white-space: nowrap; float: right; padding-left: 8px; }
-  button, a.btn { font: inherit; font-size: 12px; padding: 2px 8px; border: 1px solid #bbb; border-radius: 4px;
-                  background: #f5f5f5; color: inherit; text-decoration: none; cursor: pointer; }
-  button:focus-visible, a.btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
-  #layers label { display: block; font-size: 12px; } #layers .sw { display: inline-block; width: 10px; height: 10px;
-                  margin-right: 6px; border-radius: 2px; vertical-align: middle; }
-  main { position: relative; } #view { width: 100%; height: 100%; display: block; }
-  #status { position: absolute; left: 12px; top: 10px; background: rgba(255,255,255,.9); padding: 4px 8px;
-            border-radius: 4px; font-size: 12px; }
-  #msg { margin: 12px 0; font-size: 12px; color: #444; } pre { white-space: pre-wrap; font-size: 12px; }
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --border: #e5e7eb; --text: #111827; --muted: #6b7280; --accent: #2563eb;
+    --ok-bg: #ecfdf5; --ok-fg: #065f46; --ok-bd: #a7f3d0;
+    --warn-bg: #fffbeb; --warn-fg: #92400e; --warn-bd: #fde68a;
+    --err-bg: #fef2f2; --err-fg: #991b1b; --err-bd: #fecaca;
+    --run-bg: #eff6ff; --run-fg: #1d4ed8; --run-bd: #bfdbfe;
+    --grad-bg: #f5f3ff; --grad-fg: #5b21b6; --grad-bd: #ddd6fe;
+    --mut-bg: #f3f4f6; --mut-fg: #374151; --mut-bd: #e5e7eb;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13.5px/1.45 system-ui, -apple-system, sans-serif; color: var(--text); background: var(--bg);
+         display: grid; grid-template-columns: 340px 1fr; height: 100vh; }
+  aside { overflow: auto; padding: 16px; border-right: 1px solid var(--border); background: #fff; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  h2 { font-size: 13.5px; margin: 16px 0 8px; }
+  h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 14px 0 6px; }
+  .sub { color: var(--muted); font-size: 11.5px; margin-bottom: 10px; word-break: break-all; }
+  ul { list-style: none; padding: 0; margin: 0 0 12px; }
+  li { padding: 5px 0; border-bottom: 1px solid #f0f1f3; overflow: hidden; }
+  li .name { word-break: break-all; font-size: 12.5px; }
+  li .acts { white-space: nowrap; float: right; padding-left: 8px; }
+  button, a.btn { font: inherit; font-size: 12px; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 5px;
+                  background: #f8fafc; color: inherit; text-decoration: none; cursor: pointer; }
+  button:hover, a.btn:hover { background: #eef2f7; }
+  button:focus-visible, a.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #layers label { display: block; font-size: 12px; padding: 1px 0; }
+  #layers .sw { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; vertical-align: middle; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid transparent; }
+  .b-FEASIBLE, .b-DONE { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-bd); }
+  .b-INFEASIBLE { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bd); }
+  .b-PARSE_ERR, .b-NO_SUBMISSION, .b-ERROR { background: var(--err-bg); color: var(--err-fg); border-color: var(--err-bd); }
+  .b-GRADER_FAIL { background: var(--grad-bg); color: var(--grad-fg); border-color: var(--grad-bd); }
+  .b-CANCELLED { background: var(--mut-bg); color: var(--mut-fg); border-color: var(--mut-bd); }
+  .b-RUNNING { background: var(--run-bg); color: var(--run-fg); border-color: var(--run-bd); }
+  .pill { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 11px; background: #f3f4f6;
+          color: #374151; border: 1px solid #e5e7eb; margin: 2px 3px 2px 0; font-family: ui-monospace, Menlo, monospace; }
+  .pill-err { background: var(--err-bg); color: var(--err-fg); border-color: var(--err-bd); }
+  .pill-warn { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bd); }
+  .pill-ok { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-bd); }
+  main { display: flex; flex-direction: column; min-width: 0; height: 100vh; }
+  .tabs { display: flex; align-items: center; gap: 6px; padding: 8px 14px; background: #fff; border-bottom: 1px solid var(--border); }
+  .tab { padding: 5px 12px; border: 1px solid transparent; border-radius: 6px; background: transparent; font-weight: 500; color: var(--muted); }
+  .tab.active { background: #eff6ff; color: var(--accent); border-color: #bfdbfe; }
+  #diagPane { flex: 1; overflow: auto; padding: 18px 22px 40px; }
+  #viewPane { flex: 1; position: relative; display: none; min-height: 0; }
+  #view { width: 100%; height: 100%; display: block; }
+  #status { position: absolute; left: 12px; top: 10px; background: rgba(255,255,255,.92); padding: 4px 8px;
+            border-radius: 4px; font-size: 12px; border: 1px solid var(--border); }
+  #msg { margin: 10px 0; font-size: 12px; color: #444; }
+  .alert { padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 12.5px; border: 1px solid; }
+  .alert-err { background: var(--err-bg); color: var(--err-fg); border-color: var(--err-bd); }
+  .alert-warn { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bd); }
+  .alert-grad { background: var(--grad-bg); color: var(--grad-fg); border-color: var(--grad-bd); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .stat { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+  .stat .k { font-size: 11px; color: var(--muted); }
+  .stat .v { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .stat .s { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .sec { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; }
+  .sec h2 { margin-top: 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+  th { background: #f9fafb; font-size: 11.5px; color: #374151; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  details { border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px; background: #fcfcfd; }
+  summary { padding: 8px 10px; cursor: pointer; font-weight: 500; font-size: 12.5px; display: flex; align-items: center; gap: 8px; }
+  pre { margin: 0; padding: 10px 12px; border-top: 1px solid var(--border); white-space: pre-wrap; word-break: break-word;
+        font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; background: #fff; max-height: 460px; overflow: auto; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -29,16 +82,27 @@
 </head>
 <body>
 <aside>
+  <p style="margin:0 0 10px"><a class="btn" href="/">← Benchmark dashboard</a></p>
   <h1>__TASK__</h1>
+  <div id="metaBadges" style="margin:6px 0 8px"></div>
   <div class="sub">__TRIAL__</div>
+  <h3>Deliverables</h3>
   <ul id="files"></ul>
+  <h3>Logs &amp; Verifier JSON</h3>
+  <ul id="diagLinks"></ul>
   <div id="layers"></div>
   <div id="msg"></div>
-  <p><a class="btn" href="/">← all runs</a></p>
 </aside>
 <main>
-  <canvas id="view" aria-label="3D view of the selected deliverable"></canvas>
-  <div id="status" role="status">Pick a DXF, IFC, STL, OBJ or GLB file.</div>
+  <div class="tabs">
+    <button class="tab active" id="tabDiag">Diagnostics</button>
+    <button class="tab" id="tabView">3D Deliverables</button>
+  </div>
+  <div id="diagPane"></div>
+  <div id="viewPane">
+    <canvas id="view" aria-label="3D view of the selected deliverable"></canvas>
+    <div id="status" role="status">Pick a DXF, IFC, STL, OBJ or GLB file.</div>
+  </div>
 </main>
 <script type="module">
 import * as THREE from "three";
@@ -48,26 +112,137 @@ import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 const FILES = __FILES__;  // [{label, url, ext}]
+const DIAG = __DIAG__;    // {trial, verifier_reports, diag_links}
 const VIEW3D = new Set(["dxf", "ifc", "stl", "obj", "glb", "gltf"]);
-const status = (t) => { document.getElementById("status").textContent = t; };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const fmtNum = (n, d = 3) => n == null ? "-" : Number(n).toFixed(d);
+const fmtTok = (n) => n == null ? "-" : n >= 1e6 ? (n / 1e6).toFixed(2) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n);
 
-const canvas = document.getElementById("view");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(devicePixelRatio);
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xf7f7f7);
-const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1e7);
-const controls = new OrbitControls(camera, canvas);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x888888, 2.2));
-const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(1, 2, 3); scene.add(sun);
-let root = new THREE.Group(); scene.add(root);
+const tabDiag = document.getElementById("tabDiag");
+const tabView = document.getElementById("tabView");
+const diagPane = document.getElementById("diagPane");
+const viewPane = document.getElementById("viewPane");
+let threeReady = false, renderer, scene, camera, controls, root;
+
+function setTab(which) {
+  const isView = which === "view";
+  tabDiag.classList.toggle("active", !isView);
+  tabView.classList.toggle("active", isView);
+  diagPane.style.display = isView ? "none" : "block";
+  viewPane.style.display = isView ? "block" : "none";
+  if (isView) {
+    initThree();
+    resize();
+  }
+}
+tabDiag.onclick = () => setTab("diag");
+tabView.onclick = () => setTab("view");
+
+function renderDiagnostics() {
+  const t = DIAG.trial || {}, v = t.verifier || {}, f = t.funnel || {};
+  document.getElementById("metaBadges").innerHTML =
+    `<span class="badge b-${esc(t.outcome)}">${esc(t.outcome)}</span> `
+    + `<span class="pill">${esc(t.model)}</span>`
+    + (t.run_label ? `<span class="pill">${esc(t.run_label)}</span>` : "")
+    + (t.harness_hash ? `<span class="pill">${esc(t.harness_hash)}</span>` : "")
+    + (t.config_badge ? `<div class="sub" style="margin:6px 0 0">${esc(t.config_badge)}</div>` : "");
+
+  const dLinks = document.getElementById("diagLinks");
+  dLinks.innerHTML = (DIAG.diag_links || []).map((l) =>
+    `<li><span class="acts"><a class="btn" href="${l.url}" target="_blank" rel="noopener">Open</a></span><span class="name">${esc(l.label)}</span></li>`
+  ).join("") || `<li class="sub">None yet</li>`;
+
+  let html = "";
+  if (v.parse_errors?.length) {
+    html += `<div class="alert alert-err"><b>Parse errors (parse_ok = false):</b><br>${v.parse_errors.map(esc).join("<br>")}</div>`;
+  }
+  if (v.exec_status && v.exec_status !== "ok") {
+    html += `<div class="alert alert-err"><b>Grader exec_status:</b> ${esc(v.exec_status)}${t.outcome_detail ? ` (${esc(t.outcome_detail)})` : ""}</div>`;
+  }
+  if (v.grader_failed_full) {
+    html += `<div class="alert alert-grad"><b>Grader failed (unmeasured — excluded from model mean):</b><br><span style="font-family:monospace;font-size:11.5px">${esc(v.grader_failed_full)}</span></div>`;
+  }
+  if (f.orient_notes === false) {
+    html += `<div class="alert alert-warn"><b>Harness warning:</b> <code>/tmp/harness/notes.md</code> was never written during ORIENT — later builder/verifier rounds ran without shared notes.</div>`;
+  }
+  if (v.paper_note) {
+    html += `<div class="alert alert-warn"><b>Paper score note:</b> ${esc(v.paper_note)}</div>`;
+  }
+
+  const cards = [
+    ["Score", t.score != null ? t.score.toFixed(4) : "-", t.graded_from ? `via ${t.graded_from}` : (t.measured ? "measured" : "unmeasured")],
+    ["mean_p (families)", fmtNum(v.mean_p), v.partial ? "partial (judge failed)" : "0.4·p weight"],
+    ["mean_h / min_h", `${fmtNum(v.mean_h, 2)} / ${fmtNum(v.min_h, 2)}`, v.feasible_all === true ? "feasible_all = True" : v.feasible_all === false ? "feasible_all = False" : "-"],
+    ["O_raw / O_paid", `${fmtNum(v.o_raw, 3)} / ${fmtNum(v.o_paid, 3)}`, v.installed_cost != null && v.bound != null ? `$${Math.round(v.installed_cost).toLocaleString()} vs bound $${Math.round(v.bound).toLocaleString()}` : "0.6·[h=1]·O weight"],
+    ["Register Recall / Prec", v.reg_recall_hard != null ? `${Math.round(v.reg_recall_hard * 100)}% / ${v.reg_precision != null ? Math.round(v.reg_precision * 100) + "%" : "-"}` : "-", v.reg_wrong_rows != null ? `wrong rows: ${v.reg_wrong_rows}${v.register_rows_filed ? ` of ${v.register_rows_filed}` : ""}` : "hard recall / precision"],
+    ["Spend", t.usd != null ? "$" + t.usd.toFixed(2) : "-", t.is_local ? "local ($0)" : (t.cap_usd ? `cap $${t.cap_usd}` : "no cap")],
+    ["Elapsed / Model time", `${Math.round(t.elapsed_min)}m / ${t.model_time_min != null ? Math.round(t.model_time_min) + "m" : "-"}`, `${t.calls ?? "-"} calls · ${Math.max(t.fail_calls || 0, t.retries || 0)} retry/err`],
+    ["Speed", t.tok_per_s != null ? `${Math.round(t.tok_per_s)} tok/s` : "-", t.p50_sec != null ? `p50 ${Math.round(t.p50_sec)}s · p95 ${Math.round(t.p95_sec)}s · max ${Math.round(t.max_sec)}s` : "-"],
+    ["Tokens & Cache", `${fmtTok(t.tin)} in · ${fmtTok(t.tout)} out`, `${t.cache_pct != null ? t.cache_pct.toFixed(1) + "% cache" : "-"} · ctx ${fmtTok(t.avg_ctx_tok)}/call`],
+    ["Harness Funnel", `V:${f.verify_pass || 0}P/${f.verify_fail || 0}F · S:${f.snapshots || 0}`, `HO:${f.handovers || 0} · RST:${f.restores || 0} · RESC:${f.rescue || 0} · TF:${f.tool_fail_pct != null ? f.tool_fail_pct + "%" : "-"} (${f.exec_fail || 0}/${f.exec_total || 0})`],
+  ];
+  html += `<div class="grid">${cards.map(([k, val, sub]) =>
+    `<div class="stat"><div class="k">${esc(k)}</div><div class="v">${esc(val)}</div><div class="s">${esc(sub)}</div></div>`
+  ).join("")}</div>`;
+
+  if (t.regrades?.length) {
+    html += `<div class="sec"><h2>Merged Regrade Attempts (${t.regrades.length})</h2><table><thead><tr><th>Attempt</th><th>Outcome</th><th class="n">Score</th><th>Detail</th></tr></thead><tbody>`
+      + t.regrades.map((rg) => `<tr><td>${esc(rg.attempt)}</td><td><span class="badge b-${esc(rg.outcome)}">${esc(rg.outcome)}</span></td><td class="n">${rg.score != null ? rg.score.toFixed(3) : "-"}</td><td>${esc(rg.detail)}</td></tr>`).join("")
+      + `</tbody></table></div>`;
+  }
+
+  const scens = v.scenarios && Object.keys(v.scenarios).length ? v.scenarios : null;
+  if (scens) {
+    html += `<div class="sec"><h2>Scenario &amp; Constraint Family Breakdown</h2><table><thead><tr><th>Case</th><th class="n">p</th><th>Failed families</th><th>Unregistered families</th></tr></thead><tbody>`
+      + Object.entries(scens).map(([sid, s]) =>
+          `<tr><td><b>${esc(sid)}</b></td><td class="n">${fmtNum(s.p)}</td>`
+          + `<td>${(s.failed || []).map((x) => `<span class="pill pill-err">${esc(x)}</span>`).join("") || `<span class="pill pill-ok">none</span>`}</td>`
+          + `<td>${(s.unregistered || []).map((x) => `<span class="pill pill-warn">${esc(x)}</span>`).join("") || "-"}</td></tr>`
+        ).join("")
+      + `</tbody></table></div>`;
+  } else if (v.per_item && Object.keys(v.per_item).length) {
+    html += `<div class="sec"><h2>Per-Item Scores</h2><div>`
+      + Object.entries(v.per_item).map(([k, val]) => `<span class="pill">${esc(k)}: ${fmtNum(val)}</span>`).join("")
+      + `</div></div>`;
+  }
+
+  const reps = DIAG.verifier_reports || [];
+  html += `<div class="sec"><h2>Internal Verifier Reports (${reps.length})</h2>`;
+  if (!reps.length) {
+    html += `<div class="sub">No verifier rounds recorded in agent log.</div>`;
+  } else {
+    html += reps.map((rep, i) =>
+      `<details ${i === reps.length - 1 ? "open" : ""}><summary><span class="badge ${rep.verdict === "PASS" ? "b-FEASIBLE" : "b-PARSE_ERR"}">${esc(rep.verdict)}</span> ${esc(rep.title)}</summary><pre>${esc(rep.text)}</pre></details>`
+    ).join("");
+  }
+  html += `</div>`;
+  diagPane.innerHTML = html;
+}
+
+const status = (t) => { document.getElementById("status").textContent = t; };
+function initThree() {
+  if (threeReady) return;
+  threeReady = true;
+  const canvas = document.getElementById("view");
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(devicePixelRatio);
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xf7f7f7);
+  camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1e7);
+  controls = new OrbitControls(camera, canvas);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x888888, 2.2));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(1, 2, 3); scene.add(sun);
+  root = new THREE.Group(); scene.add(root);
+  addEventListener("resize", resize);
+  renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+}
 
 function resize() {
-  const { clientWidth: w, clientHeight: h } = canvas.parentElement;
+  if (!threeReady) return;
+  const { clientWidth: w, clientHeight: h } = viewPane;
+  if (!w || !h) return;
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
-addEventListener("resize", resize); resize();
-renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
 
 function fit(obj, topDown) {
   const box = new THREE.Box3().setFromObject(obj);
@@ -115,18 +290,18 @@ async function loadDXF(buf) {
       } else if (e.type === "CIRCLE") arc(L, o(e.center), e.radius, 0, Math.PI * 2);
       else if (e.type === "ARC") arc(L, o(e.center), e.radius, e.startAngle, e.endAngle);
       else if (e.type === "INSERT" && dxf.blocks?.[e.name]) walk(dxf.blocks[e.name].entities, o(e.position || { x: 0, y: 0 }));
-      else skipped[e.type] = (skipped[e.type] || 0) + 1;  // shortcut: TEXT, HATCH, scaled/rotated INSERTs not drawn
+      else skipped[e.type] = (skipped[e.type] || 0) + 1;
     }
   };
   walk(dxf.entities, { x: 0, y: 0, z: 0 });
   const panel = document.getElementById("layers");
-  panel.innerHTML = "<b>Layers</b>";
+  panel.innerHTML = "<h3>DXF Layers</h3>";
   for (const [layer, pts] of [...byLayer].sort()) {
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
     const color = new THREE.Color().setHSL(hue(layer), 0.7, 0.4);
     const lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color })); root.add(lines);
     const label = document.createElement("label");
-    label.innerHTML = `<input type="checkbox" checked> <span class="sw" style="background:#${color.getHexString()}"></span>${layer} (${pts.length / 6})`;
+    label.innerHTML = `<input type="checkbox" checked> <span class="sw" style="background:#${color.getHexString()}"></span>${esc(layer)} (${pts.length / 6})`;
     label.querySelector("input").onchange = (ev) => { lines.visible = ev.target.checked; };
     panel.append(label);
   }
@@ -168,7 +343,7 @@ async function loadIFC(buf) {
     }
   });
   api.CloseModel(model);
-  root.rotation.x = Math.PI / 2;  // IFC meshes come Y-up; the viewer is Z-up
+  root.rotation.x = Math.PI / 2;
   root.updateMatrixWorld(true);
   fit(root, false);
   return `${count} meshes`;
@@ -184,6 +359,7 @@ async function loadMesh(ext, buf) {
 }
 
 async function show(f) {
+  setTab("view");
   reset(); status(`Loading ${f.label} …`);
   try {
     const buf = await (await fetch(f.url)).arrayBuffer();
@@ -194,6 +370,7 @@ async function show(f) {
   }
 }
 
+renderDiagnostics();
 const list = document.getElementById("files");
 for (const f of FILES) {
   const li = document.createElement("li");
@@ -207,9 +384,7 @@ for (const f of FILES) {
   a.textContent = "Open"; acts.append(a);
   list.append(li);
 }
-if (!FILES.length) list.innerHTML = "<li>No captured deliverables for this trial yet.</li>";
-const first = FILES.find((f) => VIEW3D.has(f.ext));
-if (first) show(first);
+if (!FILES.length) list.innerHTML = `<li class="sub">No captured deliverables for this trial yet.</li>`;
 </script>
 </body>
 </html>

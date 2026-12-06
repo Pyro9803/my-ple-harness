@@ -13,3 +13,8 @@ One row per task per dev round (`scripts/dev3.sh "<label>"`). Cost is estimated 
 | v2 handover-fix | lv-cable-sizing | - | $11.16 | 251 min | judge 429 quota; without judge all engineering families pass, register recall 0.63 |
 | v2 handover-fix | fire-solve-convergence | - | $5.96 | 107 min | judge 429 quota (auto-retried attempt2 after its first trial was killed) |
 | v2 handover-fix | **total** | - | $30.41 | | pleh-20261205-215958; costs at real Vertex prices (rows above corrected too) |
+| local qwen3:4b plumbing | seismic-diaphragm-shear | 0.000 | $0.00 | 90 min | ok |
+| local qwen3:4b plumbing | **mean** | **0.000** | $0.00 | | pleh-20261206-093513 |
+| local granite4:micro x2 plumbing | seismic-diaphragm-shear | 0.000 | $0.00 | 48 min | ok |
+| local granite4:micro x2 plumbing | data-hall-device-takeoff | 0.000 | $0.00 | 61 min | ok |
+| local granite4:micro x2 plumbing | **mean** | **0.000** | $0.00 | | pleh-20261206-111707 |

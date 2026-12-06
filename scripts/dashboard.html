@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PLE Benchmark Dashboard</title>
+<style>
+:root {
+  --bg: #f6f7f9; --card: #ffffff; --border: #e5e7eb; --border-strong: #d1d5db;
+  --text: #111827; --muted: #6b7280; --subtle: #9ca3af; --accent: #2563eb;
+  --ok-bg: #ecfdf5; --ok-fg: #065f46; --ok-bd: #a7f3d0;
+  --warn-bg: #fffbeb; --warn-fg: #92400e; --warn-bd: #fde68a;
+  --err-bg: #fef2f2; --err-fg: #991b1b; --err-bd: #fecaca;
+  --run-bg: #eff6ff; --run-fg: #1d4ed8; --run-bd: #bfdbfe;
+  --grad-bg: #f5f3ff; --grad-fg: #5b21b6; --grad-bd: #ddd6fe;
+  --mut-bg: #f3f4f6; --mut-fg: #374151; --mut-bd: #e5e7eb;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 13px/1.45 system-ui, -apple-system, sans-serif; color: var(--text); background: var(--bg); }
+.wrap { max-width: 1780px; margin: 0 auto; padding: 18px 22px 40px; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+h1 { font-size: 18px; margin: 0; letter-spacing: -0.01em; }
+.sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.kpis { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.kpi { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; display: flex; align-items: baseline; gap: 6px; }
+.kpi b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.kpi span { font-size: 12px; color: var(--muted); }
+.btn, select, input[type="search"] {
+  font: inherit; font-size: 12px; padding: 5px 9px; border: 1px solid var(--border-strong);
+  border-radius: 6px; background: var(--card); color: var(--text); text-decoration: none; cursor: pointer;
+}
+.btn:hover { background: #f3f4f6; }
+label.chk { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 18px; overflow: hidden; }
+.card-hd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+           padding: 10px 14px; border-bottom: 1px solid var(--border); background: #fbfcfd; }
+.card-hd h2 { font-size: 14px; margin: 0; }
+.card-hd .hint { font-size: 12px; color: var(--muted); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 7px 9px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; vertical-align: middle; }
+th { background: #f9fafb; font-size: 11.5px; font-weight: 600; color: #374151; position: sticky; top: 0; z-index: 1; }
+th.sort { cursor: pointer; user-select: none; }
+th.sort:hover { background: #f3f4f6; color: var(--text); }
+th.n, td.n { text-align: right; font-variant-numeric: tabular-nums; }
+th.c, td.c { text-align: center; }
+tbody tr:hover td { background: #f9fafb; }
+tr.row-run td { background: #f0f7ff; }
+tr.row-err td { background: #fff7f7; }
+tr.row-base td { background: #fefce8 !important; }
+a.tlink { color: var(--accent); text-decoration: none; font-weight: 500; }
+a.tlink:hover { text-decoration: underline; }
+.badge { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid transparent; }
+.b-FEASIBLE { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-bd); }
+.b-DONE { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-bd); }
+.b-INFEASIBLE { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bd); }
+.b-PARSE_ERR, .b-NO_SUBMISSION, .b-ERROR { background: var(--err-bg); color: var(--err-fg); border-color: var(--err-bd); }
+.b-GRADER_FAIL { background: var(--grad-bg); color: var(--grad-fg); border-color: var(--grad-bd); }
+.b-CANCELLED { background: var(--mut-bg); color: var(--mut-fg); border-color: var(--mut-bd); }
+.b-RUNNING { background: var(--run-bg); color: var(--run-fg); border-color: var(--run-bd); }
+.pill { display: inline-block; padding: 0 5px; border-radius: 4px; font-size: 10.5px; background: #f3f4f6; color: #4b5563; border: 1px solid #e5e7eb; margin-right: 3px; }
+.pill-warn { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bd); }
+.pill-err { background: var(--err-bg); color: var(--err-fg); border-color: var(--err-bd); }
+.pill-ok { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-bd); }
+.micro { display: block; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
+.mcell { display: inline-block; padding: 3px 7px; border-radius: 6px; text-decoration: none; color: inherit; min-width: 72px; text-align: right; border: 1px solid transparent; }
+.mcell:hover { filter: brightness(0.96); }
+.mc-FEASIBLE, .mc-DONE { background: var(--ok-bg); border-color: var(--ok-bd); color: var(--ok-fg); }
+.mc-INFEASIBLE { background: var(--warn-bg); border-color: var(--warn-bd); color: var(--warn-fg); }
+.mc-PARSE_ERR, .mc-NO_SUBMISSION, .mc-ERROR { background: var(--err-bg); border-color: var(--err-bd); color: var(--err-fg); }
+.mc-GRADER_FAIL { background: var(--grad-bg); border-color: var(--grad-bd); color: var(--grad-fg); }
+.mc-CANCELLED { background: var(--mut-bg); border-color: var(--mut-bd); color: var(--mut-fg); }
+.mc-RUNNING { background: var(--run-bg); border-color: var(--run-bd); color: var(--run-fg); }
+.pos { color: #059669; font-weight: 600; }
+.neg { color: #dc2626; font-weight: 600; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); background: #fcfcfd; }
+.pareto-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 14px; }
+@media (max-width: 960px) { .pareto-grid { grid-template-columns: 1fr; } }
+.chart-box { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: #fff; position: relative; }
+.chart-box h3 { font-size: 12.5px; margin: 0 0 6px; color: #374151; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11.5px; color: var(--muted); padding: 0 14px 12px; }
+.leg-item { display: inline-flex; align-items: center; gap: 5px; }
+.leg-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.tip { position: fixed; pointer-events: none; background: #111827; color: #fff; padding: 6px 9px; border-radius: 6px;
+       font-size: 11.5px; line-height: 1.4; max-width: 300px; z-index: 99; display: none; box-shadow: 0 4px 14px rgba(0,0,0,.22); }
+.empty { text-align: center; color: var(--muted); padding: 20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>PLE Benchmark Dashboard</h1>
+      <div class="sub" id="subtitle"></div>
+    </div>
+    <div class="controls">
+      <label class="chk"><input type="checkbox" id="autoRefresh"> Auto-refresh (15s)</label>
+      <label class="chk"><input type="checkbox" id="showPareto" checked> Pareto charts</label>
+      <button class="btn" id="refreshNow">Refresh</button>
+      <a class="btn" href="/api/csv">Export CSV</a>
+      <a class="btn" href="/api" target="_blank">JSON API</a>
+    </div>
+  </header>
+
+  <div class="kpis" id="kpis"></div>
+
+  <section class="card">
+    <div class="card-hd">
+      <div>
+        <h2>Harness × Model Benchmark Matrix</h2>
+        <span class="hint" id="matrixHint">Select any row as Baseline to compute paired Δ strictly on shared measured tasks. Click any cell for diagnostics &amp; 3D deliverables.</span>
+      </div>
+      <div class="controls">
+        <button class="btn" id="clearBase" style="display:none">Clear baseline</button>
+      </div>
+    </div>
+    <div class="scroll"><table id="matrixTable"></table></div>
+  </section>
+
+  <section class="card" id="paretoCard">
+    <div class="card-hd">
+      <h2>Pareto Frontier (Measured Trials)</h2>
+      <span class="hint">Dashed line = non-dominated frontier · Click any point to inspect trial</span>
+    </div>
+    <div class="pareto-grid">
+      <div class="chart-box"><h3>Score vs Cost (USD)</h3><div id="chartCost"></div></div>
+      <div class="chart-box"><h3>Score vs Wall Time (min)</h3><div id="chartTime"></div></div>
+    </div>
+    <div class="legend" id="paretoLegend"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-hd">
+      <h2>Trials Log <span class="hint" id="trialCountHint"></span></h2>
+      <span class="hint">Regrade replays are merged into their parent trial · Speed excludes dropped calls (bytes_down=0) · Hover badges for details</span>
+    </div>
+    <div class="filters">
+      <select id="fModel"><option value="">All models</option></select>
+      <select id="fTask"><option value="">All tasks</option></select>
+      <select id="fRun"><option value="">All runs / harnesses</option></select>
+      <select id="fOutcome">
+        <option value="">All outcomes</option>
+        <option value="__measured">Measured only</option>
+        <option value="RUNNING">Running</option>
+        <option value="FEASIBLE">Feasible</option>
+        <option value="INFEASIBLE">Infeasible</option>
+        <option value="PARSE_ERR">Parse error</option>
+        <option value="NO_SUBMISSION">No submission</option>
+        <option value="GRADER_FAIL">Grader fail</option>
+        <option value="CANCELLED">Cancelled</option>
+        <option value="ERROR">Error</option>
+      </select>
+      <input type="search" id="fSearch" placeholder="Filter detail, phase, hash…">
+      <button class="btn" id="fReset">Reset</button>
+    </div>
+    <div class="scroll"><table id="trialTable"></table></div>
+  </section>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+let DATA = __DATA__;
+
+const STATE = (() => {
+  try { return JSON.parse(sessionStorage.getItem("ple_dash_state") || "{}"); }
+  catch { return {}; }
+})();
+const saveState = () => { try { sessionStorage.setItem("ple_dash_state", JSON.stringify(STATE)); } catch {} };
+
+const COLORS = ["#2563eb", "#059669", "#d97706", "#7c3aed", "#dc2626", "#0891b2", "#db2777", "#4f46e5"];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const fmtTok = (n) => n == null ? "-" : n >= 1e6 ? (n / 1e6).toFixed(2) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n);
+const fmtUsd = (u, src) => u == null ? "-" : "$" + u.toFixed(2) + (src === "live" ? "*" : "");
+const fmtNum = (n, d = 2) => n == null ? "-" : Number(n).toFixed(d);
+const shortTask = (t) => t.replace(/-diaphragm-shear$/, "-diaph").replace(/^heat-rejection-life-cycle-cost$/, "heat-rej-lcc")
+                          .replace(/^data-hall-device-takeoff$/, "device-takeoff").replace(/^fire-solve-convergence$/, "fire-solve")
+                          .replace(/^lv-cable-sizing$/, "lv-cable");
+
+function modelColorMap(trials) {
+  const models = [...new Set(trials.map((t) => t.model))].sort();
+  const map = new Map();
+  models.forEach((m, i) => map.set(m, COLORS[i % COLORS.length]));
+  return map;
+}
+
+function renderKPIs() {
+  const tot = DATA.summary.totals;
+  document.getElementById("subtitle").textContent =
+    `${DATA.runs_dir} · updated ${DATA.generated_at} · * live estimate · ~ paired live proxies started together`;
+  const pills = [
+    [tot.runs, "harness runs"],
+    [tot.trials, "trials (regrades merged)"],
+    [tot.running, "running"],
+    [tot.measured, "measured"],
+    [tot.grader_fail, "grader-fail (unmeasured)"],
+    ["$" + tot.total_usd.toFixed(2), "total spend"],
+  ];
+  document.getElementById("kpis").innerHTML = pills.map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+}
+
+function pairedDelta(row, base, tasks) {
+  const shared = tasks.filter((t) => row.cells[t]?.measured && base.cells[t]?.measured);
+  if (!shared.length) return null;
+  const meanOf = (r, k) => shared.reduce((a, t) => a + (r.cells[t][k] || 0), 0) / shared.length;
+  return {
+    n: shared.length,
+    dScore: meanOf(row, "score") - meanOf(base, "score"),
+    dUsd: meanOf(row, "usd") - meanOf(base, "usd"),
+    dMin: meanOf(row, "elapsed_min") - meanOf(base, "elapsed_min"),
+  };
+}
+
+function renderMatrix() {
+  const { tasks, matrix } = DATA.summary;
+  const baseKey = STATE.baseKey || "";
+  const baseRow = matrix.find((m) => m.key === baseKey) || null;
+  document.getElementById("clearBase").style.display = baseRow ? "" : "none";
+  document.getElementById("matrixHint").textContent = baseRow
+    ? `Baseline: ${baseRow.run_label} (${baseRow.model}) · Δ columns compare strictly on shared measured tasks.`
+    : "Select any row as Baseline to compute paired Δ strictly on shared measured tasks. Click any cell for diagnostics & 3D deliverables.";
+
+  const sortCol = STATE.mSortCol || "started";
+  const sortDir = STATE.mSortDir || -1;
+  const sorted = [...matrix].sort((a, b) => {
+    const av = a[sortCol], bv = b[sortCol];
+    if (av == null && bv == null) return 0;
+    if (av == null) return 1;
+    if (bv == null) return -1;
+    return (typeof av === "string" ? av.localeCompare(bv) : av - bv) * sortDir;
+  });
+
+  const thSort = (col, label, cls = "") => {
+    const arrow = sortCol === col ? (sortDir > 0 ? " ▲" : " ▼") : "";
+    return `<th class="sort ${cls}" data-mcol="${col}">${label}${arrow}</th>`;
+  };
+
+  let head = `<thead><tr><th class="c" title="Set as baseline">Base</th>`
+    + thSort("started", "Harness / Run")
+    + thSort("model", "Model & Config")
+    + tasks.map((t) => `<th class="n" title="${esc(t)}">${esc(shortTask(t))}</th>`).join("")
+    + thSort("mean_score", "Mean (Cov)", "n")
+    + (baseRow ? `<th class="n" title="Paired delta vs baseline on shared measured tasks">Δ vs Base</th>` : "")
+    + thSort("n_feasible", "Feas", "c")
+    + thSort("total_usd", "Cost", "n")
+    + thSort("tok_per_s", "Speed", "n")
+    + thSort("cache_pct", "Cache%", "n")
+    + thSort("tool_fail_pct", "Tool Fail", "n")
+    + `</tr></thead>`;
+
+  const rowsHtml = sorted.map((m) => {
+    const isBase = baseRow && m.key === baseRow.key;
+    const taskCells = tasks.map((t) => {
+      const c = m.cells[t];
+      if (!c) return `<td class="n" style="color:var(--subtle)">·</td>`;
+      const main = c.measured && c.score != null ? c.score.toFixed(3) : c.outcome === "RUNNING" ? "RUN"
+                 : c.outcome === "GRADER_FAIL" ? "G-FAIL" : c.outcome === "CANCELLED" ? "CANC" : "ERR";
+      let sub = "";
+      if (c.mean_p != null) {
+        const p = c.mean_p.toFixed(2);
+        const h = c.mean_h != null ? c.mean_h.toFixed(2) : "-";
+        const o = c.o_raw != null ? c.o_raw.toFixed(2) : "-";
+        sub = (c.partial ? "~" : "") + `${p}/${h}/${o}`;
+      } else if (c.outcome === "NO_SUBMISSION") sub = "no-sub";
+      else if (c.outcome === "PARSE_ERR") sub = "parse-err";
+      else if (c.outcome === "RUNNING") sub = `${Math.round(c.elapsed_min)}m`;
+      else if (c.regrade_count) sub = `↻${c.regrade_count}`;
+      const title = [
+        `${t} · ${c.outcome}`,
+        c.score != null ? `score=${c.score.toFixed(4)}` : "",
+        c.outcome_detail || "",
+        c.mean_p != null ? `p=${fmtNum(c.mean_p)} h=${fmtNum(c.mean_h)} O_raw=${fmtNum(c.o_raw)}` : "",
+        c.usd != null ? `$${c.usd.toFixed(2)} · ${Math.round(c.elapsed_min)} min` : `${Math.round(c.elapsed_min)} min`,
+        c.attempts > 1 ? `${c.attempts} attempts` : "",
+      ].filter(Boolean).join(" | ");
+      return `<td class="n"><a class="mcell mc-${c.outcome}" href="/trial?t=${encodeURIComponent(c.rel)}" title="${esc(title)}">`
+           + `<b>${esc(main)}</b>${sub ? `<span class="micro">${esc(sub)}</span>` : ""}</a></td>`;
+    }).join("");
+
+    let deltaHtml = "";
+    if (baseRow) {
+      if (isBase) deltaHtml = `<td class="n"><span class="pill">BASE</span></td>`;
+      else {
+        const d = pairedDelta(m, baseRow, tasks);
+        if (!d) deltaHtml = `<td class="n" style="color:var(--subtle)">no overlap</td>`;
+        else {
+          const sCls = d.dScore > 1e-4 ? "pos" : d.dScore < -1e-4 ? "neg" : "";
+          const sSign = d.dScore >= 0 ? "+" : "";
+          const uSign = d.dUsd >= 0 ? "+" : "";
+          deltaHtml = `<td class="n"><span class="${sCls}">${sSign}${d.dScore.toFixed(3)}</span>`
+                    + `<span class="micro">${d.n} shared · ${uSign}$${d.dUsd.toFixed(2)}</span></td>`;
+        }
+      }
+    }
+
+    const hashPill = m.harness_hash ? `<span class="pill mono">${esc(m.harness_hash)}</span>` : "";
+    const shaPill = m.git_sha ? `<span class="pill mono">${esc(m.git_sha)}</span>` : "";
+    const meanStr = m.mean_score != null ? `<b>${m.mean_score.toFixed(3)}</b>` : "-";
+    const covStr = `${m.n_measured}/${m.n_tasks}` + (m.n_grader_fail ? ` · ${m.n_grader_fail}gf` : "");
+    return `<tr class="${isBase ? "row-base" : ""}">`
+      + `<td class="c"><input type="radio" name="baseRow" value="${esc(m.key)}" ${isBase ? "checked" : ""}></td>`
+      + `<td title="${esc(m.run)}"><b>${esc(m.run_label)}</b> ${hashPill}${shaPill}<span class="micro">${esc(m.started_fmt)} · ${esc(m.run)}</span></td>`
+      + `<td><b>${esc(m.model)}</b>${m.config_badge ? `<span class="micro">${esc(m.config_badge)}</span>` : ""}</td>`
+      + taskCells
+      + `<td class="n">${meanStr}<span class="micro">${esc(covStr)}</span></td>`
+      + deltaHtml
+      + `<td class="c">${m.n_measured ? `${m.n_feasible}/${m.n_measured}` : "-"}</td>`
+      + `<td class="n">${m.total_usd != null ? "$" + m.total_usd.toFixed(2) : "-"}<span class="micro">${Math.round(m.mean_elapsed_min)}m avg</span></td>`
+      + `<td class="n">${m.tok_per_s != null ? Math.round(m.tok_per_s) + " tok/s" : "-"}</td>`
+      + `<td class="n">${m.cache_pct != null ? m.cache_pct.toFixed(0) + "%" : "-"}</td>`
+      + `<td class="n">${m.tool_fail_pct != null ? m.tool_fail_pct.toFixed(1) + "%" : "-"}</td>`
+      + `</tr>`;
+  }).join("");
+
+  const tbl = document.getElementById("matrixTable");
+  tbl.innerHTML = head + `<tbody>${rowsHtml || `<tr><td colspan="12" class="empty">No runs yet</td></tr>`}</tbody>`;
+  tbl.querySelectorAll("input[name='baseRow']").forEach((el) => {
+    el.onchange = () => { STATE.baseKey = el.value; saveState(); renderMatrix(); };
+  });
+  tbl.querySelectorAll("th[data-mcol]").forEach((th) => {
+    th.onclick = () => {
+      const c = th.dataset.mcol;
+      if (STATE.mSortCol === c) STATE.mSortDir = -(STATE.mSortDir || -1);
+      else { STATE.mSortCol = c; STATE.mSortDir = -1; }
+      saveState(); renderMatrix();
+    };
+  });
+}
+
+function renderPareto() {
+  const show = STATE.showPareto !== false;
+  document.getElementById("paretoCard").style.display = show ? "" : "none";
+  if (!show) return;
+  const pts = DATA.trials.filter((t) => t.measured && t.score != null);
+  const cmap = modelColorMap(DATA.trials);
+  document.getElementById("paretoLegend").innerHTML = [...cmap.entries()]
+    .map(([m, col]) => `<span class="leg-item"><span class="leg-dot" style="background:${col}"></span>${esc(m)}</span>`).join("");
+
+  function drawScatter(elId, xKey, xLabel, xFmt) {
+    const el = document.getElementById(elId);
+    const valid = pts.filter((p) => p[xKey] != null);
+    if (!valid.length) { el.innerHTML = `<div class="empty">No measured trials yet</div>`; return; }
+    const W = 520, H = 200, pad = { l: 44, r: 16, t: 14, b: 30 };
+    const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+    const xMax = Math.max(...valid.map((p) => p[xKey]), 1) * 1.1;
+    const yMax = Math.min(1.0, Math.max(...valid.map((p) => p.score), 0.2) * 1.25);
+    const sx = (x) => pad.l + (x / xMax) * pw;
+    const sy = (y) => pad.t + ph - (y / yMax) * ph;
+
+    // Non-dominated frontier: lower X, higher Score
+    const byX = [...valid].sort((a, b) => a[xKey] - b[xKey] || b.score - a.score);
+    const frontier = [];
+    let bestY = -1;
+    for (const p of byX) {
+      if (p.score > bestY) { frontier.push(p); bestY = p.score; }
+    }
+
+    let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">`;
+    for (let i = 0; i <= 4; i++) {
+      const yv = (yMax * i) / 4, yy = sy(yv);
+      svg += `<line x1="${pad.l}" y1="${yy}" x2="${W - pad.r}" y2="${yy}" stroke="#f0f1f3"/>`
+           + `<text x="${pad.l - 6}" y="${yy + 3}" text-anchor="end" font-size="10" fill="#6b7280">${yv.toFixed(2)}</text>`;
+      const xv = (xMax * i) / 4, xx = sx(xv);
+      svg += `<line x1="${xx}" y1="${pad.t}" x2="${xx}" y2="${H - pad.b}" stroke="#f5f6f8"/>`
+           + `<text x="${xx}" y="${H - pad.b + 14}" text-anchor="middle" font-size="10" fill="#6b7280">${xFmt(xv)}</text>`;
+    }
+    svg += `<line x1="${pad.l}" y1="${H - pad.b}" x2="${W - pad.r}" y2="${H - pad.b}" stroke="#d1d5db"/>`;
+    svg += `<line x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${H - pad.b}" stroke="#d1d5db"/>`;
+    svg += `<text x="${W / 2}" y="${H - 3}" text-anchor="middle" font-size="10.5" fill="#6b7280">${xLabel}</text>`;
+    if (frontier.length > 1) {
+      const d = frontier.map((p, i) => `${i ? "L" : "M"}${sx(p[xKey]).toFixed(1)},${sy(p.score).toFixed(1)}`).join(" ");
+      svg += `<path d="${d}" fill="none" stroke="#10b981" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+    }
+    valid.forEach((p, idx) => {
+      const cx = sx(p[xKey]).toFixed(1), cy = sy(p.score).toFixed(1);
+      const col = cmap.get(p.model) || "#2563eb";
+      svg += `<circle cx="${cx}" cy="${cy}" r="5.5" fill="${col}" fill-opacity="0.85" stroke="#fff" stroke-width="1.5" style="cursor:pointer" data-pidx="${idx}"/>`;
+    });
+    svg += `</svg>`;
+    el.innerHTML = svg;
+    const tip = document.getElementById("tip");
+    el.querySelectorAll("circle[data-pidx]").forEach((c) => {
+      const p = valid[Number(c.dataset.pidx)];
+      c.onmouseenter = (ev) => {
+        const v = p.verifier || {};
+        tip.innerHTML = `<b>${esc(p.task)}</b><br>${esc(p.run_label)} · ${esc(p.model)}<br>`
+          + `Score: <b>${p.score.toFixed(3)}</b> (${esc(p.outcome)})<br>`
+          + `p/h/O: ${fmtNum(v.mean_p)} / ${fmtNum(v.mean_h)} / ${fmtNum(v.o_raw)}<br>`
+          + `Cost: ${fmtUsd(p.usd)} · Time: ${Math.round(p.elapsed_min)} min`;
+        tip.style.display = "block";
+      };
+      c.onmousemove = (ev) => { tip.style.left = (ev.clientX + 12) + "px"; tip.style.top = (ev.clientY + 12) + "px"; };
+      c.onmouseleave = () => { tip.style.display = "none"; };
+      c.onclick = () => { location.href = `/trial?t=${encodeURIComponent(p.rel)}`; };
+    });
+  }
+  drawScatter("chartCost", "usd", "Cost (USD)", (x) => "$" + x.toFixed(x < 2 ? 1 : 0));
+  drawScatter("chartTime", "elapsed_min", "Elapsed (min)", (x) => Math.round(x) + "m");
+}
+
+function populateFilters() {
+  const fill = (id, vals, cur) => {
+    const sel = document.getElementById(id);
+    const first = sel.options[0].outerHTML;
+    sel.innerHTML = first + vals.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
+    sel.value = cur || "";
+  };
+  const models = [...new Set(DATA.trials.map((t) => t.model))].sort().map((m) => [m, m]);
+  const tasks = [...new Set(DATA.trials.map((t) => t.task))].sort().map((t) => [t, t]);
+  const runs = [...new Map(DATA.trials.map((t) => [t.run, `${t.run_label} (${t.run})`])).entries()];
+  fill("fModel", models, STATE.fModel);
+  fill("fTask", tasks, STATE.fTask);
+  fill("fRun", runs, STATE.fRun);
+  document.getElementById("fOutcome").value = STATE.fOutcome || "";
+  document.getElementById("fSearch").value = STATE.fSearch || "";
+}
+
+function renderTrials() {
+  const fM = STATE.fModel || "", fT = STATE.fTask || "", fR = STATE.fRun || "",
+        fO = STATE.fOutcome || "", fQ = (STATE.fSearch || "").toLowerCase();
+  const filtered = DATA.trials.filter((r) => {
+    if (fM && r.model !== fM) return false;
+    if (fT && r.task !== fT) return false;
+    if (fR && r.run !== fR) return false;
+    if (fO === "__measured" && !r.measured) return false;
+    else if (fO && fO !== "__measured" && r.outcome !== fO) return false;
+    if (fQ) {
+      const hay = `${r.run} ${r.run_label} ${r.harness_hash} ${r.task} ${r.model} ${r.outcome} ${r.outcome_detail} ${r.phase} ${r.config_badge}`.toLowerCase();
+      if (!hay.includes(fQ)) return false;
+    }
+    return true;
+  });
+
+  document.getElementById("trialCountHint").textContent = `(${filtered.length} of ${DATA.trials.length})`;
+
+  const sCol = STATE.tSortCol || "started";
+  const sDir = STATE.tSortDir || -1;
+  const valOf = (r, c) => {
+    if (c === "mean_p") return r.verifier?.mean_p;
+    if (c === "tool_fail_pct") return r.funnel?.tool_fail_pct;
+    return r[c];
+  };
+  filtered.sort((a, b) => {
+    const av = valOf(a, sCol), bv = valOf(b, sCol);
+    if (av == null && bv == null) return 0;
+    if (av == null) return 1;
+    if (bv == null) return -1;
+    return (typeof av === "string" ? av.localeCompare(bv) : av - bv) * sDir;
+  });
+
+  const thS = (col, label, cls = "", tip = "") => {
+    const arr = sCol === col ? (sDir > 0 ? " ▲" : " ▼") : "";
+    return `<th class="sort ${cls}" data-tcol="${col}" title="${esc(tip)}">${label}${arr}</th>`;
+  };
+
+  const head = `<thead><tr>`
+    + thS("started", "Started")
+    + thS("run_label", "Harness")
+    + thS("task", "Task")
+    + thS("model", "Model")
+    + thS("outcome", "Outcome")
+    + thS("score", "Score", "n")
+    + thS("mean_p", "p / h / O", "n", "PLE decomposition: mean_p / mean_h / O_raw (+ register recall if present)")
+    + thS("tool_fail_pct", "Harness Funnel", "", "Verify Pass/Fail · Snapshots · Rescue · Handovers · Exec fail %")
+    + thS("elapsed_min", "Elapsed", "n")
+    + thS("usd", "Cost", "n")
+    + thS("calls", "Calls", "n", "Egress model requests (+ retries / failed calls)")
+    + thS("tok_per_s", "Speed (p50/p95)", "n", "Output tok/s on succeeded calls · median / p95 seconds per call")
+    + thS("tin", "In (Cache%)", "n")
+    + thS("tout", "Out", "n")
+    + thS("avg_ctx_tok", "Ctx/call", "n", "Average input prompt tokens per call")
+    + `</tr></thead>`;
+
+  const body = filtered.map((r) => {
+    const v = r.verifier || {}, f = r.funnel || {};
+    const rCls = r.outcome === "RUNNING" ? "row-run"
+               : ["PARSE_ERR", "NO_SUBMISSION", "ERROR"].includes(r.outcome) ? "row-err" : "";
+
+    const attBadge = r.attempt && r.attempt !== "attempt1" ? `<span class="pill">${esc(r.attempt)}</span>` : "";
+    const rgBadge = r.regrade_count ? `<span class="pill" title="${esc(r.regrade_count + ' regrade attempt(s) merged')}">↻${r.regrade_count}</span>` : "";
+
+    // p / h / O cell
+    let pho = "-";
+    let phoSub = "";
+    if (v.mean_p != null || v.o_raw != null) {
+      pho = `${fmtNum(v.mean_p)} / ${fmtNum(v.mean_h)} / ${fmtNum(v.o_raw)}`;
+      if (v.partial) pho = `<span style="color:var(--muted)" title="Partial metrics from grade.failed.json">~${pho}</span>`;
+    }
+    if (v.reg_recall_hard != null) {
+      phoSub = `reg ${Math.round(v.reg_recall_hard * 100)}%` + (v.reg_precision != null ? ` · pr ${Math.round(v.reg_precision * 100)}%` : "");
+    } else if (v.o_paid != null && v.o_paid > 0) {
+      phoSub = `paid ${v.o_paid.toFixed(2)}`;
+    }
+    const phoTip = [
+      v.paper_note || "",
+      v.min_h != null ? `min_h=${v.min_h.toFixed(3)}` : "",
+      v.installed_cost != null && v.bound != null ? `design=$${Math.round(v.installed_cost).toLocaleString()} vs bound=$${Math.round(v.bound).toLocaleString()}` : "",
+      v.reg_wrong_rows != null ? `register wrong_rows=${v.reg_wrong_rows}` : "",
+    ].filter(Boolean).join(" | ");
+
+    // Harness funnel cell
+    const fPills = [];
+    if (f.verify_pass || f.verify_fail) {
+      fPills.push(`<span class="pill ${f.verify_pass ? "pill-ok" : "pill-warn"}">V:${f.verify_pass}P/${f.verify_fail}F</span>`);
+    }
+    if (f.snapshots) fPills.push(`<span class="pill pill-ok">S:${f.snapshots}</span>`);
+    if (f.restores) fPills.push(`<span class="pill pill-warn">RST:${f.restores}</span>`);
+    if (f.rescue) fPills.push(`<span class="pill pill-warn">RESC</span>`);
+    if (f.handovers) fPills.push(`<span class="pill">HO:${f.handovers}</span>`);
+    if (f.orient_notes === false) fPills.push(`<span class="pill pill-err" title="notes.md was never written during orient">no-notes</span>`);
+    if (f.tool_fail_pct != null) {
+      const tfCls = f.tool_fail_pct >= 20 ? "pill-err" : f.tool_fail_pct >= 10 ? "pill-warn" : "";
+      fPills.push(`<span class="pill ${tfCls}" title="${f.exec_fail}/${f.exec_total} shell commands exited non-zero">TF:${f.tool_fail_pct.toFixed(0)}%</span>`);
+    }
+    const funnelHtml = (fPills.join("") || `<span style="color:var(--subtle)">-</span>`)
+      + (r.phase ? `<span class="micro">${esc(r.phase)}</span>` : "");
+
+    const errCalls = Math.max(r.fail_calls || 0, r.retries || 0);
+    const callsHtml = r.calls == null ? "-"
+      : `${r.calls}${esc(r.calls_note)}` + (errCalls ? `<span class="micro" style="color:#dc2626">${errCalls} retry/err</span>` : "");
+
+    let spdHtml = "-";
+    if (r.p50_sec != null) {
+      const tps = r.tok_per_s != null ? `${Math.round(r.tok_per_s)} tok/s` : "";
+      spdHtml = `${tps ? `<b>${tps}</b>` : ""}<span class="micro">${Math.round(r.p50_sec)}s / p95 ${Math.round(r.p95_sec)}s</span>`;
+    }
+    const spdTip = r.max_sec != null ? `max ${r.max_sec.toFixed(0)}s/call · model time ${r.model_time_min} min` : "";
+
+    const inHtml = r.tin == null ? "-" : `${fmtTok(r.tin)}<span class="micro">${r.cache_pct != null ? r.cache_pct.toFixed(0) + "% cache" : ""}</span>`;
+    const outHtml = r.tout == null ? "-" : `${fmtTok(r.tout)}<span class="micro">${r.avg_out_tok != null ? fmtTok(r.avg_out_tok) + "/call" : ""}</span>`;
+
+    const detailShort = r.outcome_detail.length > 34 ? r.outcome_detail.slice(0, 34) + "…" : r.outcome_detail;
+    return `<tr class="${rCls}">`
+      + `<td class="mono">${esc(r.started_fmt)}</td>`
+      + `<td title="${esc(r.run + (r.git_sha ? ' · git ' + r.git_sha : ''))}"><b>${esc(r.run_label)}</b>${r.harness_hash ? `<span class="micro mono">${esc(r.harness_hash)}</span>` : ""}</td>`
+      + `<td><a class="tlink" href="/trial?t=${encodeURIComponent(r.rel)}">${esc(r.task)}</a> ${attBadge}${rgBadge}</td>`
+      + `<td>${esc(r.model)}${r.config_badge ? `<span class="micro">${esc(r.config_badge)}</span>` : ""}</td>`
+      + `<td title="${esc(r.outcome_detail)}"><span class="badge b-${r.outcome}">${esc(r.outcome)}</span>${detailShort ? `<span class="micro">${esc(detailShort)}</span>` : ""}</td>`
+      + `<td class="n"><b>${r.score != null ? r.score.toFixed(3) : "-"}</b></td>`
+      + `<td class="n" title="${esc(phoTip)}">${pho}${phoSub ? `<span class="micro">${esc(phoSub)}</span>` : ""}</td>`
+      + `<td>${funnelHtml}</td>`
+      + `<td class="n" title="${r.model_time_min != null ? 'Model wait: ' + r.model_time_min + ' min' : ''}">${Math.round(r.elapsed_min)}m</td>`
+      + `<td class="n">${fmtUsd(r.usd, r.source)}${r.is_local ? `<span class="micro">local</span>` : ""}</td>`
+      + `<td class="n">${callsHtml}</td>`
+      + `<td class="n" title="${esc(spdTip)}">${spdHtml}</td>`
+      + `<td class="n">${inHtml}</td>`
+      + `<td class="n">${outHtml}</td>`
+      + `<td class="n">${r.avg_ctx_tok != null ? fmtTok(r.avg_ctx_tok) : "-"}</td>`
+      + `</tr>`;
+  }).join("");
+
+  const tbl = document.getElementById("trialTable");
+  tbl.innerHTML = head + `<tbody>${body || `<tr><td colspan="15" class="empty">No matching trials</td></tr>`}</tbody>`;
+  tbl.querySelectorAll("th[data-tcol]").forEach((th) => {
+    th.onclick = () => {
+      const c = th.dataset.tcol;
+      if (STATE.tSortCol === c) STATE.tSortDir = -(STATE.tSortDir || -1);
+      else { STATE.tSortCol = c; STATE.tSortDir = -1; }
+      saveState(); renderTrials();
+    };
+  });
+}
+
+function renderAll() {
+  renderKPIs();
+  renderMatrix();
+  renderPareto();
+  populateFilters();
+  renderTrials();
+}
+
+async function refreshData() {
+  try {
+    const [trials, summary] = await Promise.all([
+      fetch("/api").then((r) => r.json()),
+      fetch("/api/summary").then((r) => r.json()),
+    ]);
+    DATA = { ...DATA, trials, summary, generated_at: new Date().toTimeString().slice(0, 8) };
+    renderAll();
+  } catch {}
+}
+
+// Wire controls
+const arEl = document.getElementById("autoRefresh");
+arEl.checked = STATE.autoRefresh ?? (DATA.summary.totals.running > 0);
+let timer = null;
+const syncTimer = () => {
+  if (timer) clearInterval(timer);
+  timer = arEl.checked ? setInterval(refreshData, 15000) : null;
+};
+arEl.onchange = () => { STATE.autoRefresh = arEl.checked; saveState(); syncTimer(); };
+syncTimer();
+
+const spEl = document.getElementById("showPareto");
+spEl.checked = STATE.showPareto !== false;
+spEl.onchange = () => { STATE.showPareto = spEl.checked; saveState(); renderPareto(); };
+
+document.getElementById("refreshNow").onclick = refreshData;
+document.getElementById("clearBase").onclick = () => { STATE.baseKey = ""; saveState(); renderMatrix(); };
+
+[["fModel", "change"], ["fTask", "change"], ["fRun", "change"], ["fOutcome", "change"], ["fSearch", "input"]].forEach(([id, ev]) => {
+  document.getElementById(id).addEventListener(ev, (e) => {
+    STATE[id] = e.target.value; saveState(); renderTrials();
+  });
+});
+document.getElementById("fReset").onclick = () => {
+  ["fModel", "fTask", "fRun", "fOutcome", "fSearch"].forEach((k) => { STATE[k] = ""; });
+  saveState(); populateFilters(); renderTrials();
+};
+
+renderAll();
+</script>
+</body>
+</html>

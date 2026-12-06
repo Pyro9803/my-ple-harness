@@ -1,38 +1,73 @@
-"""Browser dashboard of every dev-run trial, newest first, with score and spend.
+"""Browser benchmark dashboard of every dev-run trial, grouped by Harness x Model.
 
 Usage: python3 scripts/dashboard.py [--runs ../ple/runs] [--port 8091]
-Finished trials take tokens from result.json. Running ones take the latest
-"cost: spent $..." line the harness logs every 10 model calls. Model calls are
-counted from the egress proxy log (agent/egress.log, or the live container).
+Finished trials take tokens from result.json and score decomposition from
+verifier/{metrics,client_metrics,paper_score,grade.failed}.json. Regrade
+replay attempts are merged onto their parent trial. Running trials take live
+calls/latency from the egress proxy container and live spend/tokens from
+/tmp/pleh-usage.json inside the serve container.
 """
 
 import argparse
+import csv
 import datetime as dt
 import html
+import io
 import json
 import os
 import re
 import subprocess
 import sys
 import zipfile
-from urllib.parse import parse_qs, quote, urlparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, quote, urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from pleh.budget import cost_usd  # noqa: E402
+from pleh.budget import cost_usd, is_local_url  # noqa: E402
 
-LIVE = re.compile(r"(?:cost|done): spent \$([\d.]+)(?: of \$([\d.]+))?;"
-                  r" tokens in ([\d,]+) \(cached ([\d,]+)\), out ([\d,]+)")
-PHASE = re.compile(r"harness: (round \d+: verifier \w+|deliverables missing|handover|"
-                   r"snapshot|restored|final check: verifier \w+|done:)")
+LIVE = re.compile(
+    r"(?:cost|done): spent \$([\d.]+)(?: of \$([\d.]+))?;"
+    r" tokens in ([\d,]+) \(cached ([\d,]+)\), out ([\d,]+)")
+PHASE = re.compile(
+    r"harness: (round \d+: verifier \w+|deliverables missing|handover|"
+    r"snapshot|restored|rescue:|final check: verifier \w+|done:)")
+HEADER_RE = re.compile(
+    r"harness: model ([^,\n]+), effort ([^,\n]+), cap ([\d.]+)")
+VERIFIER_RES_RE = re.compile(
+    r"harness: (?:round \d+|final check): verifier (\w+)")
+EXEC_CODE_RE = re.compile(r"^exec \{.*?\} -> 'exit_code=(-?\d+)", re.M)
+NOTES_READ_RE = re.compile(
+    r'^read_file \{"path": "/tmp/harness/notes\.md"\} -> \'([^\n]+)', re.M)
+NOTE_NUM_RE = re.compile(r"(\w+)=([\d.]+|True|False)")
+RUN_ID_RE = re.compile(r"\b((?:pleh|my-ple-harness)-\d{8}-\d{6})\b")
+REPORT_HDR_RE = re.compile(
+    r"^harness: === ((?:round \d+|final check) verifier report) \((\d+)/(\d+)\) ===\s*$")
+LOG_BOUNDARY_RE = re.compile(
+    r"^(?:harness:|exec \{|read_file \{|write_file \{|done after |serve status=|\{\"type\":)")
+
+# Small mtime-keyed cache so repeated refreshes don't re-parse completed logs.
+_PARSE_CACHE: dict[tuple, object] = {}
 
 
-def read_json(p):
+def read_json(p: Path):
   try:
     return json.loads(p.read_text())
   except (OSError, ValueError):
     return None
+
+
+def _cached(path: Path, tag: str, fn):
+  try:
+    st = path.stat()
+  except OSError:
+    return None
+  key = (tag, str(path), st.st_mtime_ns, st.st_size)
+  if key not in _PARSE_CACHE:
+    if len(_PARSE_CACHE) > 2000:
+      _PARSE_CACHE.clear()
+    _PARSE_CACHE[key] = fn(path)
+  return _PARSE_CACHE[key]
 
 
 def when(text):
@@ -45,192 +80,803 @@ def when(text):
   return t.astimezone()  # naive or UTC: show local time
 
 
-def last_match(path, rx):
-  try:
-    text = path.read_text(errors="replace")
-  except OSError:
+def percentile(vals, q):
+  if not vals:
     return None
-  found = rx.findall(text)
-  return found[-1] if found else None
+  s = sorted(vals)
+  idx = min(len(s) - 1, max(0, int(round(q * (len(s) - 1)))))
+  return s[idx]
 
 
 def egress_calls(text):
-  """(start time, model calls, seconds of each finished call) from an egress proxy log: one "allowed" line per
-  model request, then a "closed" line when it ends (a harness makes one call at a time)."""
-  start, calls, opened, secs = None, 0, None, []
+  """Returns (start, total_calls, ok_secs, fail_calls) from an egress proxy log.
+
+  Each model request emits an "allowed" line then a "closed" line. Failed/dropped
+  calls have bytes_down == 0 and are excluded from ok_secs so throughput and
+  latency aren't distorted by dead connections.
+  """
+  start, calls, opened, ok_secs, fail_calls = None, 0, None, [], 0
   for line in text.splitlines():
     kind = next((k for k in ("allowed", "closed", "start") if f'"kind": "{k}"' in line), None)
     if kind is None or (kind == "start" and start is not None):
       continue
     try:
-      t = json.loads(line)["t"]
-    except (ValueError, KeyError):
+      rec = json.loads(line)
+      t = rec["t"]
+    except (ValueError, KeyError, TypeError):
       continue
     if kind == "start":
       start = t
     elif kind == "allowed":
       calls, opened = calls + 1, t
     elif opened is not None:
-      secs.append(t - opened)
+      dur = max(0.0, t - opened)
+      if rec.get("bytes_down", 1) == 0:
+        fail_calls += 1
+      else:
+        ok_secs.append(dur)
       opened = None
-  return start, calls, secs
+  return start, calls, ok_secs, fail_calls
 
 
 def live_egress():
-  """[(start time, calls, usage)] for every running serve stack: calls from its egress proxy, usage (spend and
-  tokens, or None) from the file the harness keeps in its serve container (pleh.agent.USAGE_FILE)."""
+  """[(start, calls, usage, ok_secs, fail_calls)] for every running serve stack."""
   try:
-    names = subprocess.run(["docker", "ps", "--format", "{{.Names}}", "--filter", "name=plebench-egress-"],
-                           capture_output=True, text=True, timeout=10).stdout.split()
+    names = subprocess.run(
+        ["docker", "ps", "--format", "{{.Names}}", "--filter", "name=plebench-egress-"],
+        capture_output=True, text=True, timeout=10).stdout.split()
   except (OSError, subprocess.TimeoutExpired):
     return []
   out = []
   for n in names:
     try:
-      text = subprocess.run(["docker", "logs", n], capture_output=True, text=True, timeout=10).stdout
-    except subprocess.TimeoutExpired:
+      text = subprocess.run(
+          ["docker", "logs", n], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.TimeoutExpired):
       continue
-    start, calls, secs = egress_calls(text)
+    start, calls, ok_secs, fail_calls = egress_calls(text)
     if start is None:
       continue
     try:
-      raw = subprocess.run(["docker", "exec", n.replace("-egress-", "-serve-"), "cat", "/tmp/pleh-usage.json"],
-                           capture_output=True, text=True, timeout=10).stdout
+      raw = subprocess.run(
+          ["docker", "exec", n.replace("-egress-", "-serve-"), "cat", "/tmp/pleh-usage.json"],
+          capture_output=True, text=True, timeout=10).stdout
       usage = json.loads(raw) if raw else None
-    except (subprocess.TimeoutExpired, ValueError):
+    except (OSError, subprocess.TimeoutExpired, ValueError):
       usage = None
-    out.append((start, calls, usage, secs))
+    out.append((start, calls, usage, ok_secs, fail_calls))
   return out
 
 
-def trial_row(trial: Path, runs: Path):
+def parse_experiments_labels(exp_path: Path):
+  """Reads EXPERIMENTS.md to map run folder IDs to human labels for historical runs."""
+  labels = {}
+  if not exp_path.is_file():
+    return labels
+  try:
+    lines = exp_path.read_text(errors="replace").splitlines()
+  except OSError:
+    return labels
+  for line in lines:
+    if not line.startswith("|"):
+      continue
+    parts = [c.strip() for c in line.strip("|").split("|")]
+    if len(parts) < 6:
+      continue
+    ver, _, _, _, _, status = parts[:6]
+    m = RUN_ID_RE.search(status)
+    if m and ver and ver != "Version":
+      labels[m.group(1)] = ver
+  return labels
+
+
+def load_run_info(runs: Path, exp_labels: dict[str, str]):
+  """Per-run metadata from run_meta.json, results.json, and EXPERIMENTS.md."""
+  info = {}
+  if not runs.is_dir():
+    return info
+  for d in runs.iterdir():
+    if not d.is_dir() or d.name.startswith("_"):
+      continue
+    meta = read_json(d / "run_meta.json") or {}
+    res = read_json(d / "results.json") or {}
+    label = meta.get("label") or exp_labels.get(d.name) or ""
+    if not label and d.name.startswith("my-ple-harness-"):
+      label = "baseline"
+    tasks_res = {t["id"]: t for t in (res.get("tasks") or []) if isinstance(t, dict) and "id" in t}
+    info[d.name] = {
+        "label": label,
+        "git_sha": meta.get("git_sha") or "",
+        "git_dirty": bool(meta.get("git_dirty")),
+        "env": meta.get("env") or {},
+        "model_base_url": res.get("model_base_url") or "",
+        "tasks_res": tasks_res,
+    }
+  return info
+
+
+def _parse_log_text(path: Path):
+  try:
+    text = path.read_text(errors="replace")
+  except OSError:
+    return {}
+  hdr = HEADER_RE.search(text)
+  effort = hdr.group(2).strip() if hdr else ""
+  cap_usd = None
+  if hdr:
+    try:
+      c = float(hdr.group(3))
+      cap_usd = c if c > 0 else None
+    except ValueError:
+      pass
+  phases = PHASE.findall(text)
+  live_matches = LIVE.findall(text)
+  live = None
+  if live_matches:
+    m = live_matches[-1]
+    live = {
+        "usd": float(m[0]),
+        "tin": int(m[2].replace(",", "")),
+        "tcache": int(m[3].replace(",", "")),
+        "tout": int(m[4].replace(",", "")),
+    }
+  verdicts = VERIFIER_RES_RE.findall(text)
+  exec_codes = EXEC_CODE_RE.findall(text)
+  exec_total = len(exec_codes)
+  exec_fail = sum(1 for c in exec_codes if c != "0")
+  notes_read = NOTES_READ_RE.search(text)
+  orient_notes = (not notes_read.group(1).startswith("error:")) if notes_read else None
+  return {
+      "effort": effort,
+      "cap_usd": cap_usd,
+      "phase": phases[-1] if phases else "",
+      "live": live,
+      "verify_pass": sum(1 for v in verdicts if v.upper() == "PASS"),
+      "verify_fail": sum(1 for v in verdicts if v.upper() == "FAIL"),
+      "handovers": len(re.findall(r"harness: handover", text)),
+      "snapshots": len(re.findall(r"harness: snapshot:", text)),
+      "restores": len(re.findall(r"harness: restored best snapshot:", text)),
+      "rescue": len(re.findall(r"harness: rescue:", text)),
+      "money_hard_cap": "harness: money cap reached" in text,
+      "retries": len(re.findall(r"harness: model call failed", text)),
+      "orient_notes": orient_notes,
+      "exec_total": exec_total,
+      "exec_fail": exec_fail,
+      "tool_fail_pct": round(100.0 * exec_fail / exec_total, 1) if exec_total else None,
+  }
+
+
+def extract_verifier_reports(log_path: Path):
+  """Extracts verifier report chunks from agent/*.txt for the /trial diagnostics view."""
+  if not log_path or not log_path.is_file():
+    return []
+  try:
+    lines = log_path.read_text(errors="replace").splitlines()
+  except OSError:
+    return []
+  reports, cur_title, cur_buf = [], None, []
+  by_title = {}
+
+  def flush():
+    nonlocal cur_title, cur_buf
+    if cur_title is not None:
+      body = "\n".join(cur_buf).strip()
+      if cur_title in by_title:
+        by_title[cur_title]["text"] += "\n" + body
+      else:
+        item = {"title": cur_title, "text": body}
+        by_title[cur_title] = item
+        reports.append(item)
+    cur_title, cur_buf = None, []
+
+  for line in lines:
+    m = REPORT_HDR_RE.match(line)
+    if m:
+      flush()
+      cur_title = m.group(1)
+      continue
+    if cur_title is not None:
+      if LOG_BOUNDARY_RE.match(line):
+        flush()
+      else:
+        cur_buf.append(line)
+  flush()
+  for rep in reports:
+    m_v = re.findall(r"VERDICT\s*[:\-]\s*(PASS|FAIL)", rep["text"], re.I)
+    rep["verdict"] = m_v[-1].upper() if m_v else "FAIL"
+  return reports
+
+
+def summarize_grader_error(msg: str) -> str:
+  if not msg:
+    return ""
+  s = str(msg)
+  if "429" in s or "Quota exceeded" in s or "RateLimitError" in s:
+    return "judge 429 quota"
+  if "judge_status='unavailable'" in s or "did not answer" in s:
+    return "judge unavailable"
+  return s.splitlines()[0][:90]
+
+
+def parse_verifier(trial: Path, include_details=False):
+  """Reads verifier/{metrics,client_metrics,paper_score,grade.failed}.json."""
+  vdir = trial / "verifier"
+  if not vdir.is_dir():
+    return {}
+  metrics = read_json(vdir / "metrics.json")
+  client = read_json(vdir / "client_metrics.json")
+  paper = read_json(vdir / "paper_score.json")
+  failed = read_json(vdir / "grade.failed.json")
+
+  partial = False
+  src = metrics or client or {}
+  if not src and isinstance(failed, dict) and isinstance(failed.get("metrics"), dict):
+    src = failed["metrics"]
+    partial = True
+
+  note = (paper or {}).get("note") or ""
+  note_kv = {}
+  for k, val in NOTE_NUM_RE.findall(note):
+    if val in ("True", "False"):
+      note_kv[k] = val == "True"
+    else:
+      try:
+        note_kv[k] = float(val)
+      except ValueError:
+        pass
+
+  reg = src.get("register") if isinstance(src.get("register"), dict) else {}
+
+  def first_num(*vals):
+    for x in vals:
+      if isinstance(x, (int, float)) and not isinstance(x, bool):
+        return float(x)
+    return None
+
+  parse_ok = src.get("parse_ok")
+  if parse_ok is None and isinstance(client, dict):
+    parse_ok = client.get("parse_ok")
+  parse_errors = src.get("parse_errors") or (client or {}).get("parse_errors") or []
+  if not isinstance(parse_errors, list):
+    parse_errors = [str(parse_errors)]
+
+  exec_status = src.get("exec_status") or (client or {}).get("exec_status") or ""
+  mean_p = first_num(src.get("mean_p"))
+  hard_rate = first_num(src.get("hard_pass_rate"), src.get("hard_rate"))
+  mean_h = first_num(note_kv.get("mean_h"), hard_rate)
+  min_h = first_num(note_kv.get("min_h"))
+  feasible_all = src.get("feasible_all_scenarios")
+  if feasible_all is None and "feasible_all" in note_kv:
+    feasible_all = note_kv["feasible_all"]
+  if feasible_all is None and hard_rate is not None:
+    feasible_all = hard_rate >= 1.0
+
+  o_raw = first_num(src.get("objective_raw"), note_kv.get("O_raw"), src.get("mean_objective_prime"),
+                    src.get("mean_objective"))
+  o_paid = first_num(src.get("objective_paid"), note_kv.get("paid"), src.get("mean_gated_objective"))
+
+  reg_recall_hard = first_num(reg.get("recall_hard"), src.get("register_recall_hard"))
+  reg_recall_all = first_num(reg.get("recall_all"), src.get("register_recall_all"))
+  reg_precision = first_num(reg.get("precision"), src.get("register_precision"))
+  reg_wrong = reg.get("wrong_rows")
+  if reg_wrong is None:
+    reg_wrong = src.get("register_bad_rows")
+  reg_wrong = int(reg_wrong) if isinstance(reg_wrong, (int, float)) else None
+
+  installed_cost = first_num(src.get("installed_cost"), src.get("package_total_usd"))
+  bound = first_num(src.get("bound"), src.get("certified_bound_usd"))
+  grader_failed = summarize_grader_error((failed or {}).get("grader_failed") or "")
+
+  out = {
+      "partial": partial,
+      "parse_ok": parse_ok,
+      "parse_errors": [str(e) for e in parse_errors[:10]],
+      "exec_status": exec_status,
+      "mean_p": mean_p,
+      "mean_h": mean_h,
+      "min_h": min_h,
+      "hard_rate": hard_rate,
+      "feasible_all": feasible_all,
+      "o_raw": o_raw,
+      "o_paid": o_paid,
+      "reg_recall_hard": reg_recall_hard,
+      "reg_recall_all": reg_recall_all,
+      "reg_precision": reg_precision,
+      "reg_wrong_rows": reg_wrong,
+      "installed_cost": installed_cost,
+      "bound": bound,
+      "grader_failed": grader_failed,
+      "grader_failed_full": str((failed or {}).get("grader_failed") or "")[:600],
+      "paper_note": note,
+  }
+  if include_details:
+    scenarios = {}
+    if isinstance(src.get("scenarios"), dict):
+      for sid, sdata in src["scenarios"].items():
+        if isinstance(sdata, dict):
+          scenarios[sid] = {
+              "p": sdata.get("p"),
+              "failed": list(sdata.get("failed") or []),
+              "unregistered": list(sdata.get("unregistered") or []),
+          }
+    out["scenarios"] = scenarios
+    out["per_item"] = src.get("per_item") if isinstance(src.get("per_item"), dict) else {}
+    out["register_rows_filed"] = reg.get("rows_filed") or src.get("register_rows")
+    out["register_matched_count"] = len(reg.get("matched") or []) if "matched" in reg else None
+    out["cost_parts"] = src.get("cost_parts") if isinstance(src.get("cost_parts"), dict) else {}
+  return out
+
+
+def classify_outcome(status, score, exc_type, v, funnel, cap_usd, usd, regrade_count):
+  """Returns (outcome, outcome_detail, measured)."""
+  if status == "running":
+    return "RUNNING", "", False
+
+  if v.get("grader_failed") or exc_type == "RewardFileNotFoundError":
+    parts = [v.get("grader_failed") or "grader failed"]
+    if regrade_count:
+      parts.append(f"{regrade_count} regrade{'s' if regrade_count > 1 else ''}")
+    if v.get("partial") and v.get("mean_p") is not None:
+      parts.append(f"partial p={v['mean_p']:.2f}")
+    return "GRADER_FAIL", " · ".join(parts), False
+
+  if exc_type == "CancelledError":
+    return "CANCELLED", "CancelledError", False
+
+  if exc_type:
+    return "ERROR", exc_type, False
+
+  soft_capped = bool(funnel.get("money_hard_cap")) or (
+      cap_usd is not None and usd is not None and usd >= cap_usd * 0.85)
+
+  exec_st = v.get("exec_status") or ""
+  if exec_st and exec_st.lower() != "ok":
+    detail = f"cap ${cap_usd:g} · {exec_st}" if soft_capped and cap_usd else exec_st
+    return "NO_SUBMISSION", detail, True
+
+  if v.get("parse_ok") is False:
+    err = (v.get("parse_errors") or ["parse_ok=false"])[0]
+    return "PARSE_ERR", err[:110], True
+
+  if score is not None:
+    if v.get("feasible_all") is True or ((v.get("o_paid") or 0) > 0):
+      return "FEASIBLE", v.get("paper_note") or "", True
+    if v.get("parse_ok") is True and v.get("feasible_all") is False:
+      bits = []
+      if v.get("mean_h") is not None:
+        bits.append(f"h={v['mean_h']:.2f}")
+      if v.get("o_raw") is not None:
+        bits.append(f"O_raw={v['o_raw']:.2f}")
+      if soft_capped and cap_usd:
+        bits.append(f"cap ${cap_usd:g}")
+      return "INFEASIBLE", " · ".join(bits) or v.get("paper_note") or "", True
+    detail = f"cap ${cap_usd:g}" if soft_capped and cap_usd else (v.get("paper_note") or "")
+    return "DONE", detail, True
+
+  return "ERROR", status, False
+
+
+def _is_local_trial(cfg, run_meta, model_full):
+  if is_local_url(run_meta.get("model_base_url") or ""):
+    return True
+  exc = ((cfg.get("agent") or {}).get("kwargs") or {}).get("exceptions") or []
+  if any(is_local_url(e) for e in exc):
+    return True
+  name = model_full.lower().split("/", 1)[-1]
+  return ":" in name
+
+
+def _apply_derived(r, ok_secs):
+  """Computes latency, throughput, cache %, and avg token/call metrics."""
+  tin, tcache, tout, calls = r["tin"], r["tcache"], r["tout"], r["calls"]
+  r["cache_pct"] = round(100.0 * tcache / tin, 1) if tin and tcache is not None else None
+  r["avg_ctx_tok"] = int(round(tin / calls)) if tin and calls else None
+  r["avg_out_tok"] = int(round(tout / calls)) if tout and calls else None
+  if ok_secs:
+    total_s = sum(ok_secs)
+    r["tok_per_s"] = round(tout / total_s, 1) if tout and total_s > 0 else None
+    r["p50_sec"] = round(percentile(ok_secs, 0.50), 1)
+    r["p95_sec"] = round(percentile(ok_secs, 0.95), 1)
+    r["max_sec"] = round(max(ok_secs), 1)
+    r["model_time_min"] = round(total_s / 60.0, 1)
+  else:
+    r["tok_per_s"] = r["p50_sec"] = r["p95_sec"] = r["max_sec"] = r["model_time_min"] = None
+  r["_ok_secs_sum"] = sum(ok_secs) if ok_secs else 0.0
+  r["_ok_secs_count"] = len(ok_secs) if ok_secs else 0
+
+
+def trial_row(trial: Path, runs: Path, run_info: dict):
   res = read_json(trial / "result.json") or {}
   cfg = read_json(trial / "config.json") or {}
-  model = ((cfg.get("agent") or {}).get("model_name") or "gemini-3.8-flash")
+  rel_path = trial.relative_to(runs)
+  parts = rel_path.parts
+  run_name = parts[0]
+  attempt_dir = parts[1] if len(parts) > 1 else "attempt1"
+  task = trial.name.split("__")[0]
+  rmeta = run_info.get(run_name) or {}
+
+  model_full = (cfg.get("agent") or {}).get("model_name") or "gemini-3.8-flash"
+  model_short = model_full.split("/", 1)[-1]
+  is_local = _is_local_trial(cfg, rmeta, model_full)
+
+  image = ((cfg.get("agent") or {}).get("kwargs") or {}).get("image") or ""
+  harness_hash = image.split(":", 1)[1][:8] if ":" in image else ""
+  run_label = rmeta.get("label") or harness_hash or run_name
+
   started = when(res.get("started_at")) or dt.datetime.fromtimestamp(
       trial.stat().st_ctime).astimezone()
   finished = when(res.get("finished_at"))
+  end = finished or dt.datetime.now().astimezone()
+
   logs = sorted((trial / "agent").glob("*.txt"))
   log = logs[0] if logs else None
+  log_info = (_cached(log, "log", _parse_log_text) if log else None) or {}
+
   ar = res.get("agent_result") or {}
   if ar.get("n_input_tokens") is not None:
-    tin, tcache, tout = ar["n_input_tokens"], ar.get("n_cache_tokens") or 0, ar.get("n_output_tokens") or 0
-    usd, source = cost_usd(model, tin, tout, tcache), "final"
+    tin = ar["n_input_tokens"]
+    tcache = ar.get("n_cache_tokens") or 0
+    tout = ar.get("n_output_tokens") or 0
+    usd = cost_usd(model_full, tin, tout, tcache, local=is_local)
+    source = "final"
+  elif log_info.get("live"):
+    lv = log_info["live"]
+    tin, tcache, tout = lv["tin"], lv["tcache"], lv["tout"]
+    usd = 0.0 if is_local else lv["usd"]
+    source = "live"
   else:
-    m = last_match(log, LIVE) if log else None
-    if m:
-      usd = float(m[0])
-      tin, tcache, tout = (int(x.replace(",", "")) for x in m[2:5])
-      source = "live"
-    else:
-      usd, tin, tcache, tout, source = None, None, None, None, "-"
+    usd = tin = tcache = tout = None
+    source = "-"
+
   egress = trial / "agent" / "egress.log"
-  _, calls, secs = egress_calls(egress.read_text(errors="replace")) if egress.is_file() else (None, None, [])
+  if egress.is_file():
+    _, calls, ok_secs, fail_calls = _cached(
+        egress, "egress", lambda p: egress_calls(p.read_text(errors="replace")))
+  else:
+    calls, ok_secs, fail_calls = None, [], 0
+
   rewards = (res.get("verifier_result") or {}).get("rewards") or {}
   score = rewards.get("reward")
-  if res.get("exception_info"):
-    status = "error: " + str((res["exception_info"] or {}).get("exception_type", ""))
+  exc_info = res.get("exception_info") or {}
+  exc_type = str(exc_info.get("exception_type") or "")
+  if exc_info:
+    status = "error: " + exc_type
   elif finished:
     status = "done"
   else:
     status = "running"
-  end = finished or dt.datetime.now().astimezone()
-  return {
-      "run": str(trial.relative_to(runs)).split("/")[0], "task": trial.name.split("__")[0],
-      "rel": str(trial.relative_to(runs)),
-      "trial": str(trial), "started": started, "elapsed_min": (end - started).total_seconds() / 60,
-      "status": status, "score": score, "usd": usd, "source": source,
-      "tin": tin, "tcache": tcache, "tout": tout, "calls": calls, "calls_note": "", "call_secs": secs,
-      "model": model.split("/", 1)[-1],
-      "phase": (last_match(log, PHASE) if log else None) or "",
+
+  v = parse_verifier(trial)
+
+  # Config badge from log header + run_meta env
+  env = rmeta.get("env") or {}
+  effort = log_info.get("effort") or env.get("REASONING_EFFORT") or ""
+  cap_usd = log_info.get("cap_usd")
+  if cap_usd is None and env.get("COST_CAP_USD"):
+    try:
+      c = float(env["COST_CAP_USD"])
+      cap_usd = c if c > 0 else None
+    except ValueError:
+      pass
+  time_limit_min = None
+  if env.get("TIME_LIMIT_SEC"):
+    try:
+      time_limit_min = int(round(float(env["TIME_LIMIT_SEC"]) / 60))
+    except ValueError:
+      pass
+  cfg_bits = []
+  if effort:
+    cfg_bits.append(f"effort={effort}")
+  if cap_usd is not None and not is_local:
+    cfg_bits.append(f"cap=${cap_usd:g}")
+  if time_limit_min:
+    cfg_bits.append(f"{time_limit_min}m")
+  if is_local:
+    cfg_bits.append("local")
+
+  funnel = {
+      "verify_pass": log_info.get("verify_pass", 0),
+      "verify_fail": log_info.get("verify_fail", 0),
+      "handovers": log_info.get("handovers", 0),
+      "snapshots": log_info.get("snapshots", 0),
+      "restores": log_info.get("restores", 0),
+      "rescue": log_info.get("rescue", 0),
+      "money_hard_cap": bool(log_info.get("money_hard_cap")),
+      "money_soft_cap": bool(cap_usd is not None and usd is not None and usd >= cap_usd * 0.85),
+      "orient_notes": log_info.get("orient_notes"),
+      "exec_total": log_info.get("exec_total", 0),
+      "exec_fail": log_info.get("exec_fail", 0),
+      "tool_fail_pct": log_info.get("tool_fail_pct"),
   }
+
+  outcome, outcome_detail, measured = classify_outcome(
+      status, score, exc_type, v, funnel, cap_usd, usd, regrade_count=0)
+
+  row = {
+      "run": run_name,
+      "run_label": run_label,
+      "harness_hash": harness_hash,
+      "git_sha": rmeta.get("git_sha") or "",
+      "attempt": attempt_dir,
+      "task": task,
+      "rel": str(rel_path),
+      "trial": str(trial),
+      "started": started.isoformat(),
+      "started_fmt": started.strftime("%m-%d %H:%M"),
+      "_started_dt": started,
+      "elapsed_min": round((end - started).total_seconds() / 60.0, 1),
+      "model": model_short,
+      "model_full": model_full,
+      "is_local": is_local,
+      "effort": effort,
+      "cap_usd": cap_usd,
+      "time_limit_min": time_limit_min,
+      "config_badge": " · ".join(cfg_bits),
+      "status": status,
+      "exc_type": exc_type,
+      "outcome": outcome,
+      "outcome_detail": outcome_detail,
+      "measured": measured,
+      "score": score,
+      "usd": round(usd, 4) if usd is not None else None,
+      "source": source,
+      "tin": tin,
+      "tcache": tcache,
+      "tout": tout,
+      "calls": calls,
+      "calls_note": "",
+      "fail_calls": fail_calls,
+      "retries": log_info.get("retries", 0),
+      "phase": log_info.get("phase") or "",
+      "regrade_count": 0,
+      "regrades": [],
+      "graded_from": "",
+      "verifier": v,
+      "funnel": funnel,
+  }
+  _apply_derived(row, ok_secs)
+  return row
+
+
+def merge_regrades(rows):
+  """Merges attemptN-regradeK replay trials into their parent attemptN trial."""
+  parents = {}
+  regrades = []
+  others = []
+  for r in rows:
+    is_regrade = "-regrade" in r["attempt"] or r["model"] == "replay"
+    if is_regrade:
+      regrades.append(r)
+    else:
+      key = (r["run"], r["attempt"], r["task"])
+      parents[key] = r
+      others.append(r)
+
+  def regrade_num(r):
+    m = re.search(r"-regrade(\d+)", r["attempt"])
+    return int(m.group(1)) if m else 0
+
+  regrades.sort(key=lambda r: (regrade_num(r), r["started"]))
+  orphans = []
+  for rg in regrades:
+    base_att = rg["attempt"].split("-regrade", 1)[0]
+    parent = parents.get((rg["run"], base_att, rg["task"]))
+    if parent is None:
+      orphans.append(rg)
+      continue
+    parent["regrades"].append({
+        "attempt": rg["attempt"],
+        "rel": rg["rel"],
+        "score": rg["score"],
+        "outcome": rg["outcome"],
+        "detail": rg["outcome_detail"],
+    })
+    parent["regrade_count"] = len(parent["regrades"])
+    # Promote a successful regrade's score & verifier details onto the parent trial.
+    if rg["measured"] and rg["score"] is not None:
+      parent["score"] = rg["score"]
+      parent["verifier"] = rg["verifier"]
+      parent["graded_from"] = rg["attempt"]
+      parent["outcome"] = rg["outcome"]
+      parent["outcome_detail"] = (
+          f"{rg['outcome_detail']} (via {rg['attempt']})" if rg["outcome_detail"]
+          else f"via {rg['attempt']}")
+      parent["measured"] = True
+    elif not parent["measured"]:
+      # Keep parent's partial verifier metrics if regrade had none; otherwise update detail.
+      if not parent["verifier"].get("mean_p") and rg["verifier"].get("mean_p") is not None:
+        parent["verifier"] = rg["verifier"]
+      parent["outcome"], parent["outcome_detail"], parent["measured"] = classify_outcome(
+          parent["status"], parent["score"], parent["exc_type"], parent["verifier"],
+          parent["funnel"], parent["cap_usd"], parent["usd"], parent["regrade_count"])
+  return others + orphans
 
 
 def match_live(rows, live):
-  """Gives each running trial the calls of the live egress proxy started with it, one proxy per trial.
-
-  shortcut: a serve stack is not labelled with its trial, so trials and proxies are paired in start order;
-  pairs started within a minute of each other may be swapped and get a "~".
-  """
-  running = sorted((r for r in rows if r["status"] == "running" and r["calls"] is None),
-                   key=lambda r: r["started"])
+  """Pairs running trials with live egress proxies in start order."""
+  running = sorted(
+      (r for r in rows if r["status"] == "running" and r["calls"] is None),
+      key=lambda r: r["_started_dt"])
   live = sorted(live)[-len(running):] if running else []
-  for i, (r, (start, calls, usage, secs)) in enumerate(zip(running, live)):
-    r["calls"], r["call_secs"] = calls, secs
+  for i, (r, (start, calls, usage, ok_secs, fail_calls)) in enumerate(zip(running, live)):
+    r["calls"], r["fail_calls"] = calls, fail_calls
     if usage:
-      r["usd"], r["source"] = usage["usd"], "live"
-      r["tin"], r["tcache"], r["tout"] = usage["input"], usage["cached"], usage["output"]
+      r["tin"] = usage.get("input")
+      r["tcache"] = usage.get("cached")
+      r["tout"] = usage.get("output")
+      r["usd"] = 0.0 if r["is_local"] else round(float(usage.get("usd") or 0.0), 4)
+      r["source"] = "live"
+    _apply_derived(r, ok_secs)
     if any(abs(start - other[0]) < 60 for j, other in enumerate(live) if j != i):
       r["calls_note"] = "~"
 
 
-def scan(runs: Path):
-  rows = []
+def scan(runs: Path, exp_path: Path | None = None):
+  if exp_path is None:
+    exp_path = Path(__file__).resolve().parents[1] / "EXPERIMENTS.md"
+  exp_labels = parse_experiments_labels(exp_path)
+  run_info = load_run_info(runs, exp_labels)
+  raw_rows = []
   for trial in runs.glob("*/attempt*/jobs/*/*/"):
     if trial.is_dir() and (trial / "config.json").exists() and "__" in trial.name:
-      rows.append(trial_row(trial, runs))
+      raw_rows.append(trial_row(trial, runs, run_info))
+  rows = merge_regrades(raw_rows)
   if any(r["status"] == "running" for r in rows):
     match_live(rows, live_egress())
-  rows.sort(key=lambda r: r["started"], reverse=True)
+  rows.sort(key=lambda r: r["_started_dt"], reverse=True)
+  for r in rows:
+    r.pop("_started_dt", None)
   return rows
 
 
-def speed(r):
-  """Output tokens per second of model-call time, and the median seconds per call."""
-  secs = sorted(r.get("call_secs") or [])
-  if not secs:
-    return "-"
-  tps = f"{r['tout'] / sum(secs):.0f} tok/s · " if r.get("tout") and sum(secs) > 0 else ""
-  return f"{tps}{secs[len(secs) // 2]:.0f} s/call"
+def _attempt_rank(r):
+  """Higher rank wins as the representative trial for a (run, task) cell in the matrix."""
+  m = re.search(r"attempt(\d+)", r["attempt"])
+  att_n = int(m.group(1)) if m else 0
+  if r["measured"]:
+    tier = 4
+  elif r["outcome"] == "RUNNING":
+    tier = 3
+  elif r["outcome"] == "GRADER_FAIL":
+    tier = 2
+  elif r["outcome"] == "CANCELLED":
+    tier = 1
+  else:
+    tier = 0
+  return (tier, att_n, r["started"])
 
 
-def fmt_tok(n):
-  return "-" if n is None else f"{n / 1e6:.2f}M" if n >= 1e6 else f"{n / 1e3:.0f}k"
-
-
-def page(runs: Path):
-  rows = scan(runs)
-  spent = sum(r["usd"] or 0 for r in rows)
-  running = sum(r["status"] == "running" for r in rows)
-  scored = [r["score"] for r in rows if r["score"] is not None]
-  body = []
+def build_matrix(rows):
+  """Groups trials into Harness x Model benchmark rows over the union of tasks."""
+  groups: dict[tuple[str, str], list[dict]] = {}
+  task_first_seen: dict[str, str] = {}
   for r in rows:
-    cls = "run" if r["status"] == "running" else "err" if r["status"].startswith("error") else ""
-    usd = "-" if r["usd"] is None else f"${r['usd']:.2f}" + ("*" if r["source"] == "live" else "")
-    score = "-" if r["score"] is None else f"{r['score']:.3f}"
-    body.append(
-        f"<tr class='{cls}'><td>{r['started']:%m-%d %H:%M}</td><td>{html.escape(r['run'])}</td>"
-        f"<td title='{html.escape(r['trial'])}'><a href='/trial?t={quote(r['rel'])}'>"
-        f"{html.escape(r['task'])}</a></td><td>{html.escape(r['model'])}</td>"
-        f"<td>{html.escape(r['status'])}</td><td>{html.escape(r['phase'])}</td>"
-        f"<td class='n'>{r['elapsed_min']:.0f} min</td><td class='n'>{score}</td>"
-        f"<td class='n'>{usd}</td><td class='n'>{'-' if r['calls'] is None else str(r['calls']) + r['calls_note']}</td>"
-        f"<td class='n'>{speed(r)}</td>"
-        f"<td class='n'>{fmt_tok(r['tin'])}</td>"
-        f"<td class='n'>{fmt_tok(r['tcache'])}</td><td class='n'>{fmt_tok(r['tout'])}</td></tr>")
-  mean = f"{sum(scored) / len(scored):.3f}" if scored else "-"
-  return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="refresh" content="15"><title>PLE runs</title>
-<style>
-body{{font:14px system-ui,sans-serif;margin:24px;color:#1b1b1b;background:#fafafa}}
-h1{{font-size:18px;margin:0 0 4px}} .sum{{color:#555;margin-bottom:16px}}
-table{{border-collapse:collapse;width:100%;background:#fff}}
-th,td{{padding:6px 10px;border-bottom:1px solid #e5e5e5;text-align:left;white-space:nowrap}}
-th{{background:#f0f0f0;position:sticky;top:0}} th.n,td.n{{text-align:right;font-variant-numeric:tabular-nums}}
-tr.run td{{background:#eef6ff}} tr.err td{{background:#fff0f0}}
-</style></head><body>
-<h1>PLE dev runs</h1>
-<div class="sum">{len(rows)} trials · {running} running · mean score {mean} · total spend ${spent:.2f}
- · * = live estimate · ~ = live calls of trials started together, may be swapped · click a task to view its deliverables (DXF/IFC in 3D) · refreshes every 15 s · {html.escape(str(runs))}</div>
-<table><thead><tr><th>Started</th><th>Run</th><th>Task</th><th>Model</th><th>Status</th><th>Last phase</th>
-<th class='n'>Elapsed</th><th class='n'>Score</th><th class='n'>Cost</th><th class='n'>Calls</th><th class='n' title='output tokens per second of model-call time; median seconds per call'>Speed</th><th class='n'>In</th><th class='n'>Cached</th><th class='n'>Out</th></tr></thead>
-<tbody>{''.join(body) or '<tr><td colspan=14>no trials yet</td></tr>'}</tbody></table></body></html>"""
+    groups.setdefault((r["run"], r["model"]), []).append(r)
+    task_first_seen.setdefault(r["task"], r["started"])
+
+  # Stable, readable task order (most frequently run tasks first, then alphabetical).
+  task_counts: dict[str, int] = {}
+  for r in rows:
+    task_counts[r["task"]] = task_counts.get(r["task"], 0) + 1
+  tasks = sorted(task_counts, key=lambda t: (-task_counts[t], t))
+
+  matrix = []
+  for (run, model), g in groups.items():
+    g_sorted = sorted(g, key=lambda x: x["started"], reverse=True)
+    rep = g_sorted[0]
+    by_task: dict[str, list[dict]] = {}
+    for r in g:
+      by_task.setdefault(r["task"], []).append(r)
+
+    cells = {}
+    best_trials = []
+    for t, ts in by_task.items():
+      best = max(ts, key=_attempt_rank)
+      best_trials.append(best)
+      v = best["verifier"]
+      cells[t] = {
+          "rel": best["rel"],
+          "score": best["score"],
+          "measured": best["measured"],
+          "outcome": best["outcome"],
+          "outcome_detail": best["outcome_detail"],
+          "mean_p": v.get("mean_p"),
+          "mean_h": v.get("mean_h"),
+          "o_raw": v.get("o_raw"),
+          "partial": bool(v.get("partial")),
+          "usd": best["usd"],
+          "elapsed_min": best["elapsed_min"],
+          "attempts": len(ts),
+          "regrade_count": best["regrade_count"],
+      }
+
+    measured_trials = [b for b in best_trials if b["measured"] and b["score"] is not None]
+    mean_score = (round(sum(b["score"] for b in measured_trials) / len(measured_trials), 4)
+                  if measured_trials else None)
+    total_usd = round(sum(r["usd"] or 0.0 for r in g), 4)
+    has_usd = any(r["usd"] is not None for r in g)
+    tin_sum = sum(r["tin"] for r in g if r["tin"] and r["tcache"] is not None)
+    tcache_sum = sum(r["tcache"] for r in g if r["tin"] and r["tcache"] is not None)
+    tout_sum = sum(r["tout"] for r in g if r["tout"] and (r.get("_ok_secs_sum") or 0.0) > 0)
+    secs_sum = sum(r["_ok_secs_sum"] for r in g if r["tout"] and (r.get("_ok_secs_sum") or 0.0) > 0)
+    exec_tot = sum(r["funnel"]["exec_total"] for r in g)
+    exec_fail = sum(r["funnel"]["exec_fail"] for r in g)
+    mean_elapsed = round(sum(b["elapsed_min"] for b in best_trials) / len(best_trials), 1)
+
+    matrix.append({
+        "key": f"{run}|{model}",
+        "run": run,
+        "run_label": rep["run_label"],
+        "harness_hash": rep["harness_hash"],
+        "git_sha": rep["git_sha"],
+        "model": model,
+        "is_local": rep["is_local"],
+        "config_badge": rep["config_badge"],
+        "started": rep["started"],
+        "started_fmt": rep["started_fmt"],
+        "cells": cells,
+        "mean_score": mean_score,
+        "n_measured": len(measured_trials),
+        "n_tasks": len(cells),
+        "n_feasible": sum(1 for b in best_trials if b["outcome"] == "FEASIBLE"),
+        "n_running": sum(1 for b in best_trials if b["outcome"] == "RUNNING"),
+        "n_grader_fail": sum(1 for b in best_trials if b["outcome"] == "GRADER_FAIL"),
+        "total_usd": total_usd if has_usd else None,
+        "mean_elapsed_min": mean_elapsed,
+        "tok_per_s": round(tout_sum / secs_sum, 1) if tout_sum and secs_sum > 0 else None,
+        "cache_pct": round(100.0 * tcache_sum / tin_sum, 1) if tin_sum else None,
+        "tool_fail_pct": round(100.0 * exec_fail / exec_tot, 1) if exec_tot else None,
+    })
+
+  matrix.sort(key=lambda m: m["started"], reverse=True)
+  totals = {
+      "trials": len(rows),
+      "running": sum(1 for r in rows if r["outcome"] == "RUNNING"),
+      "measured": sum(1 for r in rows if r["measured"]),
+      "grader_fail": sum(1 for r in rows if r["outcome"] == "GRADER_FAIL"),
+      "total_usd": round(sum(r["usd"] or 0.0 for r in rows), 2),
+      "runs": len(matrix),
+  }
+  return {"tasks": tasks, "matrix": matrix, "totals": totals}
 
 
-VIEWER = Path(__file__).with_name("viewer.html")
-CTYPES = {"pdf": "application/pdf", "md": "text/plain; charset=utf-8", "txt": "text/plain; charset=utf-8",
-          "json": "application/json", "csv": "text/plain; charset=utf-8", "py": "text/plain; charset=utf-8",
-          "html": "text/plain; charset=utf-8"}  # html as text: never run a deliverable's scripts here
+def _strip_internal(rows):
+  return [{k: v for k, v in r.items() if not k.startswith("_")} for r in rows]
+
+
+def to_csv(rows) -> str:
+  cols = [
+      "started", "run", "run_label", "harness_hash", "git_sha", "attempt", "task",
+      "model", "is_local", "effort", "cap_usd", "outcome", "outcome_detail", "measured",
+      "score", "mean_p", "mean_h", "min_h", "o_raw", "o_paid", "feasible_all",
+      "reg_recall_hard", "reg_precision", "reg_wrong_rows", "installed_cost", "bound",
+      "elapsed_min", "model_time_min", "usd", "calls", "fail_calls", "retries",
+      "tok_per_s", "p50_sec", "p95_sec", "max_sec", "tin", "tcache", "cache_pct",
+      "tout", "avg_ctx_tok", "avg_out_tok", "verify_pass", "verify_fail", "handovers",
+      "snapshots", "restores", "rescue", "orient_notes", "exec_fail", "exec_total",
+      "tool_fail_pct", "regrade_count", "graded_from",
+  ]
+  buf = io.StringIO()
+  w = csv.DictWriter(buf, fieldnames=cols)
+  w.writeheader()
+  for r in rows:
+    v, f = r["verifier"], r["funnel"]
+    flat = {**r, **v, **f}
+    w.writerow({c: flat.get(c, "") for c in cols})
+  return buf.getvalue()
+
+
+DASHBOARD_HTML = Path(__file__).with_name("dashboard.html")
+VIEWER_HTML = Path(__file__).with_name("viewer.html")
+CTYPES = {
+    "pdf": "application/pdf",
+    "md": "text/plain; charset=utf-8",
+    "txt": "text/plain; charset=utf-8",
+    "json": "application/json",
+    "csv": "text/plain; charset=utf-8",
+    "py": "text/plain; charset=utf-8",
+    "html": "text/plain; charset=utf-8",  # html as text: never run deliverable scripts
+}
 
 
 def inside(base: Path, rel: str) -> Path:
@@ -251,7 +897,8 @@ def deliverables(trial: Path):
     if f.suffix.lower() == ".zip":
       try:
         with zipfile.ZipFile(f) as z:
-          out += [{"label": f"{f.name} › {n}", "f": rel, "m": n} for n in z.namelist() if not n.endswith("/")]
+          out += [{"label": f"{f.name} › {n}", "f": rel, "m": n}
+                  for n in z.namelist() if not n.endswith("/")]
       except zipfile.BadZipFile:
         pass
   if (trial / "deliverables" / "final_message.md").is_file():
@@ -259,15 +906,87 @@ def deliverables(trial: Path):
   return out
 
 
+def trial_diagnostics(runs: Path, rel: str):
+  """Full diagnostic payload for /trial and /api/trial."""
+  trial = inside(runs, rel)
+  rows = scan(runs)
+  row = next((r for r in rows if r["rel"] == rel), None)
+  if row is None:
+    exp_labels = parse_experiments_labels(Path(__file__).resolve().parents[1] / "EXPERIMENTS.md")
+    row = trial_row(trial, runs, load_run_info(runs, exp_labels))
+  # Enrich verifier with scenario/family details (preferring graded_from regrade if promoted).
+  v_trial, v_rel = trial, rel
+  if row.get("graded_from"):
+    rg = next((x for x in row.get("regrades", []) if x["attempt"] == row["graded_from"]), None)
+    if rg:
+      v_trial, v_rel = inside(runs, rg["rel"]), rg["rel"]
+  v_detail = parse_verifier(v_trial, include_details=True)
+  logs = sorted((trial / "agent").glob("*.txt"))
+  log = logs[0] if logs else None
+  reports = extract_verifier_reports(log)
+  diag_links = []
+  if log and log.is_file():
+    diag_links.append({"label": log.name, "url": f"/diag_file?t={quote(rel)}&kind=log"})
+  for kind, fname in (("metrics", "metrics.json"), ("paper", "paper_score.json"),
+                      ("grade_failed", "grade.failed.json")):
+    if (v_trial / "verifier" / fname).is_file():
+      diag_links.append({"label": f"verifier/{fname}", "url": f"/diag_file?t={quote(v_rel)}&kind={kind}"})
+  clean_row = {k: v for k, v in row.items() if not k.startswith("_")}
+  clean_row["verifier"] = v_detail
+  return {
+      "trial": clean_row,
+      "verifier_reports": reports,
+      "diag_links": diag_links,
+  }
+
+
+def diag_file(runs: Path, rel: str, kind: str):
+  trial = inside(runs, rel)
+  if kind == "log":
+    logs = sorted((trial / "agent").glob("*.txt"))
+    if not logs:
+      raise ValueError("no agent log")
+    return logs[0].read_bytes(), "text/plain; charset=utf-8"
+  mapping = {
+      "metrics": "metrics.json",
+      "paper": "paper_score.json",
+      "grade_failed": "grade.failed.json",
+  }
+  if kind not in mapping:
+    raise ValueError("unknown diagnostic file kind")
+  p = trial / "verifier" / mapping[kind]
+  if not p.is_file():
+    raise ValueError("file not found")
+  return p.read_bytes(), "application/json"
+
+
+def page(runs: Path):
+  rows = scan(runs)
+  payload = {
+      "runs_dir": str(runs),
+      "generated_at": dt.datetime.now().astimezone().strftime("%H:%M:%S"),
+      "summary": build_matrix(rows),
+      "trials": _strip_internal(rows),
+  }
+  return DASHBOARD_HTML.read_text().replace(
+      "__DATA__", json.dumps(payload, default=str).replace("</", "<\\/"))
+
+
 def trial_page(runs: Path, rel: str):
   trial = inside(runs, rel)
-  files = [{"label": d["label"], "ext": d["label"].rsplit(".", 1)[-1].lower() if "." in d["label"] else "",
-            "url": f"/raw?t={quote(rel)}&f={quote(d['f'])}&m={quote(d['m'])}"} for d in deliverables(trial)]
+  files = [{
+      "label": d["label"],
+      "ext": d["label"].rsplit(".", 1)[-1].lower() if "." in d["label"] else "",
+      "url": f"/raw?t={quote(rel)}&f={quote(d['f'])}&m={quote(d['m'])}",
+  } for d in deliverables(trial)]
+  diag = trial_diagnostics(runs, rel)
   task = trial.name.split("__")[0]
-  return (VIEWER.read_text()
-          .replace("__TITLE__", html.escape(task)).replace("__TASK__", html.escape(task))
+  return (VIEWER_HTML.read_text()
+          .replace("__TITLE__", html.escape(task))
+          .replace("__TASK__", html.escape(task))
           .replace("__TRIAL__", html.escape(rel))
-          .replace("__FILES__", json.dumps(files).replace("</", "<\\/")))
+          .replace("__FILES__", json.dumps(files).replace("</", "<\\/"))
+          .replace("__DIAG__", json.dumps(diag, default=str).replace("</", "<\\/")))
 
 
 def raw_file(runs: Path, rel: str, f: str, member: str):
@@ -297,18 +1016,34 @@ def main():
       q = {k: v[0] for k, v in parse_qs(url.query).items()}
       try:
         if url.path == "/api":
-          data, ctype = json.dumps(scan(runs), default=str).encode(), "application/json"
+          data = json.dumps(_strip_internal(scan(runs)), default=str).encode()
+          ctype = "application/json"
+        elif url.path == "/api/summary":
+          data = json.dumps(build_matrix(scan(runs)), default=str).encode()
+          ctype = "application/json"
+        elif url.path == "/api/csv":
+          data = to_csv(scan(runs)).encode("utf-8")
+          ctype = "text/csv; charset=utf-8"
+        elif url.path == "/api/trial":
+          data = json.dumps(trial_diagnostics(runs, q["t"]), default=str).encode()
+          ctype = "application/json"
         elif url.path == "/trial":
-          data, ctype = trial_page(runs, q["t"]).encode(), "text/html; charset=utf-8"
+          data = trial_page(runs, q["t"]).encode("utf-8")
+          ctype = "text/html; charset=utf-8"
         elif url.path == "/raw":
           data, ctype = raw_file(runs, q["t"], q["f"], q.get("m", ""))
+        elif url.path == "/diag_file":
+          data, ctype = diag_file(runs, q["t"], q["kind"])
         else:
-          data, ctype = page(runs).encode(), "text/html; charset=utf-8"
+          data = page(runs).encode("utf-8")
+          ctype = "text/html; charset=utf-8"
       except (KeyError, ValueError, OSError, zipfile.BadZipFile) as exc:
         self.send_error(404, str(exc))
         return
       self.send_response(200)
       self.send_header("Content-Type", ctype)
+      if url.path == "/api/csv":
+        self.send_header("Content-Disposition", 'attachment; filename="ple-benchmark.csv"')
       self.send_header("Content-Length", str(len(data)))
       self.end_headers()
       self.wfile.write(data)

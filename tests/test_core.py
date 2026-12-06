@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pytest  # noqa: E402
 
 from pleh import agent, orchestrator, verdict  # noqa: E402
-from pleh.budget import Budget, cost_usd  # noqa: E402
+from pleh.budget import Budget, cost_usd, is_local_url  # noqa: E402
 from pleh.tools import clip, replace_once, slice_lines  # noqa: E402
 
 
@@ -23,6 +23,20 @@ def test_cost_flash_matches_first_run():
 
 def test_unknown_model_priced_conservatively():
   assert cost_usd("mystery", 1_000_000, 0, 0) == 1.25
+
+
+def test_local_models_are_free(monkeypatch):
+  assert is_local_url("http://localhost:11434/v1")
+  assert is_local_url("host.docker.internal:11434")
+  assert is_local_url("http://172.17.0.1:8080/v1")
+  assert not is_local_url("host.docker.internal:4000")  # paid Vertex proxy
+  assert not is_local_url("https://llm.example.org/v1")
+  assert cost_usd("openai-compatible/llama3.2:3b", 1_000_000, 500_000, 0) == 0.0
+  assert cost_usd("openai-compatible/gemma-4-26b", 1_000_000, 500_000, 0, local=True) == 0.0
+  monkeypatch.setenv("OPENAI_BASE_URL", "http://host.docker.internal:11434/v1")
+  b = Budget("openai-compatible/custom-gguf", deadline=1000.0, cap_usd=1.0)
+  b.add(2_000_000, 500_000, 0)
+  assert b.local and b.spent == 0.0 and not b.money_soft()
 
 
 def test_budget_caps_and_time():

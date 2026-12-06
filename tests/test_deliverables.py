@@ -35,6 +35,9 @@ def test_prose_in_the_list_is_flagged_and_skipped_by_the_snapshot(tmp_path, monk
   note = r.missing_note(gone)
   assert "not absolute paths" in note and "still missing" not in note
   assert asyncio.run(r.snapshot())
+  # prose-only list (no absolute paths) must not snapshot the working directory
+  r_empty = bash_run(tmp_path, monkeypatch, "## Deliverables\n- only prose\n")
+  assert not asyncio.run(r_empty.snapshot())
 
 
 def test_a_pass_with_missing_deliverables_is_a_fail(tmp_path, monkeypatch):

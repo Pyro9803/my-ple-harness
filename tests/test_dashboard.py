@@ -1,0 +1,154 @@
+import json
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
+import dashboard  # noqa: E402
+
+
+def _write_json(path: Path, obj):
+  path.parent.mkdir(parents=True, exist_ok=True)
+  path.write_text(json.dumps(obj))
+
+
+def _make_trial(runs: Path, run: str, attempt: str, task: str, suffix: str, *,
+                model="google-cloud/gemini-3.8-flash", image="plebench-serve:abcd1234ef56",
+                exceptions=None, started="2026-12-06T02:00:00Z", finished="2026-12-06T02:30:00Z",
+                tokens=None, reward=None, exc_type=None, log_text="", egress_lines=None,
+                verifier_files=None):
+  td = runs / run / attempt / "jobs" / "dev" / f"{task}__{suffix}"
+  td.mkdir(parents=True, exist_ok=True)
+  _write_json(td / "config.json", {
+      "agent": {
+          "model_name": model,
+          "kwargs": {"image": image, "exceptions": exceptions or ["host.docker.internal:4000"]},
+      }
+  })
+  res = {"started_at": started, "finished_at": finished}
+  if tokens:
+    res["agent_result"] = {
+        "n_input_tokens": tokens[0], "n_cache_tokens": tokens[1], "n_output_tokens": tokens[2],
+    }
+  if reward is not None:
+    res["verifier_result"] = {"rewards": {"reward": reward}}
+  if exc_type:
+    res["exception_info"] = {"exception_type": exc_type}
+  _write_json(td / "result.json", res)
+  if log_text:
+    (td / "agent").mkdir(exist_ok=True)
+    (td / "agent" / "my-ple-harness.txt").write_text(log_text)
+  if egress_lines:
+    (td / "agent").mkdir(exist_ok=True)
+    (td / "agent" / "egress.log").write_text("\n".join(json.dumps(x) for x in egress_lines))
+  for fname, content in (verifier_files or {}).items():
+    _write_json(td / "verifier" / fname, content)
+  return td
+
+
+def test_egress_excludes_zero_byte_failed_calls():
+  lines = [
+      {"t": 100.0, "kind": "start"},
+      {"t": 101.0, "kind": "allowed"},
+      {"t": 111.0, "kind": "closed", "bytes_down": 1200},
+      {"t": 112.0, "kind": "allowed"},
+      {"t": 1912.0, "kind": "closed", "bytes_down": 0},  # 30-min hang with 0 bytes
+      {"t": 1913.0, "kind": "allowed"},
+      {"t": 1933.0, "kind": "closed", "bytes_down": 800},
+  ]
+  start, calls, ok_secs, fail_calls = dashboard.egress_calls("\n".join(json.dumps(x) for x in lines))
+  assert start == 100.0 and calls == 3 and fail_calls == 1
+  assert ok_secs == [10.0, 20.0]
+
+
+def test_regrade_merging_and_promotion(tmp_path):
+  # Parent failed grading (429), regrade1 failed again, regrade2 succeeded!
+  _make_trial(tmp_path, "pleh-20261206-100000", "attempt1", "lv-cable-sizing", "AAA",
+              tokens=(1_000_000, 800_000, 10_000), exc_type="RewardFileNotFoundError",
+              verifier_files={"grade.failed.json": {"grader_failed": "429 Quota exceeded", "metrics": {"mean_p": 0.5}}})
+  _make_trial(tmp_path, "pleh-20261206-100000", "attempt1-regrade1", "lv-cable-sizing", "BBB",
+              model="replay", exc_type="RewardFileNotFoundError",
+              verifier_files={"grade.failed.json": {"grader_failed": "429 Quota exceeded"}})
+  _make_trial(tmp_path, "pleh-20261206-100000", "attempt1-regrade2", "lv-cable-sizing", "CCC",
+              model="replay", reward=0.62,
+              verifier_files={
+                  "metrics.json": {"parse_ok": True, "mean_p": 0.80, "feasible_all_scenarios": True, "objective_paid": 0.50},
+                  "paper_score.json": {"reward": 0.62, "note": "O_raw=0.50 paid=0.50 feasible_all=True mean_h=1.00"},
+              })
+
+  rows = dashboard.scan(tmp_path, exp_path=tmp_path / "EXPERIMENTS.md")
+  assert len(rows) == 1  # regrades merged, no replay clutter
+  r = rows[0]
+  assert r["model"] == "gemini-3.8-flash"
+  assert r["regrade_count"] == 2
+  assert r["graded_from"] == "attempt1-regrade2"
+  assert r["measured"] and r["score"] == 0.62 and r["outcome"] == "FEASIBLE"
+  assert r["verifier"]["mean_p"] == 0.80 and r["verifier"]["o_raw"] == 0.50
+
+
+def test_outcomes_parse_err_no_sub_infeasible_and_matrix_speed(tmp_path):
+  _write_json(tmp_path / "pleh-20261206-110000" / "run_meta.json", {
+      "label": "v3 test", "git_sha": "abc1234", "env": {"COST_CAP_USD": "2", "TIME_LIMIT_SEC": "5400"},
+  })
+  # 1) NO_SUBMISSION hit $2 cap
+  _make_trial(tmp_path, "pleh-20261206-110000", "attempt1", "seismic-diaphragm-shear", "A1",
+              tokens=(2_000_000, 1_800_000, 400_000), reward=0.0,
+              log_text="harness: model gemini-3.8-flash, effort high, cap 2.0\nexec {\"command\":\"ok\"} -> 'exit_code=0'\n",
+              egress_lines=[
+                  {"t": 0.0, "kind": "start"},
+                  {"t": 1.0, "kind": "allowed"},
+                  {"t": 1001.0, "kind": "closed", "bytes_down": 100},
+              ],
+              verifier_files={"metrics.json": {"exec_status": "ERR_NO_SUBMISSION", "combined_score": 0.0}})
+  # 2) Crashed trial with tokens but NO egress.log -> must NOT inflate matrix tok/s!
+  _make_trial(tmp_path, "pleh-20261206-110000", "attempt1", "heat-rejection-life-cycle-cost", "A2",
+              tokens=(1_000_000, 900_000, 500_000), exc_type="RuntimeError",
+              log_text="harness: model gemini-3.8-flash, effort high, cap 2.0\n")
+  # 3) Local model PARSE_ERR with verifier reports & missing notes.md
+  log_local = (
+      "harness: model qwen3:4b, effort high, cap 2.0\n"
+      "read_file {\"path\": \"/tmp/harness/notes.md\"} -> 'error: no such file or directory'\n"
+      "read_file {\"path\": \"/tmp/harness/notes.md\"} -> '29 bytes\\nlate placeholder'\n"
+      "exec {\"command\":\"python3 build.py\"} -> 'exit_code=1'\n"
+      "exec {\"command\":\"ls\"} -> 'exit_code=0'\n"
+      "harness: round 1: verifier FAIL\n"
+      "harness: === round 1 verifier report (1/1) ===\n"
+      "1. Missing layers\nVERDICT: FAIL\n"
+      "harness: done: spent $0.000 of $2.00; tokens in 100,000 (cached 80,000), out 10,000\n"
+  )
+  _make_trial(tmp_path, "pleh-20261206-120000", "attempt1", "seismic-diaphragm-shear", "B1",
+              model="openai-compatible/qwen2.5:3b-instruct", exceptions=["host.docker.internal:11434"],
+              tokens=(100_000, 80_000, 10_000), reward=0.0, log_text=log_local,
+              egress_lines=[
+                  {"t": 0.0, "kind": "start"},
+                  {"t": 1.0, "kind": "allowed"},
+                  {"t": 101.0, "kind": "closed", "bytes_down": 500},
+              ],
+              verifier_files={"metrics.json": {"parse_ok": False, "parse_errors": ["bad xlsx"], "mean_p": 0.0}})
+
+  rows = dashboard.scan(tmp_path, exp_path=tmp_path / "EXPERIMENTS.md")
+  by_key = {(r["run"], r["task"]): r for r in rows}
+
+  r_nosub = by_key[("pleh-20261206-110000", "seismic-diaphragm-shear")]
+  assert r_nosub["outcome"] == "NO_SUBMISSION" and "cap $2" in r_nosub["outcome_detail"]
+  assert r_nosub["run_label"] == "v3 test" and r_nosub["git_sha"] == "abc1234"
+  assert r_nosub["cache_pct"] == 90.0
+
+  r_loc = by_key[("pleh-20261206-120000", "seismic-diaphragm-shear")]
+  assert r_loc["is_local"] and r_loc["usd"] == 0.0
+  assert r_loc["outcome"] == "PARSE_ERR" and "bad xlsx" in r_loc["outcome_detail"]
+  assert r_loc["funnel"]["orient_notes"] is False
+  assert r_loc["funnel"]["verify_fail"] == 1 and r_loc["funnel"]["tool_fail_pct"] == 50.0
+  assert r_loc["tok_per_s"] == 100.0
+
+  summary = dashboard.build_matrix(rows)
+  m_v3 = next(m for m in summary["matrix"] if m["run"] == "pleh-20261206-110000")
+  # Matrix tok/s must only use the trial with egress secs (400_000 / 1000 = 400.0), not +500_000 from A2!
+  assert m_v3["tok_per_s"] == 400.0
+  assert m_v3["n_measured"] == 1 and m_v3["n_tasks"] == 2
+
+  # Verifier reports & CSV export
+  diag = dashboard.trial_diagnostics(tmp_path, r_loc["rel"])
+  assert len(diag["verifier_reports"]) == 1 and diag["verifier_reports"][0]["verdict"] == "FAIL"
+  csv_text = dashboard.to_csv(rows)
+  assert "mean_p" in csv_text and "qwen2.5:3b-instruct" in csv_text

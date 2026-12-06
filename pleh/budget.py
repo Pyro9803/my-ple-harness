@@ -1,6 +1,8 @@
 """Time and money accounting for one task. Pure logic, no I/O."""
 
+import os
 import time
+from urllib.parse import urlparse
 
 # USD per 1M tokens: (uncached input, cached input, output incl. thinking).
 # Vertex AI rates (gemini-3.8-flash uses introductory rate through 2026-12-31).
@@ -15,18 +17,37 @@ PRICES = {
     "granite4": (0.0, 0.0, 0.0),  # same
 }
 FALLBACK_PRICE = (1.25, 0.3125, 10.00)  # unknown model: assume a pro-tier price
+LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "host.docker.internal"})
 
 
-def price_of(model):
+def is_local_url(url):
+  """True for a local model server URL or host:port (excluding the paid :4000 proxy)."""
+  if not url:
+    return False
+  raw = str(url).strip()
+  parsed = urlparse(raw if "://" in raw else f"http://{raw}")
+  host = (parsed.hostname or "").lower()
+  if not host:
+    return False
+  if not (host in LOCAL_HOSTS or host.startswith(("172.17.", "192.168.", "10."))):
+    return False
+  return parsed.port != 4000
+
+
+def price_of(model, local=False):
+  if local:
+    return (0.0, 0.0, 0.0)
   name = model.lower().split("/", 1)[-1]
   for key, price in PRICES.items():
     if name.startswith(key):
       return price
+  if ":" in name:  # Ollama-style local tag (e.g. llama3.2:3b, qwen2.5:1.5b-instruct)
+    return (0.0, 0.0, 0.0)
   return FALLBACK_PRICE
 
 
-def cost_usd(model, prompt_tokens, completion_tokens, cached_tokens):
-  p_in, p_cache, p_out = price_of(model)
+def cost_usd(model, prompt_tokens, completion_tokens, cached_tokens, local=False):
+  p_in, p_cache, p_out = price_of(model, local=local)
   uncached = max(prompt_tokens - cached_tokens, 0)
   return (uncached * p_in + cached_tokens * p_cache + completion_tokens * p_out) / 1e6
 
@@ -41,9 +62,10 @@ class Budget:
   # past this share of the cap, the harness stops working and only finishes
   SOFT_CAP = 0.85
 
-  def __init__(self, model, deadline, cap_usd=None, clock=time.monotonic):
+  def __init__(self, model, deadline, cap_usd=None, clock=time.monotonic, local=None):
     self.model, self.deadline, self.clock = model, deadline, clock
     self.cap = cap_usd if cap_usd and cap_usd > 0 else None
+    self.local = is_local_url(os.environ.get("OPENAI_BASE_URL", "")) if local is None else bool(local)
     self.start = clock()
     self.total = None if deadline is None else deadline - self.start
     self.spent = 0.0
@@ -55,7 +77,7 @@ class Budget:
     self.tokens["input"] += prompt_tokens
     self.tokens["cached"] += cached_tokens
     self.tokens["output"] += completion_tokens
-    self.spent += cost_usd(self.model, prompt_tokens, completion_tokens, cached_tokens)
+    self.spent += cost_usd(self.model, prompt_tokens, completion_tokens, cached_tokens, local=self.local)
 
   def left(self):
     """Seconds left, or None without a deadline."""
