@@ -19,6 +19,7 @@ def test_cost_flash_matches_first_run():
   assert cost_usd("gemma-4-26b", 1_000_000, 1_000_000, 0) == pytest.approx(0.75)
   assert cost_usd("openai-compatible/gemini-2.5-flash-lite", 1_000_000, 1_000_000, 900_000) == pytest.approx(0.419)
   assert cost_usd("gemini/gemini-2.5-flash-lite", 1_000_000, 0, 0) == pytest.approx(0.10)
+  assert cost_usd("openai-compatible/deepseek-v4.1-flash", 1_000_000, 1_000_000, 900_000) == pytest.approx(0.6177)
 
 
 def test_unknown_model_priced_conservatively():
@@ -37,6 +38,14 @@ def test_local_models_are_free(monkeypatch):
   b = Budget("openai-compatible/custom-gguf", deadline=1000.0, cap_usd=1.0)
   b.add(2_000_000, 500_000, 0)
   assert b.local and b.spent == 0.0 and not b.money_soft()
+
+
+def test_metered_model_behind_local_proxy(monkeypatch):
+  monkeypatch.setenv("OPENAI_BASE_URL", "http://host.docker.internal:11435/v1")
+  monkeypatch.setenv("MODEL_METERED", "1")
+  b = Budget("openai-compatible/deepseek-v4.1-flash", deadline=1000.0, cap_usd=1.0)
+  b.add(1_000_000, 1_000_000, 0)
+  assert not b.local and b.spent == pytest.approx(0.75)
 
 
 def test_budget_caps_and_time():

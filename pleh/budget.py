@@ -13,6 +13,9 @@ PRICES = {
     "gemini-2.5-flash-lite": (0.10, 0.01, 0.40),
     "gemma-4-26b": (0.15, 0.015, 0.60),
     "gpt-oss-120b": (0.09, 0.09, 0.36),
+    # OpenCode Go list rates; the fixed subscription has no marginal USD cost, but these
+    # keep COST_CAP_USD meaningful as a usage/allowance proxy in dev runs.
+    "deepseek-v4.1-flash": (0.15, 0.003, 0.60),
     "qwen3": (0.0, 0.0, 0.0),  # served on this machine by scripts/local_model.sh
     "granite4": (0.0, 0.0, 0.0),  # same
 }
@@ -66,6 +69,8 @@ class Budget:
     self.model, self.deadline, self.clock = model, deadline, clock
     self.cap = cap_usd if cap_usd and cap_usd > 0 else None
     self.local = is_local_url(os.environ.get("OPENAI_BASE_URL", "")) if local is None else bool(local)
+    if os.environ.get("MODEL_METERED") == "1":  # a local proxy can forward to a metered remote model
+      self.local = False
     self.start = clock()
     self.total = None if deadline is None else deadline - self.start
     self.spent = 0.0
