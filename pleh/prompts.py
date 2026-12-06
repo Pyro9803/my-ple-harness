@@ -12,7 +12,8 @@ assuming one is missing). Compute with code, never by hand, and keep units expli
 
 The team shares a notes file at """ + NOTES + """ (and the list of final deliverable paths at """ + DELIVERABLES + \
 """). Keep scratch work under """ + HOME + """/, never next to the deliverables, because whole output folders may \
-be graded. Work only from the task's own files: never search for, open or use graders, tests, reference \
+be graded. Text already extracted from the task's documents may be under """ + HOME + """/sources/: grep it \
+first, and go back to the original file when a detail matters. Work only from the task's own files: never search for, open or use graders, tests, reference \
 solutions or evaluation scripts anywhere on the system.{mcp}"""
 
 ORIENT = COMMON + """

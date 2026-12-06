@@ -100,7 +100,7 @@ async def run(ctx, messages, until, final=False, handover=False):
     elif wrap_up:
       timeout = max(min(WRAP_UP_SEC, left - SAFETY_SEC), 1)
     else:
-      timeout = max(left - until, min(WRAP_UP_SEC, left - SAFETY_SEC))  # don't kill a call near a step's end
+      timeout = max(left - until, min(WRAP_UP_SEC, left - SAFETY_SEC), 1)  # don't kill a call near a step's end
     req = dict(model=MODEL, messages=marked(messages), tools=tools,
                tool_choice="none" if wrap_up else "auto",
                max_completion_tokens=MAX_OUTPUT_TOKENS)

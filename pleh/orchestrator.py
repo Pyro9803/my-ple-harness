@@ -138,7 +138,9 @@ class Run:
                 f"## Notes (may be wrong)\n{await self.notes()}")}]
     text, reason = await agent.run(self.ctx, msgs, until)
     if reason in ("wrap_up", "broke"):  # an audit cut short never passes
-      return "FAIL", (text or "(the verifier gave no report)") + "\n(The verifier ran out of time before finishing.)"
+      why = "ran out of time" if reason == "wrap_up" else "stopped on a model error"
+      return "FAIL", (text or "(the verifier gave no report)") + (
+          f"\n(The verifier {why} before finishing; any PASS above is treated as FAIL: the audit is incomplete.)")
     return verdict.parse(text), text
 
   async def solve(self):
