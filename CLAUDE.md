@@ -128,6 +128,13 @@ Things that span files:
   container. Prices are in `pleh/budget.py`; an unknown model is priced at the pro tier. **Remove `COST_CAP_USD`
   before the final dev-set run that produces `artifacts/`**: the contest's models are sponsored and only the 6-hour
   limit applies there.
+- **Metered.** A model behind a local URL counts as free. `MODEL_METERED=1` (submission.yaml `env:` only, like
+  `COST_CAP_USD`) prices it anyway, for a metered remote model behind a local proxy. `Budget` and the dashboard both
+  read it from there. `scripts/opencode_go_proxy.py` is such a proxy (dev only): it adds the `x-opencode-session`
+  header OpenCode Go needs, reads `OPENCODE_API_KEY`, and binds the docker bridge, `172.17.0.1:11435`.
+- **Live telemetry.** `orchestrator` wraps the session in `pleh/live.LiveSession`, which appends one JSON line per
+  log, usage, exec, read and write to `LIVE_FILE` (`/tmp/pleh-live.jsonl` in the serve container) for the dashboard.
+  It must never raise: a failed write is ignored and a bad argument still reaches taskbridge, which returns the error.
 - **Rescue.** A missing deliverable scores zero (v3 lost two tasks this way at the $2 cap). Before the report,
   missing files get one builder step that may spend the money between the soft and the hard cap.
 - **Dev time limit.** `TIME_LIMIT_SEC` (submission.yaml `env:`, dev only) shortens the run; phase shares stay.

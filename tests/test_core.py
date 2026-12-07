@@ -9,6 +9,7 @@ import pytest  # noqa: E402
 
 from pleh import agent, orchestrator, verdict  # noqa: E402
 from pleh.budget import Budget, cost_usd, is_local_url  # noqa: E402
+from pleh.live import LiveSession  # noqa: E402
 from pleh.tools import clip, replace_once, slice_lines  # noqa: E402
 
 
@@ -19,6 +20,7 @@ def test_cost_flash_matches_first_run():
   assert cost_usd("gemma-4-26b", 1_000_000, 1_000_000, 0) == pytest.approx(0.75)
   assert cost_usd("openai-compatible/gemini-2.5-flash-lite", 1_000_000, 1_000_000, 900_000) == pytest.approx(0.419)
   assert cost_usd("gemini/gemini-2.5-flash-lite", 1_000_000, 0, 0) == pytest.approx(0.10)
+  assert cost_usd("openai-compatible/deepseek-v4.1-flash", 1_000_000, 1_000_000, 900_000) == pytest.approx(0.6177)
 
 
 def test_unknown_model_priced_conservatively():
@@ -37,6 +39,14 @@ def test_local_models_are_free(monkeypatch):
   b = Budget("openai-compatible/custom-gguf", deadline=1000.0, cap_usd=1.0)
   b.add(2_000_000, 500_000, 0)
   assert b.local and b.spent == 0.0 and not b.money_soft()
+
+
+def test_metered_model_behind_local_proxy(monkeypatch):
+  monkeypatch.setenv("OPENAI_BASE_URL", "http://host.docker.internal:11435/v1")
+  monkeypatch.setenv("MODEL_METERED", "1")
+  b = Budget("openai-compatible/deepseek-v4.1-flash", deadline=1000.0, cap_usd=1.0)
+  b.add(1_000_000, 1_000_000, 0)
+  assert not b.local and b.spent == pytest.approx(0.75)
 
 
 def test_budget_caps_and_time():
@@ -208,6 +218,60 @@ def test_no_verify_without_room_to_finish():
   assert not r.verify_room(r.step_until(orchestrator.VERIFY_LEN))
   s.now = 21600 - 8000
   assert r.verify_room(r.step_until(orchestrator.VERIFY_LEN))
+
+
+def test_live_session_writes_structured_events(tmp_path):
+  class Raw:
+    def __init__(self):
+      self.final_message = ""
+
+    async def log(self, text):
+      pass
+
+    async def usage(self, *args):
+      pass
+
+    async def exec(self, command, timeout_sec=120):
+      return {"exit_code": 0, "output": "done", "timed_out": False}
+
+    async def read_file(self, path):
+      return b"abc"
+
+    async def write_file(self, path, content, append=False):
+      return len(content)
+
+  async def go():
+    raw = Raw()
+    live = LiveSession(raw, str(tmp_path / "live.jsonl"))
+    live.final_message = "final"
+    await live.log("phase build")
+    await live.usage("m", 1, 2, 3)
+    await live.exec("echo hi")
+    await live.read_file("/x")
+    await live.write_file("/y", "abc")
+    return raw
+
+  raw = asyncio.run(go())
+  import json
+  events = [json.loads(line) for line in (tmp_path / "live.jsonl").read_text().splitlines()]
+  kinds = [e["event"] for e in events]
+  assert raw.final_message == "final"
+  assert kinds == ["log", "usage", "exec_start", "exec_end", "read_start", "read_end", "write_start", "write_end"]
+  assert events[3]["output"] == "done" and events[5]["bytes"] == 3
+
+
+def test_live_write_of_non_text_content_returns_an_error(tmp_path):
+  from pleh import tools
+
+  class Raw:
+    async def write_file(self, path, data, append=False):
+      if not isinstance(data, (bytes, bytearray, str)):
+        raise tools.taskbridge.TaskError("write_file: the data is bytes or text")
+      return len(data)
+
+  box = tools.Toolbox(LiveSession(Raw(), str(tmp_path / "live.jsonl")))
+  call = {"name": "write_file", "arguments": '{"path": "/y", "content": null}'}
+  assert asyncio.run(box.run(call)).startswith("error:")
 
 
 def test_rescue_writes_missing_deliverables_past_the_soft_cap(monkeypatch):

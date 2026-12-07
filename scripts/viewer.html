@@ -138,6 +138,28 @@ function setTab(which) {
 tabDiag.onclick = () => setTab("diag");
 tabView.onclick = () => setTab("view");
 
+function liveEventLine(e) {
+  const tm = e.elapsed != null ? `${Math.floor(e.elapsed / 60)}m${Math.floor(e.elapsed % 60)}s` : "-";
+  let body = e.text || e.command || e.path || "";
+  if (e.event === "usage") body = `in=${fmtTok(e.input)} cached=${fmtTok(e.cached)} out=${fmtTok(e.output)}`;
+  if (e.event === "exec_end") body = `exit ${e.exit_code ?? "?"} ${e.output || e.error || ""}`;
+  if (e.event === "write_end" || e.event === "read_end") body = `${e.path} (${fmtTok(e.bytes)}B)`;
+  return `<div>[${esc(tm)}] <b>${esc(e.event)}</b> ${esc(body).slice(0, 700)}</div>`;
+}
+
+function liveSection(t) {
+  const live = t.live || {}, events = live.events || [], ws = live.workspace || {};
+  if (!live.serve) return "";
+  const files = Object.entries(ws).map(([kind, list]) =>
+    `<h3>${esc(kind)}</h3>` + (list || []).slice(-12).map((f) =>
+      `<div class="sub">${esc(f.path)} · ${fmtTok(f.bytes)}B</div>`).join("")).join("");
+  const stream = events.length ? events.slice(-50).map(liveEventLine).join("")
+    : `<div class="sub">This run started before structured telemetry. New runs stream tool starts/exits, reads, writes, phases, and usage here.</div>`;
+  return `<div class="sec"><h2>Live Operations <span class="pill">${esc(live.telemetry || "live")}</span></h2>`
+    + `<div style="display:grid;grid-template-columns:1.3fr .7fr;gap:14px"><div><h3>Event stream</h3><pre style="max-height:330px">${stream}</pre></div>`
+    + `<div><h3>Workspace files</h3>${files || `<div class="sub">No live file data</div>`}</div></div></div>`;
+}
+
 function renderDiagnostics() {
   const t = DIAG.trial || {}, v = t.verifier || {}, f = t.funnel || {};
   document.getElementById("metaBadges").innerHTML =
@@ -184,6 +206,8 @@ function renderDiagnostics() {
   html += `<div class="grid">${cards.map(([k, val, sub]) =>
     `<div class="stat"><div class="k">${esc(k)}</div><div class="v">${esc(val)}</div><div class="s">${esc(sub)}</div></div>`
   ).join("")}</div>`;
+
+  html += liveSection(t);
 
   if (t.regrades?.length) {
     html += `<div class="sec"><h2>Merged Regrade Attempts (${t.regrades.length})</h2><table><thead><tr><th>Attempt</th><th>Outcome</th><th class="n">Score</th><th>Detail</th></tr></thead><tbody>`
