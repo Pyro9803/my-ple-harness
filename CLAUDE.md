@@ -161,7 +161,9 @@ Things that span files:
   audit: a HARD id from the notes' Requirements section (any heading level, numbered or not, subheadings
   included) with no line, or no fresh script of the verifier's own under `verify/` (one that
   reads `build/` does not count). An incomplete audit first gets one `AUDIT_GAPS` follow-up in the same
-  conversation. v2's verifier passed a limit it never recomputed (wind: 0.549 in reported, 0.594 graded).
+  conversation. v2's verifier passed a limit it never recomputed (wind: 0.549 in reported, 0.594 graded). The
+  verifier is read-only: `Run.verify` compares sha256 sums of the listed deliverables and `build/` before and after
+  it, and a change is `SYMPTOM verifier_edited` and a FAIL, so FIX's build run regenerates the files.
 - **First build.** It ends at 80% of the time left or once it has spent 35% of a money cap (`BUILD_SPEND`) on top of
   what orient spent, whichever comes first, so a missing deliverable gets its own build step: 4 of 4 first builds in
   v2/v3 ended with none on disk although the prompt asked for an early version. Halfway to either bound, if nothing

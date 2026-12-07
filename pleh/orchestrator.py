@@ -186,6 +186,13 @@ class Run:
       gaps += out.strip().splitlines()
     return gaps, broken
 
+  async def sums(self):
+    """{path: sha256} of the listed deliverables and the files under build/, from one exec."""
+    _, out = await self.sh(on_list(
+        f"{{ grep '^/' {prompts.DELIVERABLES}; find {prompts.HOME}/build -type f; }} 2>/dev/null | sort -u"
+        f" | xargs -r -d '\\n' sha256sum 2>/dev/null"), 300)
+    return {path: digest for digest, _, path in (line.partition("  ") for line in out.splitlines()) if path}
+
   async def verify(self, until):
     await self.sh(f"rm -rf {prompts.HOME}/verify && mkdir -p {prompts.HOME}/verify")  # no stale unpacked copies
     paths, notes = await self.sh(on_list(f"cat {prompts.DELIVERABLES}")), await self.notes()
@@ -195,6 +202,7 @@ class Run:
                 f"## Notes (may be wrong)\n{notes}")}]
     if not verdict.hard_ids(notes):
       await self.ctx.symptom("empty_audit", "no R<n> line flagged HARD under ## Requirements in the notes")
+    before = await self.sums()  # the verifier is read-only: a file it fixed by hand would not survive a rebuild
     text, reason = await agent.run(self.ctx, msgs, until)
     gaps, broken = await self.hard_check(text, notes)
     # v2's verifier passed a broken limit it never computed: a PASS must first finish its audit
@@ -203,6 +211,12 @@ class Run:
       more, reason = await agent.run(self.ctx, msgs, until)
       text = f"{text}\n\n(After the harness asked to complete the audit:)\n{more}"
       gaps, broken = await self.hard_check(text, notes)
+    after = await self.sums()
+    if changed := sorted(p for p in before.keys() | after.keys() if before.get(p) != after.get(p)):
+      await self.ctx.symptom("verifier_edited", " ".join(changed))
+      return "FAIL", (text or "(the verifier gave no report)") + (
+          "\n(The harness found these; any PASS above counts as FAIL.)\nThe verifier changed these files, so any fix"
+          " must come through the build script: run it so it regenerates them.\n" + "\n".join(changed))
     if reason in ("wrap_up", "broke"):  # an audit cut short never passes
       why = "ran out of time" if reason == "wrap_up" else "stopped on a model error"
       return "FAIL", (text or "(the verifier gave no report)") + (
