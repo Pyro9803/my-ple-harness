@@ -16,14 +16,22 @@ def parse(text):
 
 _ROW = re.compile(r"^\W*R(\d+)\s*\|")
 _RID = re.compile(r"\bR(\d+)\b")
-_REQUIREMENTS = re.compile(r"^##\s*Requirements\b(.*?)(?=^##\s|\Z)", re.M | re.S)
+_HEADING = re.compile(r"^(#+)\s*(.*)")
+_REQUIREMENTS = re.compile(r"(?:[\d.]+\s*)?Requirements\b", re.I)
 
 
 def hard_ids(notes):
-  """Ids of the requirements the notes' ## Requirements section flags HARD."""
-  m = _REQUIREMENTS.search(notes or "")
-  return {_RID.search(line).group(1) for line in (m.group(1) if m else "").splitlines()
-          if re.search(r"\bHARD\b", line) and _RID.search(line)}
+  """Ids of the requirements the notes' Requirements section (any heading level, maybe numbered) flags HARD.
+
+  The section runs to the next heading of the same or a higher level, so its subheadings stay in it."""
+  ids, level = set(), None
+  for line in (notes or "").splitlines():
+    h = _HEADING.match(line.strip())
+    if h and (level is None or len(h.group(1)) <= level):
+      level = len(h.group(1)) if _REQUIREMENTS.match(h.group(2)) else None
+    elif level and re.search(r"\bHARD\b", line) and (m := _RID.search(line)):
+      ids.add(m.group(1))
+  return ids
 
 
 def _over(use):

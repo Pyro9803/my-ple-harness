@@ -155,7 +155,8 @@ Things that span files:
   report is FAIL, so nothing gets snapshotted by accident. The harness then overrides a PASS to FAIL when a
   deliverable is missing, or when the verifier's `## HARD checks` lines (`R<n> | quantity | value | limit |
   utilization | registered | script`) show a utilization above 1, an unregistered requirement, or an incomplete
-  audit: a HARD id from the notes with no line, or no fresh script of the verifier's own under `verify/` (one that
+  audit: a HARD id from the notes' Requirements section (any heading level, numbered or not, subheadings
+  included) with no line, or no fresh script of the verifier's own under `verify/` (one that
   reads `build/` does not count). An incomplete audit first gets one `AUDIT_GAPS` follow-up in the same
   conversation. v2's verifier passed a limit it never recomputed (wind: 0.549 in reported, 0.594 graded).
 - **First build.** It ends at 80% of the time left or once it has spent 35% of a money cap (`BUILD_SPEND`) on top of

@@ -34,6 +34,15 @@ VERDICT: PASS"""
   assert scripts == ["/tmp/harness/verify/drift.py"]
 
 
+def test_requirements_heading_at_any_level_and_numbered():
+  assert verdict.hard_ids(NOTES.replace("## Requirements", "### Requirements")
+                          .replace("## Excluded", "### Excluded")) == {"1", "3"}
+  numbered = ("## 3. Requirements\n### 3.1 Loads\n| R1 | drift | HARD |\n### 3.2 Strength\n| R4 | stress | HARD |\n"
+              "## 4. Method\n| R7 | not a requirement | HARD |\n")
+  assert verdict.hard_ids(numbered) == {"1", "4"}
+  assert verdict.hard_ids("## Requirements notes\n# Top\n| R2 | x | HARD |\n") == set()
+
+
 def test_a_hard_requirement_without_a_line_is_a_gap():
   gaps, broken, _ = verdict.hard_issues("## HARD checks\nR1 | d | 0.5 | 0.55 | 0.91 | n/a | met by /x\n", NOTES)
   assert gaps == ["R3: no line in ## HARD checks", "R1: no script of your own for a computed value"]
