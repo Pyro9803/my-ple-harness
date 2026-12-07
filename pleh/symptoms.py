@@ -20,7 +20,7 @@ CODES = {
     "context_full": (False, "a reply was cut short because the prompt filled the context window"),
     "bad_deliverables_list": (False, "the deliverables list is missing or has lines that are not absolute paths"),
     "empty_audit": (False, "the notes flag no HARD requirement, so the verifier's HARD checks enforce nothing"),
-    "verifier_edited": (False, "the verifier changed a deliverable or a build file; the round goes to FIX"),
+    "verifier_edited": (False, "the verifier changed a deliverable or a build file (logged only; its verdict stands)"),
     "nothing_built": (True, "no deliverable on disk after the build steps"),
     "model_broken": (True, "a model call failed for good"),
 }

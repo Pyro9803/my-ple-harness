@@ -189,7 +189,8 @@ class Run:
   async def sums(self):
     """{path: sha256} of the listed deliverables and the files under build/, from one exec."""
     _, out = await self.sh(on_list(
-        f"{{ grep '^/' {prompts.DELIVERABLES}; find {prompts.HOME}/build -type f; }} 2>/dev/null | sort -u"
+        f"{{ grep '^/' {prompts.DELIVERABLES}; find {prompts.HOME}/build -type f -not -path '*/__pycache__/*'; }}"
+        f" 2>/dev/null | sort -u"
         f" | xargs -r -d '\\n' sha256sum 2>/dev/null"), 300)
     return {path: digest for digest, _, path in (line.partition("  ") for line in out.splitlines()) if path}
 
@@ -212,11 +213,11 @@ class Run:
       text = f"{text}\n\n(After the harness asked to complete the audit:)\n{more}"
       gaps, broken = await self.hard_check(text, notes)
     after = await self.sums()
-    if changed := sorted(p for p in before.keys() | after.keys() if before.get(p) != after.get(p)):
+    # logged, not failed: a verifier that re-runs the build rewrites zips with new timestamps, and a forced FAIL would
+    # then block every PASS; new scratch files in build/ are not edits
+    if changed := sorted(p for p in before.keys() | after.keys() if before.get(p) != after.get(p)
+                         and (p in before or not p.startswith(f"{prompts.HOME}/build/"))):
       await self.ctx.symptom("verifier_edited", " ".join(changed))
-      return "FAIL", (text or "(the verifier gave no report)") + (
-          "\n(The harness found these; any PASS above counts as FAIL.)\nThe verifier changed these files, so any fix"
-          " must come through the build script: run it so it regenerates them.\n" + "\n".join(changed))
     if reason in ("wrap_up", "broke"):  # an audit cut short never passes
       why = "ran out of time" if reason == "wrap_up" else "stopped on a model error"
       return "FAIL", (text or "(the verifier gave no report)") + (

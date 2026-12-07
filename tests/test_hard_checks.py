@@ -107,28 +107,36 @@ def test_a_complete_audit_keeps_its_verdict(tmp_path, monkeypatch):
   assert asyncio.run(r.verify(0)) == ("PASS", replies[0]) and len(asks) == 1
 
 
-def test_a_verifier_that_edits_a_deliverable_or_build_file_fails(tmp_path, monkeypatch):
+def test_a_verifier_that_edits_a_deliverable_or_build_file_is_logged(tmp_path, monkeypatch):
   own = f"{tmp_path}/verify/own.py"
   passing = (f"## HARD checks\nR1 | d | 0.5 | 0.55 | 0.91 | yes | {own}\nR3 | s | 20 | 21.6 | 0.93 | yes | {own}\n"
              "VERDICT: PASS")
   r, asks = run_with_bash(tmp_path, monkeypatch, [passing])
   (tmp_path / "build").mkdir()
   (tmp_path / "build" / "make.py").write_text("print(1)")
-  assert asyncio.run(r.verify(0)) == ("PASS", passing)  # clean: the verifier only read
+
+  async def reading_run(ctx, msgs, until, **kw):  # only reads, and leaves a cache file the import made
+    (tmp_path / "verify").mkdir(exist_ok=True)
+    (tmp_path / "verify" / "own.py").write_text("print(0.5)")
+    (tmp_path / "build" / "__pycache__").mkdir(exist_ok=True)
+    (tmp_path / "build" / "__pycache__" / "make.pyc").write_text("x")
+    return passing, "done"
+
+  monkeypatch.setattr(orchestrator.agent, "run", reading_run)
+  assert asyncio.run(r.verify(0)) == ("PASS", passing)
   assert not any("verifier_edited" in t for t in r.s.logs)
 
   async def editing_run(ctx, msgs, until, **kw):
-    (tmp_path / "verify").mkdir(exist_ok=True)
+    (tmp_path / "verify").mkdir(exist_ok=True)  # verify() wipes it before each audit
     (tmp_path / "verify" / "own.py").write_text("print(0.5)")
     (tmp_path / "out.csv").write_text("hand-fixed")
     (tmp_path / "build" / "make.py").write_text("print(2)")
     return passing, "done"
 
   monkeypatch.setattr(orchestrator.agent, "run", editing_run)
-  last, report = asyncio.run(r.verify(0))
-  assert last == "FAIL" and "must come through the build script" in report
-  assert f"{tmp_path}/build/make.py\n{tmp_path}/out.csv" in report
-  assert any(t.startswith("SYMPTOM verifier_edited") for t in r.s.logs)
+  assert asyncio.run(r.verify(0)) == ("PASS", passing)  # logged, not failed
+  edited = [t for t in r.s.logs if t.startswith("SYMPTOM verifier_edited")]
+  assert len(edited) == 1 and f"{tmp_path}/build/make.py" in edited[0] and f"{tmp_path}/out.csv" in edited[0]
 
 
 def test_a_script_from_the_builder_is_not_the_verifiers_own(tmp_path, monkeypatch):
