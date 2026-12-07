@@ -96,12 +96,15 @@ class Ctx:
     self.symptom = Symptoms(session.log)
 
 
-async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=False, spend_until=None):
+async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=False, spend_until=None,
+              checkpoint=None):
   """Runs the loop until the model answers without a tool call.
 
   `until` is the seconds-left threshold at which this step wraps up. Only a
   step that can resume from the notes (`handover`) is asked to hand over when
-  its prompt grows past HANDOVER_TOKENS. `spend_until` (USD) also wraps it up. Returns
+  its prompt grows past HANDOVER_TOKENS. `spend_until` (USD) also wraps it up. `checkpoint`
+  (left_at, spent_at, check) fires once, when seconds left fall under left_at or spend reaches spent_at:
+  the text `await check()` returns, if any, is added as a user message in the same conversation. Returns
   (text, reason) with reason one of 'done', 'wrap_up', 'handover', 'broke'.
   """
   s, b, tools = ctx.session, ctx.budget, ctx.toolbox.functions()
@@ -114,6 +117,14 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
     left = b.left()
     wrap_up = ((left is not None and left < until) or (b.money_soft() and not past_soft_cap)
                or (spend_until is not None and b.spent >= spend_until))
+    if checkpoint and not wrap_up:
+      left_at, spent_at, check = checkpoint
+      if (left_at is not None and left is not None and left < left_at) or (
+          spent_at is not None and b.spent >= spent_at):
+        checkpoint = None
+        if note := await check():
+          messages.append({"role": "user", "content": note})
+          await s.log(f"checkpoint: {note[:120]}")
     if wrap_up and messages[-1].get("content") != WRAP_UP["content"]:
       messages.append(dict(WRAP_UP))
       reason = "wrap_up"

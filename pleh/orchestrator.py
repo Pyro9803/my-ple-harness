@@ -152,13 +152,15 @@ class Run:
     return note + ("These deliverables are still missing or empty; write them first:\n" + "\n".join(files)
                    if files else "")
 
-  async def work(self, until, follow="", past_soft_cap=False, spend_until=None):
-    """A builder step on the task, the notes and `follow`; hands over to fresh conversations while it needs to."""
+  async def work(self, until, follow="", past_soft_cap=False, spend_until=None, checkpoint=None):
+    """A builder step on the task, the notes and `follow`; hands over to fresh conversations while it needs to.
+
+    `checkpoint` (see agent.run) applies to the first conversation only."""
     ask = f"\n\n{follow}" if follow else ""
     limits = dict(final=True, handover=True, past_soft_cap=past_soft_cap, spend_until=spend_until)
     msgs = [{"role": "system", "content": self.system(prompts.BUILD)},
             {"role": "user", "content": f"{self.s.instruction}\n\n## Notes\n{await self.notes()}{ask}"}]
-    text, reason = await agent.run(self.ctx, msgs, until, **limits)
+    text, reason = await agent.run(self.ctx, msgs, until, checkpoint=checkpoint, **limits)
     while reason == "handover" and self.time_for(until):
       await self.s.log("handover to a fresh builder conversation")
       msgs = [{"role": "system", "content": self.system(prompts.BUILD)},
@@ -227,7 +229,17 @@ class Run:
 
     # build
     await self.phase("build")
-    await self.work(b.at(BUILD_UNTIL), spend_until=b.cap * BUILD_SPEND if b.cap else None)
+    until, spend_until = b.at(BUILD_UNTIL), b.cap * BUILD_SPEND if b.cap else None
+    left = b.left()
+
+    async def nothing_on_disk():
+      return None if await self.built() else prompts.WRITE_NOW
+
+    # halfway through the first build in time or money, nothing on disk: write the deliverables now (v2 builders
+    # spent 2.3 h, flash ones $1.9, on the hardest computation first and left nothing to grade)
+    halfway = (None if left is None else (left + until) / 2,
+               None if spend_until is None else (b.spent + spend_until) / 2, nothing_on_disk)
+    await self.work(until, spend_until=spend_until, checkpoint=halfway)
     gone = await self.missing()
     if gone == "NO_LIST" or any(not p.startswith("/") for p in gone.splitlines()):
       await self.ctx.symptom("bad_deliverables_list", gone[:300])

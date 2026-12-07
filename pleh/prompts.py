@@ -125,6 +125,11 @@ short summary.
 
 """
 
+WRITE_NOW = """Half of this step is gone and no deliverable is on disk yet. Stop exploring. Write every file listed in \
+""" + DELIVERABLES + """ now, at its final path, through the build script: rough but valid, from what you have \
+already computed. A missing file scores zero. Then run the build script, \
+check the files exist, and continue improving them."""
+
 CONTINUE = """Carry on with the work from the notes below (an earlier conversation handed over). Check ## Status and \
 finish what is left.
 

@@ -313,3 +313,102 @@ def test_missing_reads_a_last_line_without_newline(tmp_path, monkeypatch):
 
   monkeypatch.setattr(r, "sh", sh)
   assert asyncio.run(r.missing()) == f"{tmp_path}/gone.zip"
+
+
+class FakeClient:
+  """chat.completions.create: a tool call per reply until `calls` replies, then a plain answer."""
+
+  def __init__(self, on_call, calls=3):
+    self.on_call, self.calls, self.seen = on_call, calls, []
+    self.chat = self
+    self.completions = self
+
+  async def create(self, **req):
+    from openai.types.chat import ChatCompletion
+    self.seen.append([dict(m) for m in req["messages"]])
+    self.on_call()
+    tool = len(self.seen) < self.calls and req["tool_choice"] == "auto"
+    msg = {"role": "assistant", "content": None if tool else "done"}
+    if tool:
+      msg["tool_calls"] = [{"id": f"c{len(self.seen)}", "type": "function",
+                            "function": {"name": "bash", "arguments": '{"command": "ls"}'}}]
+    return ChatCompletion.model_validate({
+        "id": "x", "object": "chat.completion", "created": 0, "model": "m",
+        "choices": [{"index": 0, "finish_reason": "tool_calls" if tool else "stop", "message": msg}],
+        "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}})
+
+
+class FakeToolbox:
+  def functions(self):
+    return []
+
+  async def run(self, fn):
+    return "ok"
+
+
+def checkpoint_run(monkeypatch, checkpoint, step_sec=100):
+  s = FakeSession()
+  b = Budget("gemini-3.8-flash", 1000, 0, clock=lambda: s.now)
+  b.start, b.total = 0.0, 1000
+  fake = FakeClient(lambda: setattr(s, "now", s.now + step_sec))
+  monkeypatch.setattr(agent, "client", lambda: fake)
+  monkeypatch.setattr(agent, "USAGE_FILE", os.devnull)
+  s.usage = lambda *a: asyncio.sleep(0)
+  ctx = agent.Ctx(s, b, FakeToolbox())
+  msgs = [{"role": "system", "content": "sys"}, {"role": "user", "content": "task"}]
+  text, reason = asyncio.run(agent.run(ctx, msgs, 0, checkpoint=checkpoint))
+  return s, fake, msgs
+
+
+def test_checkpoint_fires_once_in_the_same_conversation(monkeypatch):
+  checks = []
+
+  async def check():
+    checks.append(1)
+    return "WRITE THEM NOW"
+
+  # 1000 s total, 100 s per call: under 850 s left after the second call
+  s, fake, msgs = checkpoint_run(monkeypatch, (850, None, check), step_sec=100)
+  asked = [m for m in msgs if m.get("content") == "WRITE THEM NOW"]
+  assert checks == [1] and len(asked) == 1 and msgs[0]["content"] == "sys"
+  assert not any(m.get("content") == "WRITE THEM NOW" for m in fake.seen[1])
+  assert any(m.get("content") == "WRITE THEM NOW" for m in fake.seen[2])
+  assert any(t.startswith("checkpoint: WRITE THEM NOW") for t in s.logs)
+
+
+def test_checkpoint_adds_nothing_when_check_finds_work_on_disk(monkeypatch):
+  async def check():
+    return None
+
+  s, fake, msgs = checkpoint_run(monkeypatch, (None, 0.0, check))
+  assert [m["role"] for m in msgs[:2]] == ["system", "user"] and sum(m["role"] == "user" for m in msgs) == 1
+  assert not any(t.startswith("checkpoint") for t in s.logs)
+
+
+def test_first_build_gets_a_halfway_write_now_checkpoint(monkeypatch):
+  s = FakeSession()
+  monkeypatch.setattr(orchestrator.agent, "MODEL", "gemini-3.8-flash")
+  r = orchestrator.Run(s)
+  r.b.clock = lambda: s.now
+  r.b.start, r.b.total, r.b.deadline, r.b.cap = 0.0, 21600, 21600, 2.0
+  seen = []
+
+  async def fake_run(ctx, msgs, until, final=False, handover=False, **kw):
+    role = msgs[0]["content"].split("Your role: ")[1].split(".")[0]
+    seen.append((role, until, kw.get("checkpoint")))
+    s.now += 600
+    if role == "ORIENT":
+      r.b.spent = 0.6
+    return "x", "handover" if role == "BUILDER" and len(seen) == 2 else "done"
+
+  monkeypatch.setattr(orchestrator.agent, "run", fake_run)
+  asyncio.run(r.solve())
+  builds = [x for x in seen if x[0] == "BUILDER"]
+  first_until, cp = builds[0][1], builds[0][2]
+  left_at, spent_at, check = cp
+  assert left_at == pytest.approx((21600 - 600 + first_until) / 2)
+  assert spent_at == pytest.approx((0.6 + orchestrator.BUILD_SPEND * 2.0) / 2)
+  assert asyncio.run(check()) == orchestrator.prompts.WRITE_NOW  # FakeSession lists nothing on disk
+  monkeypatch.setattr(r, "built", lambda: asyncio.sleep(0, True))
+  assert asyncio.run(check()) is None
+  assert all(x[2] is None for x in builds[1:])  # not after a handover, nor in later steps
