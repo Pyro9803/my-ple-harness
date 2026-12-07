@@ -89,7 +89,8 @@ grade whole output directories.
 - `/tmp/harness/handover.md`: a builder's state when it hands over. `Run.notes()` appends it to the notes, which
   builders only edit in `## Status` (a handover once overwrote 21 KB of requirements with 6 KB of status).
 - `/tmp/harness/deliverables.txt`: one final file path per line. Used for the missing-file check, the snapshot and
-  the restore.
+  the restore. Every harness command that reads it goes through `orchestrator.on_list`, which strips CRLF line
+  ends in place first (a `\r` in every path made files on disk count as missing).
 - `/tmp/harness/build/`: the builder's single build script, which regenerates every deliverable from one run.
 - `/tmp/harness/verify/`: the verifier's own scripts and unpacked copies.
 

@@ -29,6 +29,11 @@ SNAP = f"{prompts.HOME}/best/snap.tgz"
 SNAP_MAX_BYTES = 500_000_000
 
 
+def on_list(command):
+  """`command`, run after the deliverables list loses CRLF line ends: a `\\r` in every path made files count missing."""
+  return f"sed -i 's/\\r$//' {prompts.DELIVERABLES} 2>/dev/null; {command}"
+
+
 def cap_from_env():
   try:
     return float(os.environ.get("COST_CAP_USD") or 0)
@@ -55,8 +60,8 @@ class Run:
 
   async def built(self):
     """Whether at least one listed deliverable is on disk."""
-    _, out = await self.sh(f"grep '^/' {prompts.DELIVERABLES} 2>/dev/null | while IFS= read -r p; do"
-                           f" [ -s \"$p\" ] && {{ echo BUILT; break; }}; done")
+    _, out = await self.sh(on_list(f"grep '^/' {prompts.DELIVERABLES} 2>/dev/null | while IFS= read -r p; do"
+                                   f" [ -s \"$p\" ] && {{ echo BUILT; break; }}; done"))
     return "BUILT" in out
 
   def system(self, template):
@@ -114,26 +119,26 @@ class Run:
     with contextlib.suppress(Exception):
       await self.dump("notes", await self.read(prompts.NOTES))
       await self.dump("handover", await self.read(prompts.HANDOVER_FILE))
-      _, out = await self.sh(
+      _, out = await self.sh(on_list(
           f"cat {prompts.DELIVERABLES}; echo; echo '--- sizes (missing = not on disk)';"
           f" while IFS= read -r p || [ -n \"$p\" ]; do [ -z \"$p\" ] && continue; ls -l \"$p\" 2>/dev/null || echo \"missing $p\";"
           f" done < {prompts.DELIVERABLES}; echo '--- scratch'; find {prompts.HOME} -type f -size -50M"
-          f" -not -path '*/verify/unpacked/*' | head -200 | xargs -r ls -l")
+          f" -not -path '*/verify/unpacked/*' | head -200 | xargs -r ls -l"))
       await self.dump("deliverables and scratch files", out)
 
   async def missing(self):
-    code, out = await self.sh(
+    code, out = await self.sh(on_list(
         f"test -s {prompts.DELIVERABLES} || {{ echo NO_LIST; exit; }};"
         f" while IFS= read -r p || [ -n \"$p\" ]; do case \"$p\" in '') ;; /*) [ -s \"$p\" ] || echo \"$p\";;"
-        f" *) echo \"$p\";; esac; done < {prompts.DELIVERABLES}")  # a line that is not an absolute path counts too
+        f" *) echo \"$p\";; esac; done < {prompts.DELIVERABLES}"))  # a line that is not an absolute path counts too
     return out.strip()
 
   async def snapshot(self):
     d = prompts.DELIVERABLES
-    code, out = await self.sh(
+    code, out = await self.sh(on_list(
         f"mkdir -p {prompts.HOME}/best && size=$(grep '^/' {d} | xargs -r -d '\\n' du -cb -- | tail -1 | cut -f1);"
         f" [ -n \"$size\" ] && [ \"$size\" -le {SNAP_MAX_BYTES} ] && grep '^/' {d} | tar -czf {SNAP}.tmp -P -T -"
-        f" && mv {SNAP}.tmp {SNAP} && echo OK", 300)
+        f" && mv {SNAP}.tmp {SNAP} && echo OK"), 300)
     await self.s.log(f"snapshot: {out.strip()[-200:]}")
     return "OK" in out
 
@@ -183,7 +188,7 @@ class Run:
 
   async def verify(self, until):
     await self.sh(f"rm -rf {prompts.HOME}/verify && mkdir -p {prompts.HOME}/verify")  # no stale unpacked copies
-    paths, notes = await self.sh(f"cat {prompts.DELIVERABLES}"), await self.notes()
+    paths, notes = await self.sh(on_list(f"cat {prompts.DELIVERABLES}")), await self.notes()
     msgs = [{"role": "system", "content": self.system(prompts.VERIFY)},
             {"role": "user", "content": (
                 f"## Task\n{self.s.instruction}\n\n## Deliverable paths\n{paths[1]}\n\n"
