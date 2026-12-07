@@ -63,15 +63,15 @@ flowchart TD
     M -- yes --> B2[BUILD again<br/>missing files first]
     M -- no --> V
     B2 --> V[VERIFY<br/>independent recompute]
-    V -- "VERDICT: FAIL" --> F[FIX step]
-    V -- "VERDICT: PASS" --> SN[snapshot deliverables<br/>tar to /tmp/harness/best]
-    SN --> OP[OPTIMIZE step<br/>max 3 rounds]
+    V --> SN[snapshot deliverables when this audit ranks<br/>best so far, PASS or not: tar to /tmp/harness/best]
+    SN -- "VERDICT: FAIL" --> F[FIX step]
+    SN -- "VERDICT: PASS" --> OP[OPTIMIZE step<br/>max 3 rounds]
     F --> V
     OP --> V
     V -. "10% time left, no room for a full verify,<br/>money soft cap, or 8 rounds" .-> FC{unchecked work<br/>after a snapshot?}
     FC -- yes --> FV[final VERIFY]
-    FV -- FAIL --> RS[restore snapshot]
-    FV -- PASS --> MS
+    FV -- worse than the snapshot --> RS[restore snapshot]
+    FV -- best so far: snapshot --> MS
     FC -- no --> MS
     RS --> MS{deliverables<br/>still missing?}
     MS -- yes --> RE[RESCUE builder<br/>past the money soft cap]
@@ -166,7 +166,7 @@ Things that span files:
   over (a builder past its first prompt) or wraps up, never `model_broken`: that STOP code once ended tasks whose
   only problem was a long conversation.
 - **Verdict.** Only an explicit last `VERDICT: PASS|FAIL` line counts (`pleh/verdict.py`). An empty or unclear
-  report is FAIL, so nothing gets snapshotted by accident. The harness then overrides a PASS to FAIL when a
+  report is FAIL. The harness then overrides a PASS to FAIL when a
   deliverable is missing, or when the verifier's `## HARD checks` lines (`R<n> | quantity | value | limit |
   utilization | registered | script`) show a utilization above 1, an unregistered requirement (`registered` starts with the word `no` or `not`;
   `none` and `n/a` pass), or an incomplete

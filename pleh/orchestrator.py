@@ -54,6 +54,7 @@ class Run:
     self.tb = Toolbox(session)
     self.ctx = agent.Ctx(session, self.b, self.tb)
     self.start = {}  # {path: sha256}, see mark_start
+    self.rank = None  # of the last audit, lower is better: (deliverable missing, HARD broken or unchecked, FAIL)
 
   async def phase(self, name):
     """Logs the start of a step; symptoms carry its name."""
@@ -212,6 +213,7 @@ class Run:
     return {path: digest for digest, _, path in (line.partition("  ") for line in out.splitlines()) if path}
 
   async def verify(self, until):
+    self.rank = None  # an audit cut short ranks nothing
     await self.sh(f"rm -rf {prompts.HOME}/verify && mkdir -p {prompts.HOME}/verify")  # no stale unpacked copies
     paths, notes = await self.sh(on_list(f"cat {prompts.DELIVERABLES}")), await self.notes()
     hard_list = await self.read(prompts.HARD_FILE)
@@ -249,8 +251,10 @@ class Run:
     found = ([self.missing_note(gone)] if gone else []) + [f"HARD: {x}" for x in broken] + [
         f"Audit incomplete: {x}" for x in gaps]
     await self.s.log(f"hard checks: {len(broken)} broken or unregistered, {len(gaps)} audit gaps")
+    last = verdict.parse(text) if not found else "FAIL"
+    self.rank = (bool(gone), len(broken) + len(gaps), last == "FAIL")
     if not found:
-      return verdict.parse(text), text
+      return last, text
     return "FAIL", text + "\n(The harness found these; any PASS above counts as FAIL.)\n" + "\n".join(found)
 
   async def solve(self):
@@ -295,8 +299,15 @@ class Run:
     if not await self.built():
       await self.ctx.symptom("nothing_built", (await self.missing())[:300])
 
-    # verify -> fix, or snapshot -> optimize
-    has_snap, dirty, opt_rounds, last = False, True, 0, "FAIL"
+    # the best audited version is kept, a failing one too: a run with no PASS hands in its best round, not its last
+    # unaudited fix (heat-rejection, pleh-20261207-212409: 1 limit broken in round 5, then fix 5 went in unchecked)
+    best, dirty, opt_rounds, last = None, True, 0, "FAIL"
+
+    async def keep_if_best():
+      nonlocal best
+      if self.rank is not None and (best is None or self.rank <= best) and await self.snapshot():
+        best = self.rank
+
     for n in range(MAX_ROUNDS):
       if not self.verify_room(self.step_until(VERIFY_LEN)):
         break
@@ -305,8 +316,8 @@ class Run:
       dirty = False
       await s.log(f"round {n + 1}: verifier {last}; {b.summary()}")
       await self.dump(f"round {n + 1} verifier report", report)
+      await keep_if_best()
       if last == "PASS":
-        has_snap = await self.snapshot() or has_snap
         if opt_rounds >= MAX_OPT_ROUNDS:
           break
         opt_rounds += 1
@@ -323,14 +334,15 @@ class Run:
     floor = self.report_until() + MIN_STEP_SEC
     left = b.left()
     until = floor if left is None else max(floor, left - b.at(VERIFY_LEN))
-    if dirty and has_snap and self.verify_room(until):
+    if dirty and best is not None and self.verify_room(until):
       await self.phase("final check")
       last, report = await self.verify(until)
       dirty = False
       await s.log(f"final check: verifier {last}")
       await self.dump("final check verifier report", report)
-    # unverified work (no time or money left for the final check) never beats a PASS
-    if has_snap and (dirty or last == "FAIL"):
+      await keep_if_best()
+    # unaudited work (no time or money left for the final check) never beats an audited version
+    if best is not None and (dirty or self.rank != best):
       await self.restore()
 
     # a missing deliverable scores zero: spend the time and money kept back to write what exists

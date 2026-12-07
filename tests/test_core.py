@@ -135,7 +135,8 @@ def run_flow(verdicts, monkeypatch, step_sec=600, after_optimize=None):
     if after_optimize and "verifier found no issue" in msgs[1]["content"]:
       s.now = after_optimize(s)
     if role == "INDEPENDENT VERIFIER":
-      return f"report\nVERDICT: {next(seq, 'PASS')}", "done"
+      v = next(seq, "PASS")
+      return v if "\n" in v else f"report\nVERDICT: {v}", "done"
     if final:
       s.final_message = role
     return role, "done"
@@ -159,10 +160,23 @@ def test_flow_restores_snapshot_after_late_failure(monkeypatch):
   assert any("tar -xzf" in c for c in s.cmds)
 
 
-def test_flow_never_snapshots_without_pass(monkeypatch):
-  s, roles = run_flow(["FAIL"] * 20, monkeypatch)
-  assert not any("tar -" in c for c in s.cmds)
+def broken(n):
+  """A failing report with `n` HARD limits broken."""
+  rows = "".join(f"R{i} | q | 1.2 | 1.0 | 1.2 | n/a | /tmp/harness/verify/a.py\n" for i in range(1, n + 1))
+  return f"## HARD checks\n{rows}VERDICT: FAIL"
+
+
+def test_flow_with_no_pass_hands_in_its_best_failing_round(monkeypatch):
+  s, roles = run_flow([broken(3), broken(1)] + [broken(2)] * 20, monkeypatch)
+  assert sum("tar -czf" in c for c in s.cmds) == 2  # rounds 1 and 2, never a worse one
+  assert any("tar -xzf" in c for c in s.cmds)
   assert roles[-1] == "REPORTER"
+
+
+def test_flow_keeps_a_last_fix_the_final_check_finds_best(monkeypatch):
+  s, roles = run_flow([broken(2)] * 8 + [broken(0)], monkeypatch, step_sec=300)
+  assert roles.count("INDEPENDENT VERIFIER") == 9  # the 9th is the final check
+  assert not any("tar -xzf" in c for c in s.cmds)
 
 
 def test_flow_restores_when_optimize_is_left_unverified(monkeypatch):
