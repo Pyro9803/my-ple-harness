@@ -193,7 +193,7 @@ def test_live_telemetry_pairs_by_serve_run_id(tmp_path, monkeypatch):
 
 
 def test_metered_remote_model_behind_local_proxy_is_not_local(tmp_path):
-  env_file = tmp_path / "serve.env"
-  env_file.write_text("MODEL_METERED=1\nOPENAI_BASE_URL=http://host.docker.internal:11435/v1\n")
-  cfg = {"agent": {"kwargs": {"env_file": str(env_file), "exceptions": ["host.docker.internal:11435"]}}}
-  assert not dashboard._is_local_trial(cfg, {}, "openai-compatible/deepseek-v4.1-flash")
+  cfg = {"agent": {"kwargs": {"exceptions": ["host.docker.internal:11435"]}}}
+  model = "openai-compatible/deepseek-v4.1-flash"
+  assert dashboard._is_local_trial(cfg, {}, model)
+  assert not dashboard._is_local_trial(cfg, {"env": {"MODEL_METERED": "1"}}, model)

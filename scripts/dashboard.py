@@ -492,12 +492,8 @@ def classify_outcome(status, score, exc_type, v, funnel, cap_usd, usd, regrade_c
 
 def _is_local_trial(cfg, run_meta, model_full):
   kwargs = ((cfg.get("agent") or {}).get("kwargs") or {})
-  env_file = kwargs.get("env_file") or ""
-  try:
-    env = dict(line.split("=", 1) for line in Path(env_file).read_text().splitlines() if "=" in line)
-  except OSError:
-    env = {}
-  if env.get("MODEL_METERED") == "1" or (run_meta.get("env") or {}).get("MODEL_METERED") == "1":
+  # only submission.yaml env: reaches the serve container and Budget; --env-file does not
+  if (run_meta.get("env") or {}).get("MODEL_METERED") == "1":
     return False
   if is_local_url(run_meta.get("model_base_url") or ""):
     return True
