@@ -1,0 +1,107 @@
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
+
+import evidence  # noqa: E402
+
+SECRET = "sk-very-secret-value-123"
+LOG = f"""harness: model gemini-3.8-flash, effort high, cap 2.0
+harness: phase orient: spent $0.000 of $2.00; tokens in 0 (cached 0), out 0; 0 s elapsed
+harness: bash {{"command": "echo {SECRET}"}}
+exec {{"command": "ls"}} -> 'exit_code=0' (0.1s)
+harness: SYMPTOM reply_cut [build]: 6000 output tokens
+harness: round 1: verifier FAIL; spent $1.0 of $2.00; tokens in 10 (cached 0), out 5; 60 s elapsed
+harness: === round 1 verifier report (1/1) ===
+R1 | drift | 0.59 | 0.55 | 1.07 | yes | verify/drift.py
+VERDICT: FAIL
+harness: === notes (1/2) ===
+## Deliv
+harness: === notes (2/2) ===
+erables
+- output/a.json
+read_file {{"path": "/tmp/harness/handover.md"}} -> 'error' (0.1s)
+harness: done: spent $1.9 of $2.00; tokens in 10 (cached 0), out 5; 120 s elapsed
+"""
+
+
+def make_run(tmp):
+  ple = tmp / "ple"
+  run = ple / "runs" / "pleh-20990101-000000"
+  trial = run / "attempt1" / "jobs" / "dev" / "t1__abc"
+  for d in ("agent", "verifier", "deliverables"):
+    (trial / d).mkdir(parents=True)
+  (ple / "local.env").write_text(f"MODEL_PROXY_KEY={SECRET}\nSHORT=local\n")
+  (trial / "agent" / "my-ple-harness.txt").write_text(LOG)
+  (trial / "verifier" / "metrics.json").write_text('{"combined_score": 0.0, "exec_status": "ERR_NO_SUBMISSION"}')
+  (trial / "verifier" / "test-stdout.txt").write_text("grading...\nno submission\n")
+  (trial / "deliverables" / "final_message.md").write_text("Done with local tools.\n")
+  (trial / "deliverables" / "capture.json").write_text('{"files": {}}')
+  (trial / "result.json").write_text(json.dumps(
+    {"config": {"agent": {"kwargs": {"deliverables": {"t1": ["/filesystem/out/submission.zip"]}}}}}))
+  (run / "results.json").write_text(json.dumps({
+    "model": "google-cloud/gemini-3.8-flash", "date": "2099-01-01T00:00:00Z", "model_base_url": None,
+    "tasks": [{"id": "t1", "score": 0.0, "reward": 0.0, "status": "ok", "kind": "ok", "seconds": 120,
+               "trial": "attempt1/jobs/dev/t1__abc", "tokens": {"input": 1000, "cache": 0, "output": 10}},
+              {"id": "t2", "score": 0.0, "status": "not run", "kind": "not run", "trial": ""}]}))
+  (run / "run_meta.json").write_text(json.dumps(
+    {"label": "flash cap", "git_sha": "abc1234", "git_dirty": False, "env": {"COST_CAP_USD": "2", "HF_TOKEN": "x", "HANDOVER_TOKENS": "33000"}}))
+  return ple, run
+
+
+def snapshot(out):
+  return {str(p.relative_to(out)): p.read_bytes() for p in sorted(out.rglob("*")) if p.is_file()}
+
+
+def test_digest_has_outcome_timeline_and_no_secrets(tmp_path):
+  ple, run = make_run(tmp_path)
+  out = tmp_path / "evidence"
+  vals = evidence.secrets(str(ple))
+  evidence.write_run(str(run), str(out), vals)
+  evidence.write_index(str(out), vals)
+
+  md = (out / "runs" / run.name / "t1.md").read_text()
+  assert "grader exec_status: ERR_NO_SUBMISSION" in md
+  assert "symptoms: reply_cut" in md
+  timeline = md.split("## Timeline")[1].split("## Last verifier report")[0]
+  assert "cap 2.0" in timeline and "round 1: verifier FAIL" in timeline and "done: spent $1.9" in timeline
+  assert "harness: bash" not in timeline
+  assert "VERDICT: FAIL" in md.split("## Last verifier report")[1]
+  assert "## Deliverables\n- output/a.json" in md.split("## Notes at the end")[1]
+  assert "filesystem/out/submission.zip |  | MISSING" in md
+  assert "never ran" in (out / "runs" / run.name / "t2.md").read_text()
+
+  doc = json.loads((out / "runs" / run.name / "run.json").read_text())
+  assert doc["label"] == "flash cap" and doc["env"]["HF_TOKEN"] == "<redacted>"
+  assert doc["env"]["HANDOVER_TOKENS"] == "33000"
+  assert doc["trials"][0]["symptoms"] == ["reply_cut"] and doc["trials"][0]["exec_status"] == "ERR_NO_SUBMISSION"
+  index = (out / "INDEX.md").read_text()
+  assert f"runs/{run.name}/t1.md" in index and "reply_cut" in index
+
+  everything = b"".join(snapshot(out).values())
+  assert SECRET.encode() not in everything
+  assert b"local" in everything  # a short placeholder value is not redacted
+
+
+def test_rerun_is_byte_identical(tmp_path):
+  ple, run = make_run(tmp_path)
+  out = tmp_path / "evidence"
+  vals = evidence.secrets(str(ple))
+  evidence.write_run(str(run), str(out), vals)
+  evidence.write_index(str(out), vals)
+  first = snapshot(out)
+  evidence.write_run(str(run), str(out), vals)
+  evidence.write_index(str(out), vals)
+  assert snapshot(out) == first
+
+
+def test_timeline_thins_cost_lines_before_losing_a_round():
+  control = []
+  for r in range(1, 9):
+    control += [f"harness: cost: spent ${r}.{k:03d} of $5.00; " + "x" * 200 for k in range(40)]
+    control.append(f"harness: round {r}: verifier FAIL")
+  out = evidence.timeline(control)
+  assert sum(len(ln) + 1 for ln in out) <= evidence.BUDGET["timeline"] + 100
+  assert all(f"harness: round {r}: verifier FAIL" in out for r in range(1, 9))
+  assert "cost: lines dropped" in out[-1]

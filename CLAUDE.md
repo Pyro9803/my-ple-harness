@@ -36,6 +36,14 @@ python3 scripts/dashboard.py       # :8091 table of every trial, newest first: s
                                    # DXF/IFC/STL/OBJ/GLB with three.js (scripts/viewer.html, libraries from CDN)
 ```
 
+Evidence for other agents lives on the orphan branch `evidence` (a git worktree at `$EVIDENCE_DIR`, default
+`../my-ple-harness-evidence`): `INDEX.md` has one row per trial, `runs/<run-id>/run.json` the run's label, sha, env
+and outcomes, and `runs/<run-id>/<task>.md` a clipped digest (outcome, grader, harness timeline, last verifier
+report, notes, deliverables, final message, local source paths). Without a checkout: `git fetch origin evidence &&
+git show origin/evidence:INDEX.md`. `scripts/dev3.sh` runs `scripts/evidence.py --commit <run>` after each round;
+`scripts/evidence.py --all --commit` rebuilds every run (byte-identical on the same inputs, secrets redacted).
+Pushing the branch is manual.
+
 The model proxy (`MODEL_PROXY_URL=http://localhost:4000`, from `../ple/local.env`) must be up. Local runs bill the
 user's GCP project.
 
