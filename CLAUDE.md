@@ -85,7 +85,9 @@ roles only through files in the task container. Keep scratch work out of the del
 grade whole output directories.
 
 - `/tmp/harness/notes.md`: written by ORIENT. Sections: Deliverables, Grading, Requirements (R1..., HARD flags),
-  Method, Objective, Plan and Status. Builders update Status; the verifier is told the notes may be wrong.
+  Method, Objective, Plan and Status. Builders update Status. The verifier never sees the notes: it gets the task,
+  the deliverable paths and the HARD list, and the file is moved aside during its audit, so it reads the documents
+  itself instead of repeating a misreading.
 - `/tmp/harness/handover.md`: a builder's state when it hands over. `Run.notes()` appends it to the notes, which
   builders only edit in `## Status` (a handover once overwrote 21 KB of requirements with 6 KB of status). Past
   `NOTES_CHARS` (200k, head and tail kept) it logs `SYMPTOM notes_clipped`: the cut middle holds the Requirements.

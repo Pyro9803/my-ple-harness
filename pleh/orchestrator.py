@@ -225,20 +225,26 @@ class Run:
       if not ids:
         await self.ctx.symptom("empty_audit", f"no R<n> line in {prompts.HARD_FILE}, and the notes fallback found"
                                " none flagged HARD under ## Requirements")
+    # no notes: a verifier that read them shared the builders' misreadings and passed them (pleh-20261207-212409:
+    # a peak-day quantity defined wrongly, a superseded layout, an undercount from drawings, all audited PASS)
     msgs = [{"role": "system", "content": self.system(prompts.VERIFY)},
             {"role": "user", "content": (
                 f"## Task\n{self.s.instruction}\n\n## Deliverable paths\n{paths[1]}\n\n"
-                f"## HARD requirements the audit must cover\n{hard_list.strip() or '(none listed)'}\n\n"
-                f"## Notes (may be wrong)\n{notes}")}]
+                f"## HARD requirements the audit must cover\n{hard_list.strip() or '(none listed)'}")}]
     before = await self.sums()  # the verifier is read-only: a file it fixed by hand would not survive a rebuild
-    text, reason = await agent.run(self.ctx, msgs, until)
-    gaps, broken = await self.hard_check(text, notes, hard_list)
-    # v2's verifier passed a broken limit it never computed: a PASS must first finish its audit
-    if gaps and reason == "done" and verdict.parse(text) == "PASS" and self.time_for(until):
-      msgs.append({"role": "user", "content": prompts.AUDIT_GAPS.format(gaps="\n".join(gaps))})
-      more, reason = await agent.run(self.ctx, msgs, until)
-      text = f"{text}\n\n(After the harness asked to complete the audit:)\n{more}"
+    hidden = f"{prompts.NOTES}.audit"
+    await self.sh(f"mv -f {prompts.NOTES} {hidden} 2>/dev/null; true")
+    try:
+      text, reason = await agent.run(self.ctx, msgs, until)
       gaps, broken = await self.hard_check(text, notes, hard_list)
+      # v2's verifier passed a broken limit it never computed: a PASS must first finish its audit
+      if gaps and reason == "done" and verdict.parse(text) == "PASS" and self.time_for(until):
+        msgs.append({"role": "user", "content": prompts.AUDIT_GAPS.format(gaps="\n".join(gaps))})
+        more, reason = await agent.run(self.ctx, msgs, until)
+        text = f"{text}\n\n(After the harness asked to complete the audit:)\n{more}"
+        gaps, broken = await self.hard_check(text, notes, hard_list)
+    finally:
+      await self.sh(f"[ -e {hidden} ] && mv -f {hidden} {prompts.NOTES}; true")
     after = await self.sums()
     # logged, not failed: a verifier that re-runs the build rewrites zips with new timestamps, and a forced FAIL would
     # then block every PASS; new scratch files in build/ are not edits

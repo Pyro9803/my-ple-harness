@@ -98,7 +98,7 @@ def test_the_verifier_is_told_the_hard_list(tmp_path, monkeypatch):
 
   r, asks = run_with_bash(tmp_path, monkeypatch, [passing] * 2)  # no file: the notes fallback ids
   asyncio.run(r.verify(0))
-  assert "## HARD requirements the audit must cover\nR1\nR3\n" in asks[0]
+  assert asks[0].endswith("## HARD requirements the audit must cover\nR1\nR3")
 
 
 def run_with_bash(tmp_path, monkeypatch, replies, hard=""):
@@ -226,3 +226,23 @@ def test_every_id_on_a_line_under_a_hard_label_counts():
   notes = ("## Requirements\nHard/feasibility-critical ones:\n- R1, R2, R3: chord and collector forces\n"
            "### Hard limits\n- R4 and R5 drift; see R6 for loads\nSoft ones:\n- R7, R8 detailing\n")
   assert verdict.hard_ids(notes) == {"1", "2", "3", "4", "5", "6"}
+
+
+def test_the_verifier_never_sees_the_notes(tmp_path, monkeypatch):
+  notes = tmp_path / "notes.md"
+  notes.write_text("## Method\npeak day = annual / 365")
+  monkeypatch.setattr(orchestrator.prompts, "NOTES", str(notes))
+  own = f"{tmp_path}/verify/own.py"
+  seen = []
+  r, asks = run_with_bash(tmp_path, monkeypatch, [f"## HARD checks\nR1 | d | 0.5 | 0.55 | 0.91 | yes | {own}\nVERDICT: PASS"],
+                          hard="R1 | drift | 0.55 in\n")
+  real = orchestrator.agent.run
+
+  async def run(ctx, msgs, until, **kw):
+    seen.append(notes.exists())
+    return await real(ctx, msgs, until, **kw)
+
+  monkeypatch.setattr(orchestrator.agent, "run", run)
+  assert asyncio.run(r.verify(0))[0] == "PASS"
+  assert seen == [False] and "peak day" not in asks[0] and "## Notes" not in asks[0]
+  assert notes.read_text() == "## Method\npeak day = annual / 365"  # back for the builders
