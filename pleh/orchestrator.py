@@ -27,6 +27,7 @@ MAX_ROUNDS = 8
 MAX_OPT_ROUNDS = 3
 SNAP = f"{prompts.HOME}/best/snap.tgz"
 SNAP_MAX_BYTES = 500_000_000
+HELPERS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "helpers")
 NOTES_CHARS = 200_000  # notes reached 103 KB in a capable-model run (pleh-20261207-033405); ~50k tokens
 
 
@@ -227,10 +228,14 @@ class Run:
                                " none flagged HARD under ## Requirements")
     # no notes: a verifier that read them shared the builders' misreadings and passed them (pleh-20261207-212409:
     # a peak-day quantity defined wrongly, a superseded layout, an undercount from drawings, all audited PASS)
+    _, conform = await self.sh(on_list(f"python3 {prompts.BIN}/conform.py {shlex.quote(self.s.workdir)}"
+                                       f" {prompts.DELIVERABLES} 2>&1 | tail -c 20000"), 300)
     msgs = [{"role": "system", "content": self.system(prompts.VERIFY)},
             {"role": "user", "content": (
                 f"## Task\n{self.s.instruction}\n\n## Deliverable paths\n{paths[1]}\n\n"
-                f"## HARD requirements the audit must cover\n{hard_list.strip() or '(none listed)'}")}]
+                f"## HARD requirements the audit must cover\n{hard_list.strip() or '(none listed)'}\n\n"
+                f"## Template check (conform.py, run by the harness; report every real MISMATCH as an issue)\n"
+                f"{conform.strip() or '(no output)'}")}]
     before = await self.sums()  # the verifier is read-only: a file it fixed by hand would not survive a rebuild
     hidden = f"{prompts.NOTES}.audit"
     await self.sh(f"mv -f {prompts.NOTES} {hidden} 2>/dev/null; true")
@@ -267,7 +272,11 @@ class Run:
 
   async def solve(self):
     s, b = self.s, self.b
-    await self.sh(f"mkdir -p {prompts.HOME}/build {prompts.HOME}/verify")
+    await self.sh(f"mkdir -p {prompts.HOME}/build {prompts.HOME}/verify {prompts.BIN}")
+    for name in sorted(os.listdir(HELPERS)):
+      if name.endswith(".py") and not name.startswith("_"):
+        with open(os.path.join(HELPERS, name), encoding="utf-8") as f, contextlib.suppress(taskbridge.TaskError):
+          await s.write_file(f"{prompts.BIN}/{name}", f.read())
     await self.tb.connect_mcp()
     await s.log(f"model {agent.MODEL}, effort {agent.EFFORT}, cap {b.cap}")
 

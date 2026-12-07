@@ -119,6 +119,10 @@ class FakeSession:
   async def read_file(self, path):
     return b"notes"
 
+  async def write_file(self, path, data, append=False):
+    self.written = getattr(self, "written", []) + [path]
+    return len(data)
+
 
 def run_flow(verdicts, monkeypatch, step_sec=600, after_optimize=None):
   s = FakeSession()
@@ -153,6 +157,11 @@ def test_flow_fix_then_optimize_then_report(monkeypatch):
   assert roles.count("INDEPENDENT VERIFIER") >= 2
   assert any("tar -czf" in c for c in s.cmds)
   assert s.now <= s.deadline
+
+
+def test_the_helper_scripts_reach_the_task_container(monkeypatch):
+  s, roles = run_flow(["PASS"], monkeypatch)
+  assert {"/tmp/harness/bin/conform.py", "/tmp/harness/bin/normative.py"} <= set(s.written)
 
 
 def test_flow_restores_snapshot_after_late_failure(monkeypatch):
