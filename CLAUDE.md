@@ -97,6 +97,13 @@ grade whole output directories.
 - `/tmp/harness/hard.txt` (`prompts.HARD_FILE`): the authoritative HARD list, one `R<n> | quantity | limit with
   units` line per HARD requirement. ORIENT writes it with the Requirements matrix; a builder that finds another HARD
   requirement adds it to both. Free-form notes kept losing the HARD flag (no `HARD` word, HARD on a continuation line).
+- `/tmp/harness/bin/`: the harness's helper scripts (`pleh/helpers/`), copied in at the start. `normative.py` lists
+  every sentence in the documents that requires, limits or forbids something, with document, page and clause, short
+  documents first (orient reads it into the Requirements matrix, the verifier into its own list); it misses
+  requirements stated without such wording. `conform.py` compares the deliverables with the templates the task
+  supplied (sheets and header rows, JSON keys with `<placeholder>` keys as wildcards, DXF layers, Markdown headings
+  matched by section number, CSV headers, an archive wrapped in one folder); `Run.verify` runs it and hands the
+  output to the verifier. Both need only python3, openpyxl, ezdxf and pdftotext, which the task images have.
 - `/tmp/harness/build/`: the builder's single build script, which regenerates every deliverable from one run.
 - `/tmp/harness/verify/`: the verifier's own scripts and unpacked copies.
 

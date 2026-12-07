@@ -98,7 +98,7 @@ def test_the_verifier_is_told_the_hard_list(tmp_path, monkeypatch):
 
   r, asks = run_with_bash(tmp_path, monkeypatch, [passing] * 2)  # no file: the notes fallback ids
   asyncio.run(r.verify(0))
-  assert asks[0].endswith("## HARD requirements the audit must cover\nR1\nR3")
+  assert "## HARD requirements the audit must cover\nR1\nR3\n\n## Template check" in asks[0]
 
 
 def run_with_bash(tmp_path, monkeypatch, replies, hard=""):

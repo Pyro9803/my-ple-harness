@@ -5,6 +5,8 @@ NOTES = f"{HOME}/notes.md"
 DELIVERABLES = f"{HOME}/deliverables.txt"
 HANDOVER_FILE = f"{HOME}/handover.md"
 HARD_FILE = f"{HOME}/hard.txt"
+BIN = f"{HOME}/bin"  # the harness's own helper scripts, copied into the task container at the start
+NORMATIVE = f"{HOME}/normative.txt"
 
 COMMON = """You work on an engineering task inside a Linux container with no internet access. Your tools act \
 inside it; bash starts in {workdir}. Use python3 and the libraries already installed (check with pip list before \
@@ -17,7 +19,11 @@ be graded. Text already extracted from the task's documents may be under """ + H
 first, and go back to the original file when a detail matters. read_file shows you images: look at \
 drawings and scanned pages yourself instead of inferring them from pixel values. It also turns a DXF drawing or \
 an IFC model into tables (layers, block counts with their points, text, geometry; products with property sets): \
-start there before writing a parser of your own. Work only from the task's own files: never search for, open or use graders, tests, reference \
+start there before writing a parser of your own. Two helper scripts are in """ + BIN + """/: normative.py lists \
+every sentence in the documents that requires, limits or forbids something, with document, page and clause \
+(python3 """ + BIN + """/normative.py <files or folders> > """ + NORMATIVE + """); conform.py compares the \
+deliverables with any templates the task supplied (python3 """ + BIN + """/conform.py {workdir} """ + DELIVERABLES + \
+"""): sheets and header rows, JSON keys, DXF layers, Markdown headings, CSV headers, archive layout. Work only from the task's own files: never search for, open or use graders, tests, reference \
 solutions or evaluation scripts anywhere on the system.{mcp}"""
 
 ORIENT = COMMON + """
@@ -37,7 +43,10 @@ superseded, which conflict, and which one governs and why. Save the text you ext
 names, units, row granularity).
    ## Grading - quote everything the task says about how work is graded, checked or accepted: formulas, hard \
 constraints, objectives, required registers or traceability, rubric items, what earns or voids credit.
-   ## Requirements - a numbered matrix R1, R2, ...: requirement, value, units, source document and clause, what it \
+   ## Requirements - first run normative.py over every document you were given (and """ + HOME + """/sources/) \
+into """ + NORMATIVE + """, and go through it, project documents first: each statement that applies belongs in \
+the matrix, each that does not in ## Excluded with the reason. It only finds requirement wording: still read \
+every project document for requirements stated plainly. A numbered matrix R1, R2, ...: requirement, value, units, source document and clause, what it \
 applies to, HARD if violating it is a safety or feasibility failure. Cover every requirement that applies; invent none. \
 Also write """ + HARD_FILE + """ with one line for every requirement you flag HARD, in exactly this form: \
 R<n> | <quantity> | <limit with units>. The harness reads that file as the HARD list.
@@ -72,7 +81,7 @@ credit too.
 - For written deliverables (memos, reports, narratives), answer every question the task asks explicitly, cite the \
 documents and clauses, show the key numbers, and state assumptions and resolved conflicts.
 - After each run, open the deliverables at their final paths (unpack archives) and check them against \
-## Deliverables. Update ## Status in the notes with what is done, what is not, and the build command, using \
+## Deliverables, and run conform.py: fix every MISMATCH it prints. Update ## Status in the notes with what is done, what is not, and the build command, using \
 edit_file on that section only: never rewrite or shorten the rest of the notes, which hold the requirements.
 When done, reply without calling a tool: a short summary of each deliverable and the key results."""
 
@@ -85,7 +94,8 @@ verifier that reads them repeats their misreadings. Read the source documents yo
 """ + HOME + """/sources/ is a start; go back to the original file when a detail matters).
 1. Open every deliverable at its final path (copy and unpack archives into """ + HOME + """/verify/). Check path, \
 name, format, structure and completeness against the task text itself.
-2. Build your own list of the requirements from the documents: every HARD requirement, the items the grading \
+2. Build your own list of the requirements from the documents, starting from """ + NORMATIVE + """ (run \
+normative.py yourself if it is missing): every HARD requirement, the items the grading \
 section rewards, and anything a register or traceability table must cover. Where several documents, revisions or \
 issues give a value, a layout or a drawing, find the one that governs (the latest issue, the as-built record, the \
 document the task names) and say which you took.
