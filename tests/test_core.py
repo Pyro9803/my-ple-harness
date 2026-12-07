@@ -395,7 +395,7 @@ def test_first_build_gets_a_halfway_write_now_checkpoint(monkeypatch):
 
   async def fake_run(ctx, msgs, until, final=False, handover=False, **kw):
     role = msgs[0]["content"].split("Your role: ")[1].split(".")[0]
-    seen.append((role, until, kw.get("checkpoint")))
+    seen.append((role, until, kw.get("checkpoint"), kw.get("spend_until")))
     s.now += 600
     if role == "ORIENT":
       r.b.spent = 0.6
@@ -407,7 +407,9 @@ def test_first_build_gets_a_halfway_write_now_checkpoint(monkeypatch):
   first_until, cp = builds[0][1], builds[0][2]
   left_at, spent_at, check = cp
   assert left_at == pytest.approx((21600 - 600 + first_until) / 2)
-  assert spent_at == pytest.approx((0.6 + orchestrator.BUILD_SPEND * 2.0) / 2)
+  # the build's money bound counts from orient's spend, not from zero
+  assert builds[0][3] == pytest.approx(0.6 + orchestrator.BUILD_SPEND * 2.0)
+  assert spent_at == pytest.approx((0.6 + builds[0][3]) / 2)
   assert asyncio.run(check()) == orchestrator.prompts.WRITE_NOW  # FakeSession lists nothing on disk
   monkeypatch.setattr(r, "built", lambda: asyncio.sleep(0, True))
   assert asyncio.run(check()) is None

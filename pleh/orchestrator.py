@@ -229,7 +229,8 @@ class Run:
 
     # build
     await self.phase("build")
-    until, spend_until = b.at(BUILD_UNTIL), b.cap * BUILD_SPEND if b.cap else None
+    # its money bound starts from what orient spent (flash orient alone spent $0.65-0.85 of a $0.70 bound)
+    until, spend_until = b.at(BUILD_UNTIL), b.spent + b.cap * BUILD_SPEND if b.cap else None
     left = b.left()
 
     async def nothing_on_disk():

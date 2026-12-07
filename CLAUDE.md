@@ -156,9 +156,10 @@ Things that span files:
   audit: a HARD id from the notes with no line, or no fresh script of the verifier's own under `verify/` (one that
   reads `build/` does not count). An incomplete audit first gets one `AUDIT_GAPS` follow-up in the same
   conversation. v2's verifier passed a limit it never recomputed (wind: 0.549 in reported, 0.594 graded).
-- **First build.** It ends at 80% of the time left or at 35% of a money cap (`BUILD_SPEND`), whichever comes first,
-  so a missing deliverable gets its own build step: 4 of 4 first builds in v2/v3 ended with none on disk although
-  the prompt asked for an early version.
+- **First build.** It ends at 80% of the time left or once it has spent 35% of a money cap (`BUILD_SPEND`) on top of
+  what orient spent, whichever comes first, so a missing deliverable gets its own build step: 4 of 4 first builds in
+  v2/v3 ended with none on disk although the prompt asked for an early version. Halfway to either bound, if nothing
+  listed is on disk, `agent.run`'s checkpoint adds `WRITE_NOW` to the same conversation, once.
 - **Documents.** `read_file` gives the model the text of a PDF, XLSX or DOCX (`tools.as_text`, with pypdf, openpyxl
   and python-docx installed in the serve container), not its bytes. The 4B local run read garbled XLSX bytes and
   decided the inputs were unreadable, although the task container had openpyxl and pdftotext.
