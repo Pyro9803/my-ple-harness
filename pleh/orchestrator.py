@@ -27,7 +27,7 @@ MAX_ROUNDS = 8
 MAX_OPT_ROUNDS = 3
 SNAP = f"{prompts.HOME}/best/snap.tgz"
 SNAP_MAX_BYTES = 500_000_000
-NOTES_CHARS = 60_000  # the largest notes seen in a run were 31 KB
+NOTES_CHARS = 200_000  # notes reached 103 KB in a capable-model run (pleh-20261207-033405); ~50k tokens
 
 
 def on_list(command):

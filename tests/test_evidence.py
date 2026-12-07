@@ -96,6 +96,32 @@ def test_rerun_is_byte_identical(tmp_path):
   assert snapshot(out) == first
 
 
+def test_notes_and_grader_metrics_are_kept_whole_and_other_tools_folders_survive_a_rerun(tmp_path):
+  ple, run = make_run(tmp_path)
+  trial = run / "attempt1" / "jobs" / "dev" / "t1__abc"
+  long_notes = "## Requirements\n" + "".join(f"| R{n} | limit {n} | HARD |\n" for n in range(1, 2000))
+  log = (trial / "agent" / "my-ple-harness.txt").read_text()
+  (trial / "agent" / "my-ple-harness.txt").write_text(
+      log.replace("harness: === notes (1/2) ===\n## Deliv\n", f"harness: === notes (1/2) ===\n{long_notes}## Deliv\n"))
+  failures = {f"H{n:02d}": "16.6 kA vs 16.5 kA" for n in range(300)}  # ~10 KB: which checks failed
+  (trial / "verifier" / "metrics.json").write_text(json.dumps({"exec_status": "ok", "failures": failures}))
+  out = tmp_path / "evidence"
+  vals = evidence.secrets(str(ple))
+  evidence.write_run(str(run), str(out), vals)
+  dest = out / "runs" / run.name
+  (dest / "live").mkdir()
+  (dest / "live" / "t1.live.md").write_text("captured during the run")
+
+  evidence.write_run(str(run), str(out), vals)
+  notes = (dest / "t1.notes.md").read_text()
+  assert "| R1999 | limit 1999 | HARD |" in notes and "| R1000 | limit 1000 | HARD |" in notes
+  assert "## Deliverables\n- output/a.json" in notes
+  assert '"H299": "16.6 kA vs 16.5 kA"' in (dest / "t1.md").read_text()
+  assert (dest / "live" / "t1.live.md").read_text() == "captured during the run"
+  assert json.loads((dest / "run.json").read_text())["trials"][0]["notes"] == "t1.notes.md"
+  assert not (dest / "t2.notes.md").exists()
+
+
 def test_timeline_thins_cost_lines_before_losing_a_round():
   control = []
   for r in range(1, 9):
