@@ -136,7 +136,9 @@ Things that span files:
 - **Money.** `COST_CAP_USD` comes from `submission.yaml` `env:`. `eval/run.py --env-file` does not reach the serve
   container. Prices are in `pleh/budget.py`; an unknown model is priced at the pro tier. **Remove `COST_CAP_USD`
   before the final dev-set run that produces `artifacts/`**: the contest's models are sponsored and only the 6-hour
-  limit applies there.
+  limit applies there. `tests/test_submission.py` fails while a local-model setting (`STOP_ON_SYMPTOMS`,
+  `REASONING_EFFORT`, `MAX_OUTPUT_TOKENS`, `HANDOVER_TOKENS`, `CALL_TIMEOUT_SEC`, `TIME_LIMIT_SEC`) is in `env:` and
+  `model_api` is not a free `openai-compatible/` one.
 - **Metered.** A model behind a local URL counts as free. `MODEL_METERED=1` (submission.yaml `env:` only, like
   `COST_CAP_USD`) prices it anyway, for a metered remote model behind a local proxy. `Budget` and the dashboard both
   read it from there. `scripts/opencode_go_proxy.py` is such a proxy (dev only): it adds the `x-opencode-session`
