@@ -345,6 +345,8 @@ class FakeClient:
 
 
 class FakeToolbox:
+  shown = []
+
   def functions(self):
     return []
 
