@@ -34,6 +34,15 @@ VERDICT: PASS"""
   assert scripts == ["/tmp/harness/verify/drift.py"]
 
 
+def test_only_no_or_not_means_missing_from_the_register():
+  def missing(cell):
+    _, broken, _ = verdict.hard_issues(f"## HARD checks\nR1 | d | 0.5 | 0.55 | 0.91 | {cell} | /tmp/harness/verify/a.py\n", "")
+    return broken == ["R1 d: missing from the register"]
+
+  assert missing("no") and missing("not registered") and missing("no (row absent)") and missing("No")
+  assert not missing("none") and not missing("n/a") and not missing("yes")
+
+
 def test_requirements_heading_at_any_level_and_numbered():
   assert verdict.hard_ids(NOTES.replace("## Requirements", "### Requirements")
                           .replace("## Excluded", "### Excluded")) == {"1", "3"}

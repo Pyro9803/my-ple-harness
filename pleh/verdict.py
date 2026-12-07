@@ -65,7 +65,7 @@ def hard_issues(report, notes):
     _, quantity, value, limit, use, registered, script = cells[:7]
     if _over(use):
       broken.append(f"R{n} {quantity}: {value} against the limit {limit} (utilization {use})")
-    if registered.lower().startswith("no"):
+    if re.match(r"(?:no|not)\b", registered, re.I):  # 'none' and 'n/a' are not a missing row
       broken.append(f"R{n} {quantity}: missing from the register")
     if script.startswith("/"):
       scripts.append(script.split()[0].rstrip(",;"))

@@ -154,7 +154,8 @@ Things that span files:
 - **Verdict.** Only an explicit last `VERDICT: PASS|FAIL` line counts (`pleh/verdict.py`). An empty or unclear
   report is FAIL, so nothing gets snapshotted by accident. The harness then overrides a PASS to FAIL when a
   deliverable is missing, or when the verifier's `## HARD checks` lines (`R<n> | quantity | value | limit |
-  utilization | registered | script`) show a utilization above 1, an unregistered requirement, or an incomplete
+  utilization | registered | script`) show a utilization above 1, an unregistered requirement (`registered` starts with the word `no` or `not`;
+  `none` and `n/a` pass), or an incomplete
   audit: a HARD id from the notes' Requirements section (any heading level, numbered or not, subheadings
   included) with no line, or no fresh script of the verifier's own under `verify/` (one that
   reads `build/` does not count). An incomplete audit first gets one `AUDIT_GAPS` follow-up in the same
