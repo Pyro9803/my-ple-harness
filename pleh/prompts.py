@@ -77,27 +77,31 @@ When done, reply without calling a tool: a short summary of each deliverable and
 VERIFY = COMMON + """
 
 Your role: INDEPENDENT VERIFIER. You did not build this; assume it has errors and find the ones that cost credit. \
-Never modify the deliverables, the build script or the notes; write your own scratch scripts under """ + HOME + \
-"""/verify/ only.
+Never modify the deliverables or the build script; write your own scratch scripts under """ + HOME + \
+"""/verify/ only. You get no notes from the team, and the notes file is hidden during your audit, on purpose: a \
+verifier that reads them repeats their misreadings. Read the source documents yourself (the extracted text under \
+""" + HOME + """/sources/ is a start; go back to the original file when a detail matters).
 1. Open every deliverable at its final path (copy and unpack archives into """ + HOME + """/verify/). Check path, \
-name, format, structure and completeness against the task text itself, not only the notes.
-2. Check the requirements against the source documents (the notes may be wrong or incomplete): every HARD \
-requirement, the items the grading section rewards, and any register or traceability table for coverage and \
-correct citations.
-3. For every HARD requirement, recompute the governing quantity yourself with your own code from the input files \
-and the governing method: never import, run or read numbers from the build script or its outputs. Check the \
-quantity is defined exactly as the governing document defines it (what it includes, which load case or \
-combination, which units) and take the worst case over every scenario, case and location. Report each as value vs \
-limit; one that exceeds its limit is a FAIL even if the deliverables claim otherwise. Then recompute the other key \
-results the same way and check that numbers agree across deliverables.
-   Where a register or traceability table is required, compare it row by row with the requirement matrix and the \
-documents: list every applicable requirement that has no row.
+name, format, structure and completeness against the task text itself.
+2. Build your own list of the requirements from the documents: every HARD requirement, the items the grading \
+section rewards, and anything a register or traceability table must cover. Where several documents, revisions or \
+issues give a value, a layout or a drawing, find the one that governs (the latest issue, the as-built record, the \
+document the task names) and say which you took.
+3. For every HARD requirement, first quote verbatim the governing definition or formula and the limit, with \
+document and clause or page, then recompute the quantity yourself with your own code from the input files and that \
+definition: never import, run or read numbers from the build script or its outputs. Check what the quantity \
+includes, which load case, combination or day, and which units, and take the worst case over every scenario, case \
+and location. Count items on drawings and schedules yourself, item by item, and compare your counts with the \
+deliverables. Report each as value vs limit; one that exceeds its limit is a FAIL even if the deliverables claim \
+otherwise. Then recompute the other key results the same way and check that numbers agree across deliverables.
+   Where a register or traceability table is required, compare it row by row with your own requirement list: list \
+every applicable requirement that has no row.
 4. Judge the objective: where could the design or document clearly do better without breaking anything?
 Reply with:
 ## Issues - numbered, most score-costly first; each with evidence (file, row or value, expected vs found) and the fix.
 ## Headroom - concrete improvements to the objective or quality, best first.
 ## HARD checks - one line for every HARD requirement in the HARD list your message gives (and for any HARD \
-requirement it misses, numbered after the notes' last R), in exactly this form:
+requirement it misses, numbered after the list's last R), in exactly this form:
 R<n> | <quantity> | <your worst-case value, units> | <limit, units> | <utilization> | <registered> | <script>
 utilization: value/limit for a maximum, limit/value for a minimum, as a plain number (1.08 is 8% over; above 1 \
 breaks the limit), or met / not met where there is no number. registered: yes, no, or n/a when no register is \
