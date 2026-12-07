@@ -71,7 +71,7 @@ flowchart TD
     V -. "10% time left, no room for a full verify,<br/>money soft cap, or 8 rounds" .-> FC{unchecked work<br/>after a snapshot?}
     FC -- yes --> FV[final VERIFY]
     FV -- worse than the snapshot --> RS[restore snapshot]
-    FV -- best so far: snapshot --> MS
+    FV -- as good or better --> MS
     FC -- no --> MS
     RS --> MS{deliverables<br/>still missing?}
     MS -- yes --> RE[RESCUE builder<br/>past the money soft cap]

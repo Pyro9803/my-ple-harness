@@ -342,7 +342,6 @@ class Run:
       dirty = self.rank is None
       await s.log(f"final check: verifier {last}")
       await self.dump("final check verifier report", report)
-      await keep_if_best()
     # unaudited work (no time or money left for the final check) never beats an audited version
     # not `!= best`: a better round whose snapshot failed must not be swapped for the older tarball
     if best is not None and (dirty or self.rank is None or self.rank > best):
