@@ -193,6 +193,10 @@ Things that span files:
   and python-docx installed in the serve container), not its bytes. The 4B local run read garbled XLSX bytes and
   decided the inputs were unreadable, although the task container had openpyxl and pdftotext. `cryptography` is
   installed for AES-encrypted PDFs (published standards often are); without it pypdf raised and the model got bytes.
+- **CAD and BIM.** `read_file` on a DXF or IFC (`tools._dxf_text`, `tools._ifc_text`, with ezdxf and ifcopenshell in
+  the serve container) gives tables: layers, block inserts per layer with points and attributes (and blocks nested in
+  blocks), text, dimensions and geometry; IFC products with storey, position and property sets. In
+  pleh-20261208-004656 agents crashed parsing both by hand. `as_text` is cached, since paging a result re-reads it.
 - **Images.** `read_file` on a PNG, JPEG or WebP (`tools.image_type`, by magic bytes) queues it on `Toolbox.shown`;
   `agent.run` attaches the turn's images as one user message of `image_url` data URLs after the tool results (a tool
   message must follow its call). Only the newest `MAX_IMAGES` (8) stay in the conversation (`prune_images`); one over
