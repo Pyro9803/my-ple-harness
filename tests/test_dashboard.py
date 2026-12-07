@@ -235,3 +235,12 @@ def test_running_metered_trial_behind_local_proxy_shows_live_spend(tmp_path, mon
   metered["value"] = ""
   row = dashboard.scan(tmp_path, exp_path=tmp_path / "EXPERIMENTS.md")[0]
   assert row["usd"] == 0.0 and row["is_local"]
+
+
+def test_a_killed_run_with_no_live_container_shows_stopped_not_running(tmp_path, monkeypatch):
+  _make_trial(tmp_path, "pleh-20261206-123631", "attempt1", "seismic-diaphragm-shear", "DEAD",
+              model="openai-compatible/qwen3:4b-instruct", exceptions=["172.17.0.1:11434"],
+              started="2026-12-06T05:37:00Z", finished=None, run_id="run-dead")
+  monkeypatch.setattr(dashboard, "docker_out", lambda args, timeout=10: "")
+  row = dashboard.scan(tmp_path, exp_path=tmp_path / "EXPERIMENTS.md")[0]
+  assert row["status"] == "stopped" and row["outcome"] == "STOPPED"
