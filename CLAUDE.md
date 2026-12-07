@@ -153,6 +153,10 @@ Things that span files:
 - **Dev time limit.** `TIME_LIMIT_SEC` (submission.yaml `env:`, dev only) shortens the run; phase shares stay.
 - **Handover.** `agent.run` returns `reason="handover"` once the prompt grows past 250k tokens. `Run.work` then
   restarts the builder with `CONTINUE` + the notes.
+- **Context full.** A reply cut by a full window, or a call refused with a context-length error (400, 413 or 422),
+  first cuts old tool results (`shorten`). With nothing left to cut it logs `SYMPTOM context_full` and the step hands
+  over (a builder past its first prompt) or wraps up, never `model_broken`: that STOP code once ended tasks whose
+  only problem was a long conversation.
 - **Verdict.** Only an explicit last `VERDICT: PASS|FAIL` line counts (`pleh/verdict.py`). An empty or unclear
   report is FAIL, so nothing gets snapshotted by accident. The harness then overrides a PASS to FAIL when a
   deliverable is missing, or when the verifier's `## HARD checks` lines (`R<n> | quantity | value | limit |

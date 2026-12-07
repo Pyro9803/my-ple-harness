@@ -17,7 +17,8 @@ CODES = {
     "tool_error_loop": (False, "the same failing tool result 3 times in a row"),
     "model_error_loop": (False, "the same model call error 3 times in a row"),
     "reply_cut": (False, "a reply hit the output token cap"),
-    "context_full": (False, "a reply was cut short because the prompt filled the context window"),
+    "context_full": (False, "the prompt filled the context window: a reply was cut short, or a call was refused"
+                            " with nothing left to cut (the step then hands over or wraps up)"),
     "bad_deliverables_list": (False, "the deliverables list is missing or has lines that are not absolute paths"),
     "empty_audit": (False, "the notes flag no HARD requirement, so the verifier's HARD checks enforce nothing"),
     "verifier_edited": (False, "the verifier changed a deliverable or a build file (logged only; its verdict stands)"),
