@@ -130,3 +130,18 @@ def test_two_machines_push_without_losing_a_run(tmp_path, monkeypatch):
   index = evidence.git("show", "evidence:INDEX.md", cwd=str(remote)).stdout
   files = evidence.git("ls-tree", "-r", "--name-only", "evidence", cwd=str(remote)).stdout
   assert all(f"runs/{n}/t1.md" in index and f"runs/{n}/run.json" in files for n in names)
+
+
+def test_metered_model_behind_a_local_proxy_is_priced(tmp_path):
+  ple, run = make_run(tmp_path)
+  r = json.loads((run / "results.json").read_text())
+  r.update(model="openai-compatible/deepseek-v4.1-flash", model_base_url="http://localhost:11435/v1")
+  (run / "results.json").write_text(json.dumps(r))
+  out = tmp_path / "evidence"
+  evidence.write_run(str(run), str(out), [])
+  assert json.loads((out / "runs" / run.name / "run.json").read_text())["cost_usd"] == 0
+  meta = json.loads((run / "run_meta.json").read_text())
+  meta["env"]["MODEL_METERED"] = "1"
+  (run / "run_meta.json").write_text(json.dumps(meta))
+  evidence.write_run(str(run), str(out), [])
+  assert json.loads((out / "runs" / run.name / "run.json").read_text())["cost_usd"] > 0

@@ -16,7 +16,7 @@ import sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
-from pleh.budget import cost_usd, is_local_url  # noqa: E402
+from pleh.budget import cost_usd, free_run  # noqa: E402
 
 # per-section byte budgets: a digest stays under ~40 KB
 BUDGET = {"grader": 4000, "timeline": 12000, "verifier": 8000, "notes": 8000, "deliverables": 3000, "final": 3000}
@@ -223,7 +223,7 @@ def write_run(run_dir, out, vals):
     raise ValueError(f"{run_dir}: no readable results.json")
   meta = load_json(os.path.join(run_dir, "run_meta.json")) or {}
   label = label_of(run_dir, meta)
-  local = is_local_url(r.get("model_base_url") or "")
+  local = free_run(r.get("model_base_url"), meta.get("env"))
   dest = os.path.join(out, "runs", run)
   shutil.rmtree(dest, ignore_errors=True)
   os.makedirs(dest)

@@ -43,6 +43,11 @@ def is_unmetered_local_model(local=None):
   return is_local_url(os.environ.get("OPENAI_BASE_URL", ""))
 
 
+def free_run(model_base_url, env):
+  """Whether a finished dev run's model was free: served on this machine and not marked MODEL_METERED=1."""
+  return (env or {}).get("MODEL_METERED") != "1" and is_local_url(model_base_url or "")
+
+
 def price_of(model, local=False):
   if local:
     return (0.0, 0.0, 0.0)
