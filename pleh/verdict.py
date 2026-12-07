@@ -105,3 +105,34 @@ def hard_issues(report, notes, hard_list=""):
     elif re.search(r"\d", use):
       gaps.append(f"R{n}: no script of your own for a computed value")
   return gaps, broken, scripts
+
+
+DEFAULT_TOLERANCE_PCT = 5.0  # shortcut: a guess for a task that states no tolerance for a re-analysis
+_NUMBER = re.compile(r"\d+(?:\.\d+)?")
+
+
+def reported_issues(report):
+  """Reads the verifier's ## Reported values lines: (gaps, broken).
+
+  A line is <quantity> | <where> | <reported> | <own value> | <difference %> | <tolerance %>. A number the
+  deliverables report that differs from the verifier's own by more than the tolerance is broken, like a HARD limit:
+  graders failed hard families on reported values the audit had passed (pleh-20261208-012349: collector force 11.3
+  reported against 15.9 kip re-derived). No such heading is a gap; a heading with no line (nothing reported) is not.
+  """
+  rows, inside, seen = {}, False, False
+  for line in (report or "").splitlines():
+    if line.lstrip().startswith("#"):
+      inside = bool(re.match(r"^\s*#+\s*Reported values", line, re.I))
+      seen = seen or inside
+      continue
+    cells = [c.strip() for c in line.strip().strip("|").split("|")]
+    if inside and len(cells) >= 6:  # a later line for the same quantity and place replaces the earlier one
+      rows[(cells[0], cells[1])] = cells
+  broken = []
+  for quantity, where, reported, own, diff, tolerance in (c[:6] for c in rows.values()):
+    low, d, t = diff.lower(), _NUMBER.search(diff), _NUMBER.search(tolerance)
+    if re.search(r"\b(differs?|mismatch|not)\b", low) or (
+        d and not low.startswith(("match", "same")) and float(d.group()) > (float(t.group()) if t else DEFAULT_TOLERANCE_PCT)):
+      broken.append(f"{quantity} in {where}: reported {reported}, recomputed {own} (difference {diff}, tolerance"
+                    f" {tolerance})")
+  return ([] if seen else ["no ## Reported values section"]), broken

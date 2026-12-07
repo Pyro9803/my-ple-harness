@@ -90,7 +90,7 @@ def test_a_file_listed_id_without_a_line_is_a_gap():
 
 def test_the_verifier_is_told_the_hard_list(tmp_path, monkeypatch):
   own = f"{tmp_path}/verify/own.py"
-  passing = f"## HARD checks\nR1 | d | 0.5 | 0.55 | 0.91 | yes | {own}\nVERDICT: PASS"
+  passing = f"## HARD checks\nR1 | d | 0.5 | 0.55 | 0.91 | yes | {own}\n## Reported values\nVERDICT: PASS"
   r, asks = run_with_bash(tmp_path, monkeypatch, [passing] * 2, hard="R1 | drift | 0.55 in\nR12 | uplift | 30 psf\n")
   last, report = asyncio.run(r.verify(0))
   assert "## HARD requirements the audit must cover\nR1 | drift | 0.55 in\nR12 | uplift | 30 psf" in asks[0]
@@ -149,7 +149,7 @@ def test_a_pass_with_a_broken_limit_fails_after_the_audit_is_completed(tmp_path,
 def test_a_complete_audit_keeps_its_verdict(tmp_path, monkeypatch):
   own = f"{tmp_path}/verify/own.py"
   replies = [f"## HARD checks\nR1 | deflection | 0.50 in | 0.55 in | 0.91 | yes | {own}\n"
-             f"R3 | chord stress | 20 ksi | 21.6 ksi | 0.93 | yes | {own}\nVERDICT: PASS"]
+             f"R3 | chord stress | 20 ksi | 21.6 ksi | 0.93 | yes | {own}\n## Reported values\nVERDICT: PASS"]
   r, asks = run_with_bash(tmp_path, monkeypatch, replies)
   assert asyncio.run(r.verify(0)) == ("PASS", replies[0]) and len(asks) == 1
 
@@ -157,7 +157,7 @@ def test_a_complete_audit_keeps_its_verdict(tmp_path, monkeypatch):
 def test_a_verifier_that_edits_a_deliverable_or_build_file_is_logged(tmp_path, monkeypatch):
   own = f"{tmp_path}/verify/own.py"
   passing = (f"## HARD checks\nR1 | d | 0.5 | 0.55 | 0.91 | yes | {own}\nR3 | s | 20 | 21.6 | 0.93 | yes | {own}\n"
-             "VERDICT: PASS")
+             "## Reported values\nVERDICT: PASS")
   r, asks = run_with_bash(tmp_path, monkeypatch, [passing])
   (tmp_path / "build").mkdir()
   (tmp_path / "build" / "make.py").write_text("print(1)")
@@ -189,7 +189,7 @@ def test_a_verifier_that_edits_a_deliverable_or_build_file_is_logged(tmp_path, m
 def test_a_script_from_the_builder_is_not_the_verifiers_own(tmp_path, monkeypatch):
   own = f"{tmp_path}/verify/own.py"
   replies = [f"## HARD checks\nR1 | d | 0.5 | 0.55 | 0.91 | yes | {own}\nR3 | s | 20 | 21.6 | 0.93 | yes | {own}\n"
-             "VERDICT: PASS"] * 2
+             "## Reported values\nVERDICT: PASS"] * 2
   r, asks = run_with_bash(tmp_path, monkeypatch, replies)
   (tmp_path / "verify").mkdir()
 
@@ -234,7 +234,7 @@ def test_the_verifier_never_sees_the_notes(tmp_path, monkeypatch):
   monkeypatch.setattr(orchestrator.prompts, "NOTES", str(notes))
   own = f"{tmp_path}/verify/own.py"
   seen = []
-  r, asks = run_with_bash(tmp_path, monkeypatch, [f"## HARD checks\nR1 | d | 0.5 | 0.55 | 0.91 | yes | {own}\nVERDICT: PASS"],
+  r, asks = run_with_bash(tmp_path, monkeypatch, [f"## HARD checks\nR1 | d | 0.5 | 0.55 | 0.91 | yes | {own}\n## Reported values\nVERDICT: PASS"],
                           hard="R1 | drift | 0.55 in\n")
   real = orchestrator.agent.run
 
@@ -246,3 +246,41 @@ def test_the_verifier_never_sees_the_notes(tmp_path, monkeypatch):
   assert asyncio.run(r.verify(0))[0] == "PASS"
   assert seen == [False] and "peak day" not in asks[0] and "## Notes" not in asks[0]
   assert notes.read_text() == "## Method\npeak day = annual / 365"  # back for the builders
+
+
+def test_a_reported_value_off_its_recomputed_one_is_broken():
+  report = """## Issues
+collector | Diaphragm!F2 | 99 kip | 1 kip | 9800 | 5
+## Reported values
+| quantity | where | reported | own | difference | tolerance |
+|---|---|---|---|---|---|
+collector force S05 | deck_design.xlsx Diaphragm!F2 | 11.3 kip | 15.9 kip | 28.9 % | 7.5 %
+max shear S05 | deck_design.xlsx Diaphragm!C2 | 303 plf | 307.6 plf | 1.5 | 7.5
+uplift Z2 | deck_design.xlsx Zones!H3 | 74.2 psf | 68.46 psf | 8.4% | none stated
+class | DesignBasis!B17 | rigid | semi-rigid | differs | n/a
+gage | Zones!C2 | 18 | 18 | match | n/a
+VERDICT: PASS"""
+  gaps, broken = verdict.reported_issues(report)
+  assert gaps == []
+  assert broken == [
+      "collector force S05 in deck_design.xlsx Diaphragm!F2: reported 11.3 kip, recomputed 15.9 kip"
+      " (difference 28.9 %, tolerance 7.5 %)",
+      "uplift Z2 in deck_design.xlsx Zones!H3: reported 74.2 psf, recomputed 68.46 psf"
+      " (difference 8.4%, tolerance none stated)",
+      "class in DesignBasis!B17: reported rigid, recomputed semi-rigid (difference differs, tolerance n/a)"]
+
+
+def test_a_report_without_the_reported_values_section_is_a_gap():
+  assert verdict.reported_issues("## HARD checks\nVERDICT: PASS") == (["no ## Reported values section"], [])
+  assert verdict.reported_issues("## Reported values\n(the deliverables report no number)\nVERDICT: PASS") == ([], [])
+
+
+def test_a_pass_with_a_reported_value_off_fails(tmp_path, monkeypatch):
+  own = f"{tmp_path}/verify/own.py"
+  hard = (f"## HARD checks\nR1 | d | 0.5 | 0.55 | 0.91 | yes | {own}\nR3 | s | 20 | 21.6 | 0.93 | yes | {own}\n")
+  reply = hard + "## Reported values\ncollector | Diaphragm!F2 | 11.3 kip | 15.9 kip | 28.9 | 7.5\nVERDICT: PASS"
+  r, asks = run_with_bash(tmp_path, monkeypatch, [reply])
+  last, report = asyncio.run(r.verify(0))
+  assert last == "FAIL" and len(asks) == 1  # a real difference is no audit gap: no follow-up
+  assert "HARD: reported value off: collector in Diaphragm!F2: reported 11.3 kip, recomputed 15.9 kip" in report
+  assert r.rank == (False, 1, True)

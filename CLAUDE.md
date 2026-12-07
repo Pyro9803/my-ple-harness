@@ -180,13 +180,16 @@ Things that span files:
   deliverable is missing, or when the verifier's `## HARD checks` lines (`R<n> | quantity | value | limit |
   utilization | registered | script`) show a utilization above 1, an unregistered requirement (`registered` starts with the word `no` or `not`;
   `none` and `n/a` pass), or an incomplete
-  audit: a HARD id with no line, or no fresh script of the verifier's own under `verify/` (one that
+  audit: a HARD id with no line, no `## Reported values` section, or no fresh script of the verifier's own under `verify/` (one that
   reads `build/` does not count). The HARD ids come from `hard.txt`; with no `R<n>` line there,
   `verdict.hard_ids` falls back to the notes' Requirements section (any heading level, subheadings included; `hard`
   in any case, not `non-hard`, `not hard` or `soft`; a continuation line counts for the R item above it; a hard
   subheading or label line such as `Hard ones:` flags the R items under it; `## Status` never counts). The verifier
   gets the ids under `## HARD requirements the audit must cover`. An incomplete audit first gets one `AUDIT_GAPS` follow-up in the same
-  conversation. v2's verifier passed a limit it never recomputed (wind: 0.549 in reported, 0.594 graded). The
+  conversation. A `## Reported values` line (`quantity | where | reported | own value | difference % |
+  tolerance %`, read by `verdict.reported_issues`) whose difference is above its tolerance (the task's, 5% when
+  it states none) also overrides a PASS and counts as a broken HARD limit in the snapshot rank: both graders of
+  `pleh-20261208-012349` failed hard families on reported values that a PASS round had not compared. v2's verifier passed a limit it never recomputed (wind: 0.549 in reported, 0.594 graded). The
   verifier is read-only: `Run.verify` compares sha256 sums of the listed deliverables and `build/` before and after
   it and logs a change as `SYMPTOM verifier_edited` (its verdict stands: a verifier that re-runs the build rewrites
   zips with new timestamps, and a forced FAIL would block every PASS).

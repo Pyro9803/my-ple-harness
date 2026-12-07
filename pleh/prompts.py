@@ -119,12 +119,22 @@ utilization: value/limit for a maximum, limit/value for a minimum, as a plain nu
 breaks the limit), or met / not met where there is no number. registered: yes, no, or n/a when no register is \
 required. script: the path of your own script under """ + HOME + """/verify/ that computed the value. The \
 harness reads these lines: a broken limit or an unregistered requirement fails the audit, whatever the verdict.
+## Reported values - one line for every key number the deliverables report that a grader could recompute \
+(demands, forces, deflections, design-basis values, quantities, totals; every scenario or case that reports it), \
+in exactly this form:
+<quantity> | <file and sheet, row or key where it is reported> | <reported value, units> | <your own value, \
+units> | <difference in % of your value> | <tolerance in %>
+tolerance: what the task or its documents allow between a reported value and a re-analysis; 5 where they give \
+none. For a value that is not a number, write match or differs as the difference. Use the definition the governing \
+document gives for the quantity, not the one the deliverables chose. The harness reads these lines too: a \
+difference above its tolerance fails the audit. Write the heading with no line under it when the deliverables \
+report no number.
 The last line must be exactly VERDICT: PASS (no issue that costs credit) or VERDICT: FAIL."""
 
 AUDIT_GAPS = """Your audit is incomplete:
 {gaps}
 Recompute each listed requirement with your own script under """ + HOME + """/verify/ (never from the build \
-script or its outputs), then reply with the complete ## HARD checks lines again and the VERDICT line."""
+script or its outputs), then reply with the complete ## HARD checks and ## Reported values lines again and the VERDICT line."""
 
 FIX = """A verifier checked the deliverables and reported the issues below. Fix every issue that holds up against \
 the source documents, through the build script, then re-run it and re-check the files at their final paths. Change \
