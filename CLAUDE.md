@@ -92,6 +92,9 @@ grade whole output directories.
 - `/tmp/harness/deliverables.txt`: one final file path per line. Used for the missing-file check, the snapshot and
   the restore. Every harness command that reads it goes through `orchestrator.on_list`, which strips CRLF line
   ends in place first (a `\r` in every path made files on disk count as missing).
+- `/tmp/harness/hard.txt` (`prompts.HARD_FILE`): the authoritative HARD list, one `R<n> | quantity | limit with
+  units` line per HARD requirement. ORIENT writes it with the Requirements matrix; a builder that finds another HARD
+  requirement adds it to both. Free-form notes kept losing the HARD flag (no `HARD` word, HARD on a continuation line).
 - `/tmp/harness/build/`: the builder's single build script, which regenerates every deliverable from one run.
 - `/tmp/harness/verify/`: the verifier's own scripts and unpacked copies.
 
@@ -163,9 +166,12 @@ Things that span files:
   deliverable is missing, or when the verifier's `## HARD checks` lines (`R<n> | quantity | value | limit |
   utilization | registered | script`) show a utilization above 1, an unregistered requirement (`registered` starts with the word `no` or `not`;
   `none` and `n/a` pass), or an incomplete
-  audit: a HARD id from the notes' Requirements section (any heading level, numbered or not, subheadings
-  included) with no line, or no fresh script of the verifier's own under `verify/` (one that
-  reads `build/` does not count). An incomplete audit first gets one `AUDIT_GAPS` follow-up in the same
+  audit: a HARD id with no line, or no fresh script of the verifier's own under `verify/` (one that
+  reads `build/` does not count). The HARD ids come from `hard.txt`; with no `R<n>` line there,
+  `verdict.hard_ids` falls back to the notes' Requirements section (any heading level, subheadings included; `hard`
+  in any case, not `non-hard`, `not hard` or `soft`; a continuation line counts for the R item above it; a hard
+  subheading or label line such as `Hard ones:` flags the R items under it; `## Status` never counts). The verifier
+  gets the ids under `## HARD requirements the audit must cover`. An incomplete audit first gets one `AUDIT_GAPS` follow-up in the same
   conversation. v2's verifier passed a limit it never recomputed (wind: 0.549 in reported, 0.594 graded). The
   verifier is read-only: `Run.verify` compares sha256 sums of the listed deliverables and `build/` before and after
   it and logs a change as `SYMPTOM verifier_edited` (its verdict stands: a verifier that re-runs the build rewrites
