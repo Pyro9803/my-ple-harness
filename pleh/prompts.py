@@ -21,11 +21,14 @@ ORIENT = COMMON + """
 Your role: ORIENT. Read before anyone builds. Do not create any deliverable yet. Write """ + NOTES + """ as soon \
 as you have read the task, then add to it as you read: time can run out before you finish, and the notes are all \
 the team keeps from you.
-1. Read the task and list every file you were given. Read every document that can govern the work completely \
+1. First, from the task text alone, write """ + DELIVERABLES + """: one absolute path per line, each final \
+deliverable file (files, not folders). When the task asks for an archive (zip, tar), list the archive itself, not \
+the files inside it. Fix the list later if reading shows it is wrong.
+2. Read the task and list every file you were given. Read every document that can govern the work completely \
 (page through long files with offset/limit, extract text from pdf/xlsx/docx with code). Note which documents are \
 superseded, which conflict, and which one governs and why. Save the text you extract from each document under \
 """ + HOME + """/sources/ (one .txt per document) so the team can grep it instead of re-extracting.
-2. Write """ + NOTES + """ with these sections:
+3. Write """ + NOTES + """ with these sections:
    ## Deliverables - every required file: exact path, format, exact structure (sheets, columns, layers, sections, \
 names, units, row granularity).
    ## Grading - quote everything the task says about how work is graded, checked or accepted: formulas, hard \
@@ -38,7 +41,6 @@ verification example with its expected numbers.
    ## Plan - the build steps, ordered so a complete first version exists early.
    ## Excluded - requirements you judged not applicable, superseded or out of scope, each with the reason.
    ## Status - empty for now.
-3. Write """ + DELIVERABLES + """: one absolute path per line, each final deliverable file (files, not folders).
 Reply with a short summary."""
 
 BUILD = COMMON + """
@@ -124,6 +126,11 @@ a partial but valid file earns credit, a missing one earns none. Do not start ne
 short summary.
 
 """
+
+WRITE_NOW = """Half of this step is gone and no deliverable is on disk yet. Stop exploring. Write every file listed in \
+""" + DELIVERABLES + """ now, at its final path, through the build script: rough but valid, from what you have \
+already computed. A missing file scores zero. Then run the build script, \
+check the files exist, and continue improving them."""
 
 CONTINUE = """Carry on with the work from the notes below (an earlier conversation handed over). Check ## Status and \
 finish what is left.

@@ -13,6 +13,7 @@ PRICES = {
     "gemini-2.5-flash-lite": (0.10, 0.01, 0.40),
     "gemma-4-26b": (0.15, 0.015, 0.60),
     "gpt-oss-120b": (0.09, 0.09, 0.36),
+    "deepseek-v4.1-flash": (0.15, 0.003, 0.60),
     "qwen3": (0.0, 0.0, 0.0),  # served on this machine by scripts/local_model.sh
     "granite4": (0.0, 0.0, 0.0),  # same
 }
@@ -32,6 +33,19 @@ def is_local_url(url):
   if not (host in LOCAL_HOSTS or host.startswith(("172.17.", "192.168.", "10."))):
     return False
   return parsed.port != 4000
+
+
+def is_unmetered_local_model(local=None):
+  if local is not None:
+    return bool(local)
+  if os.environ.get("MODEL_METERED") == "1":
+    return False
+  return is_local_url(os.environ.get("OPENAI_BASE_URL", ""))
+
+
+def free_run(model_base_url, env):
+  """Whether a finished dev run's model was free: served on this machine and not marked MODEL_METERED=1."""
+  return (env or {}).get("MODEL_METERED") != "1" and is_local_url(model_base_url or "")
 
 
 def price_of(model, local=False):
@@ -65,7 +79,7 @@ class Budget:
   def __init__(self, model, deadline, cap_usd=None, clock=time.monotonic, local=None):
     self.model, self.deadline, self.clock = model, deadline, clock
     self.cap = cap_usd if cap_usd and cap_usd > 0 else None
-    self.local = is_local_url(os.environ.get("OPENAI_BASE_URL", "")) if local is None else bool(local)
+    self.local = is_unmetered_local_model(local)
     self.start = clock()
     self.total = None if deadline is None else deadline - self.start
     self.spent = 0.0

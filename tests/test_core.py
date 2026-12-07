@@ -9,6 +9,7 @@ import pytest  # noqa: E402
 
 from pleh import agent, orchestrator, verdict  # noqa: E402
 from pleh.budget import Budget, cost_usd, is_local_url  # noqa: E402
+from pleh.live import LiveSession  # noqa: E402
 from pleh.tools import clip, replace_once, slice_lines  # noqa: E402
 
 
@@ -19,6 +20,7 @@ def test_cost_flash_matches_first_run():
   assert cost_usd("gemma-4-26b", 1_000_000, 1_000_000, 0) == pytest.approx(0.75)
   assert cost_usd("openai-compatible/gemini-2.5-flash-lite", 1_000_000, 1_000_000, 900_000) == pytest.approx(0.419)
   assert cost_usd("gemini/gemini-2.5-flash-lite", 1_000_000, 0, 0) == pytest.approx(0.10)
+  assert cost_usd("openai-compatible/deepseek-v4.1-flash", 1_000_000, 1_000_000, 900_000) == pytest.approx(0.6177)
 
 
 def test_unknown_model_priced_conservatively():
@@ -37,6 +39,14 @@ def test_local_models_are_free(monkeypatch):
   b = Budget("openai-compatible/custom-gguf", deadline=1000.0, cap_usd=1.0)
   b.add(2_000_000, 500_000, 0)
   assert b.local and b.spent == 0.0 and not b.money_soft()
+
+
+def test_metered_model_behind_local_proxy(monkeypatch):
+  monkeypatch.setenv("OPENAI_BASE_URL", "http://host.docker.internal:11435/v1")
+  monkeypatch.setenv("MODEL_METERED", "1")
+  b = Budget("openai-compatible/deepseek-v4.1-flash", deadline=1000.0, cap_usd=1.0)
+  b.add(1_000_000, 1_000_000, 0)
+  assert not b.local and b.spent == pytest.approx(0.75)
 
 
 def test_budget_caps_and_time():
@@ -210,6 +220,60 @@ def test_no_verify_without_room_to_finish():
   assert r.verify_room(r.step_until(orchestrator.VERIFY_LEN))
 
 
+def test_live_session_writes_structured_events(tmp_path):
+  class Raw:
+    def __init__(self):
+      self.final_message = ""
+
+    async def log(self, text):
+      pass
+
+    async def usage(self, *args):
+      pass
+
+    async def exec(self, command, timeout_sec=120):
+      return {"exit_code": 0, "output": "done", "timed_out": False}
+
+    async def read_file(self, path):
+      return b"abc"
+
+    async def write_file(self, path, content, append=False):
+      return len(content)
+
+  async def go():
+    raw = Raw()
+    live = LiveSession(raw, str(tmp_path / "live.jsonl"))
+    live.final_message = "final"
+    await live.log("phase build")
+    await live.usage("m", 1, 2, 3)
+    await live.exec("echo hi")
+    await live.read_file("/x")
+    await live.write_file("/y", "abc")
+    return raw
+
+  raw = asyncio.run(go())
+  import json
+  events = [json.loads(line) for line in (tmp_path / "live.jsonl").read_text().splitlines()]
+  kinds = [e["event"] for e in events]
+  assert raw.final_message == "final"
+  assert kinds == ["log", "usage", "exec_start", "exec_end", "read_start", "read_end", "write_start", "write_end"]
+  assert events[3]["output"] == "done" and events[5]["bytes"] == 3
+
+
+def test_live_write_of_non_text_content_returns_an_error(tmp_path):
+  from pleh import tools
+
+  class Raw:
+    async def write_file(self, path, data, append=False):
+      if not isinstance(data, (bytes, bytearray, str)):
+        raise tools.taskbridge.TaskError("write_file: the data is bytes or text")
+      return len(data)
+
+  box = tools.Toolbox(LiveSession(Raw(), str(tmp_path / "live.jsonl")))
+  call = {"name": "write_file", "arguments": '{"path": "/y", "content": null}'}
+  assert asyncio.run(box.run(call)).startswith("error:")
+
+
 def test_rescue_writes_missing_deliverables_past_the_soft_cap(monkeypatch):
   s = FakeSession()
   monkeypatch.setattr(orchestrator.agent, "MODEL", "gemini-3.8-flash")
@@ -249,3 +313,111 @@ def test_missing_reads_a_last_line_without_newline(tmp_path, monkeypatch):
 
   monkeypatch.setattr(r, "sh", sh)
   assert asyncio.run(r.missing()) == f"{tmp_path}/gone.zip"
+
+
+class FakeClient:
+  """chat.completions.create: a tool call per reply until `calls` replies, then a plain answer."""
+
+  def __init__(self, on_call, calls=3):
+    self.on_call, self.calls, self.seen = on_call, calls, []
+    self.chat = self
+    self.completions = self
+
+  async def create(self, **req):
+    from openai.types.chat import ChatCompletion
+    self.seen.append([dict(m) for m in req["messages"]])
+    self.on_call()
+    tool = len(self.seen) < self.calls and req["tool_choice"] == "auto"
+    msg = {"role": "assistant", "content": None if tool else "done"}
+    if tool:
+      msg["tool_calls"] = [{"id": f"c{len(self.seen)}", "type": "function",
+                            "function": {"name": "bash", "arguments": '{"command": "ls"}'}}]
+    return ChatCompletion.model_validate({
+        "id": "x", "object": "chat.completion", "created": 0, "model": "m",
+        "choices": [{"index": 0, "finish_reason": "tool_calls" if tool else "stop", "message": msg}],
+        "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}})
+
+
+class FakeToolbox:
+  def functions(self):
+    return []
+
+  async def run(self, fn):
+    return "ok"
+
+
+def checkpoint_run(monkeypatch, checkpoint, step_sec=100):
+  s = FakeSession()
+  b = Budget("gemini-3.8-flash", 1000, 0, clock=lambda: s.now)
+  b.start, b.total = 0.0, 1000
+  fake = FakeClient(lambda: setattr(s, "now", s.now + step_sec))
+  monkeypatch.setattr(agent, "client", lambda: fake)
+  monkeypatch.setattr(agent, "USAGE_FILE", os.devnull)
+  s.usage = lambda *a: asyncio.sleep(0)
+  ctx = agent.Ctx(s, b, FakeToolbox())
+  msgs = [{"role": "system", "content": "sys"}, {"role": "user", "content": "task"}]
+  text, reason = asyncio.run(agent.run(ctx, msgs, 0, checkpoint=checkpoint))
+  return s, fake, msgs
+
+
+def test_checkpoint_fires_once_in_the_same_conversation(monkeypatch):
+  checks = []
+
+  async def check():
+    checks.append(1)
+    return "WRITE THEM NOW"
+
+  # 1000 s total, 100 s per call: under 850 s left after the second call
+  s, fake, msgs = checkpoint_run(monkeypatch, (850, None, check), step_sec=100)
+  asked = [m for m in msgs if m.get("content") == "WRITE THEM NOW"]
+  assert checks == [1] and len(asked) == 1 and msgs[0]["content"] == "sys"
+  assert not any(m.get("content") == "WRITE THEM NOW" for m in fake.seen[1])
+  assert any(m.get("content") == "WRITE THEM NOW" for m in fake.seen[2])
+  assert any(t.startswith("checkpoint: WRITE THEM NOW") for t in s.logs)
+
+
+def test_checkpoint_adds_nothing_when_check_finds_work_on_disk(monkeypatch):
+  async def check():
+    return None
+
+  s, fake, msgs = checkpoint_run(monkeypatch, (None, 0.0, check))
+  assert [m["role"] for m in msgs[:2]] == ["system", "user"] and sum(m["role"] == "user" for m in msgs) == 1
+  assert not any(t.startswith("checkpoint") for t in s.logs)
+
+
+def test_first_build_gets_a_halfway_write_now_checkpoint(monkeypatch):
+  s = FakeSession()
+  monkeypatch.setattr(orchestrator.agent, "MODEL", "gemini-3.8-flash")
+  r = orchestrator.Run(s)
+  r.b.clock = lambda: s.now
+  r.b.start, r.b.total, r.b.deadline, r.b.cap = 0.0, 21600, 21600, 2.0
+  seen = []
+
+  async def fake_run(ctx, msgs, until, final=False, handover=False, **kw):
+    role = msgs[0]["content"].split("Your role: ")[1].split(".")[0]
+    seen.append((role, until, kw.get("checkpoint"), kw.get("spend_until")))
+    s.now += 600
+    if role == "ORIENT":
+      r.b.spent = 0.6
+    return "x", "handover" if role == "BUILDER" and len(seen) == 2 else "done"
+
+  monkeypatch.setattr(orchestrator.agent, "run", fake_run)
+  asyncio.run(r.solve())
+  builds = [x for x in seen if x[0] == "BUILDER"]
+  first_until, cp = builds[0][1], builds[0][2]
+  left_at, spent_at, check = cp
+  assert left_at == pytest.approx((21600 - 600 + first_until) / 2)
+  # the build's money bound counts from orient's spend, not from zero
+  assert builds[0][3] == pytest.approx(0.6 + orchestrator.BUILD_SPEND * 2.0)
+  assert spent_at == pytest.approx((0.6 + builds[0][3]) / 2)
+  assert asyncio.run(check()) == orchestrator.prompts.WRITE_NOW  # FakeSession lists nothing on disk
+  monkeypatch.setattr(r, "built", lambda: asyncio.sleep(0, True))
+  assert asyncio.run(check()) is None
+  assert all(x[2] is None for x in builds[1:])  # not after a handover, nor in later steps
+
+
+def test_orient_writes_the_deliverables_list_first():
+  steps = orchestrator.prompts.ORIENT.split("\n1. ", 1)[1]
+  first = steps.split("\n2. ", 1)[0]
+  assert orchestrator.prompts.DELIVERABLES in first and "archive itself" in first
+  assert "\n3. " in steps and "\n4. " not in steps  # renumbered, nothing dropped

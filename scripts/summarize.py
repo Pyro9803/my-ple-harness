@@ -7,11 +7,15 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from pleh.budget import cost_usd, is_local_url  # noqa: E402
+from pleh.budget import cost_usd, free_run  # noqa: E402
 
 run, label = sys.argv[1], sys.argv[2]
 r = json.load(open(os.path.join(run, "results.json")))
-local = is_local_url(r.get("model_base_url") or "")
+try:
+  meta = json.load(open(os.path.join(run, "run_meta.json")))
+except (OSError, ValueError):
+  meta = {}
+local = free_run(r.get("model_base_url"), meta.get("env"))
 rows, total = [], 0.0
 
 

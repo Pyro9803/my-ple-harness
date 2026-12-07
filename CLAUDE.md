@@ -36,6 +36,15 @@ python3 scripts/dashboard.py       # :8091 table of every trial, newest first: s
                                    # DXF/IFC/STL/OBJ/GLB with three.js (scripts/viewer.html, libraries from CDN)
 ```
 
+Evidence for other agents lives on the orphan branch `evidence` (a git worktree at `$EVIDENCE_DIR`, default
+`../my-ple-harness-evidence`): `INDEX.md` has one row per trial, `runs/<run-id>/run.json` the run's label, sha, env
+and outcomes, and `runs/<run-id>/<task>.md` a clipped digest (outcome, grader, harness timeline, last verifier
+report, notes, deliverables, final message, local source paths). Without a checkout: `git fetch origin evidence &&
+git show origin/evidence:INDEX.md`. `scripts/dev3.sh` runs `scripts/evidence.py --push <run>` after each round:
+it commits, merges what other machines pushed (run folders never overlap; `INDEX.md` is rebuilt) and pushes.
+`scripts/evidence.py --all --push` rebuilds every local run (byte-identical on the same inputs, secrets redacted).
+Read the evidence before changing the harness, and diagnose mechanisms, never one task.
+
 The model proxy (`MODEL_PROXY_URL=http://localhost:4000`, from `../ple/local.env`) must be up. Local runs bill the
 user's GCP project.
 
@@ -127,7 +136,16 @@ Things that span files:
 - **Money.** `COST_CAP_USD` comes from `submission.yaml` `env:`. `eval/run.py --env-file` does not reach the serve
   container. Prices are in `pleh/budget.py`; an unknown model is priced at the pro tier. **Remove `COST_CAP_USD`
   before the final dev-set run that produces `artifacts/`**: the contest's models are sponsored and only the 6-hour
-  limit applies there.
+  limit applies there. `tests/test_submission.py` fails while a local-model setting (`STOP_ON_SYMPTOMS`,
+  `REASONING_EFFORT`, `MAX_OUTPUT_TOKENS`, `HANDOVER_TOKENS`, `CALL_TIMEOUT_SEC`, `TIME_LIMIT_SEC`) is in `env:` and
+  `model_api` is not a free `openai-compatible/` one.
+- **Metered.** A model behind a local URL counts as free. `MODEL_METERED=1` (submission.yaml `env:` only, like
+  `COST_CAP_USD`) prices it anyway, for a metered remote model behind a local proxy. `Budget` and the dashboard both
+  read it from there. `scripts/opencode_go_proxy.py` is such a proxy (dev only): it adds the `x-opencode-session`
+  header OpenCode Go needs, reads `OPENCODE_API_KEY`, and binds the docker bridge, `172.17.0.1:11435`.
+- **Live telemetry.** `orchestrator` wraps the session in `pleh/live.LiveSession`, which appends one JSON line per
+  log, usage, exec, read and write to `LIVE_FILE` (`/tmp/pleh-live.jsonl` in the serve container) for the dashboard.
+  It must never raise: a failed write is ignored and a bad argument still reaches taskbridge, which returns the error.
 - **Rescue.** A missing deliverable scores zero (v3 lost two tasks this way at the $2 cap). Before the report,
   missing files get one builder step that may spend the money between the soft and the hard cap.
 - **Dev time limit.** `TIME_LIMIT_SEC` (submission.yaml `env:`, dev only) shortens the run; phase shares stay.
@@ -140,9 +158,10 @@ Things that span files:
   audit: a HARD id from the notes with no line, or no fresh script of the verifier's own under `verify/` (one that
   reads `build/` does not count). An incomplete audit first gets one `AUDIT_GAPS` follow-up in the same
   conversation. v2's verifier passed a limit it never recomputed (wind: 0.549 in reported, 0.594 graded).
-- **First build.** It ends at 80% of the time left or at 35% of a money cap (`BUILD_SPEND`), whichever comes first,
-  so a missing deliverable gets its own build step: 4 of 4 first builds in v2/v3 ended with none on disk although
-  the prompt asked for an early version.
+- **First build.** It ends at 80% of the time left or once it has spent 35% of a money cap (`BUILD_SPEND`) on top of
+  what orient spent, whichever comes first, so a missing deliverable gets its own build step: 4 of 4 first builds in
+  v2/v3 ended with none on disk although the prompt asked for an early version. Halfway to either bound, if nothing
+  listed is on disk, `agent.run`'s checkpoint adds `WRITE_NOW` to the same conversation, once.
 - **Documents.** `read_file` gives the model the text of a PDF, XLSX or DOCX (`tools.as_text`, with pypdf, openpyxl
   and python-docx installed in the serve container), not its bytes. The 4B local run read garbled XLSX bytes and
   decided the inputs were unreadable, although the task container had openpyxl and pdftotext.

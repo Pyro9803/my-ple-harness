@@ -119,32 +119,65 @@ def egress_calls(text):
   return start, calls, ok_secs, fail_calls
 
 
-def live_egress():
-  """[(start, calls, usage, ok_secs, fail_calls)] for every running serve stack."""
+def docker_out(args, timeout=10):
   try:
-    names = subprocess.run(
-        ["docker", "ps", "--format", "{{.Names}}", "--filter", "name=plebench-egress-"],
-        capture_output=True, text=True, timeout=10).stdout.split()
+    p = subprocess.run(["docker"] + args, capture_output=True, text=True, timeout=timeout)
+    return p.stdout if p.returncode == 0 else ""
   except (OSError, subprocess.TimeoutExpired):
-    return []
+    return ""
+
+
+def live_events(serve):
+  raw = docker_out(["exec", serve, "tail", "-c", "200000", "/tmp/pleh-live.jsonl"])
+  events = []
+  for line in raw.splitlines():
+    try:
+      event = json.loads(line)
+    except ValueError:
+      continue
+    if isinstance(event, dict) and event.get("event"):
+      events.append(event)
+  return events[-120:]
+
+
+def legacy_workspace_snapshot(env):
+  if not env:
+    return {}
+  out = docker_out([
+      "exec", env, "sh", "-c",
+      "find /filesystem -path '*/output/*' -type f ! -name .keep -printf 'output %p %s\\n' 2>/dev/null; "
+      "find /tmp/harness -maxdepth 1 -type f -printf 'harness %f %s\\n' 2>/dev/null; "
+      "find /tmp/harness/build -maxdepth 1 -type f -printf 'build %f %s\\n' 2>/dev/null; "
+      "find /tmp/harness/verify -maxdepth 1 -type f -printf 'verify %f %s\\n' 2>/dev/null",
+  ])
+  files = {"output": [], "harness": [], "build": [], "verify": []}
+  for line in out.splitlines():
+    kind, rest = line.split(" ", 1) if " " in line else ("", "")
+    if kind in files and rest.rsplit(" ", 1)[-1].isdigit():
+      path, size = rest.rsplit(" ", 1)
+      files[kind].append({"path": path, "bytes": int(size)})
+  return files
+
+
+def live_egress():
+  names = docker_out(["ps", "--format", "{{.Names}}", "--filter", "name=plebench-egress-"]).split()
   out = []
   for n in names:
-    try:
-      text = subprocess.run(
-          ["docker", "logs", n], capture_output=True, text=True, timeout=10).stdout
-    except (OSError, subprocess.TimeoutExpired):
-      continue
+    text = docker_out(["logs", n])
     start, calls, ok_secs, fail_calls = egress_calls(text)
     if start is None:
       continue
+    serve = n.replace("-egress-", "-serve-")
     try:
-      raw = subprocess.run(
-          ["docker", "exec", n.replace("-egress-", "-serve-"), "cat", "/tmp/pleh-usage.json"],
-          capture_output=True, text=True, timeout=10).stdout
+      raw = docker_out(["exec", serve, "cat", "/tmp/pleh-usage.json"])
       usage = json.loads(raw) if raw else None
-    except (OSError, subprocess.TimeoutExpired, ValueError):
+    except ValueError:
       usage = None
-    out.append((start, calls, usage, ok_secs, fail_calls))
+    run_id = docker_out(["inspect", serve, "--format", '{{index .Config.Labels "plebench.run"}}']).strip()
+    out.append({
+        "start": start, "calls": calls, "usage": usage, "ok_secs": ok_secs,
+        "fail_calls": fail_calls, "serve": serve, "run_id": run_id, "events": live_events(serve),
+    })
   return out
 
 
@@ -458,9 +491,13 @@ def classify_outcome(status, score, exc_type, v, funnel, cap_usd, usd, regrade_c
 
 
 def _is_local_trial(cfg, run_meta, model_full):
+  kwargs = ((cfg.get("agent") or {}).get("kwargs") or {})
+  # only submission.yaml env: reaches the serve container and Budget; --env-file does not
+  if (run_meta.get("env") or {}).get("MODEL_METERED") == "1":
+    return False
   if is_local_url(run_meta.get("model_base_url") or ""):
     return True
-  exc = ((cfg.get("agent") or {}).get("kwargs") or {}).get("exceptions") or []
+  exc = kwargs.get("exceptions") or []
   if any(is_local_url(e) for e in exc):
     return True
   name = model_full.lower().split("/", 1)[-1]
@@ -598,6 +635,7 @@ def trial_row(trial: Path, runs: Path, run_info: dict):
       "run": run_name,
       "run_label": run_label,
       "harness_hash": harness_hash,
+      "serve_run": ((cfg.get("agent") or {}).get("kwargs") or {}).get("run") or "",
       "git_sha": rmeta.get("git_sha") or "",
       "attempt": attempt_dir,
       "task": task,
@@ -694,22 +732,42 @@ def merge_regrades(rows):
   return others + orphans
 
 
+def live_env_for_trial(rel):
+  prefix = Path(rel).name.lower() + "__env-main"
+  return next((n for n in docker_out(["ps", "--format", "{{.Names}}"]).split() if n.startswith(prefix)), "")
+
+
 def match_live(rows, live):
-  """Pairs running trials with live egress proxies in start order."""
   running = sorted(
       (r for r in rows if r["status"] == "running" and r["calls"] is None),
       key=lambda r: r["_started_dt"])
-  live = sorted(live)[-len(running):] if running else []
-  for i, (r, (start, calls, usage, ok_secs, fail_calls)) in enumerate(zip(running, live)):
-    r["calls"], r["fail_calls"] = calls, fail_calls
+  # one eval/run.py call shares its run id across parallel trials: pair exactly only on unique ids
+  ids = [item.get("run_id") for item in live]
+  by_id = {item["run_id"]: item for item in live if item.get("run_id") and ids.count(item["run_id"]) == 1}
+  exact = [by_id.get(r["serve_run"]) for r in running]
+  remaining = sorted((x for x in live if x not in exact), key=lambda x: x["start"])
+  fallback = iter(remaining)
+  pairs = [(r, item or next(fallback, None)) for r, item in zip(running, exact)]
+  for r, item in pairs:
+    if item is None:
+      continue
+    start, usage = item["start"], item["usage"]
+    r["calls"], r["fail_calls"] = item["calls"], item["fail_calls"]
     if usage:
       r["tin"] = usage.get("input")
       r["tcache"] = usage.get("cached")
       r["tout"] = usage.get("output")
       r["usd"] = 0.0 if r["is_local"] else round(float(usage.get("usd") or 0.0), 4)
       r["source"] = "live"
-    _apply_derived(r, ok_secs)
-    if any(abs(start - other[0]) < 60 for j, other in enumerate(live) if j != i):
+    env = live_env_for_trial(r["rel"])
+    r["live"] = {
+        "serve": item["serve"],
+        "events": item["events"],
+        "telemetry": "serve-jsonl" if item["events"] else "docker-fallback",
+        "workspace": legacy_workspace_snapshot(env) if env and not item["events"] else {},
+    }
+    _apply_derived(r, item["ok_secs"])
+    if any(abs(start - other["start"]) < 60 for other in live if other is not item):
       r["calls_note"] = "~"
 
 

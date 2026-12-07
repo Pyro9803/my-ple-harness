@@ -85,6 +85,19 @@ a.tlink:hover { text-decoration: underline; }
 .tip { position: fixed; pointer-events: none; background: #111827; color: #fff; padding: 6px 9px; border-radius: 6px;
        font-size: 11.5px; line-height: 1.4; max-width: 300px; z-index: 99; display: none; box-shadow: 0 4px 14px rgba(0,0,0,.22); }
 .empty { text-align: center; color: var(--muted); padding: 20px; }
+.live-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(430px, 1fr)); gap: 12px; padding: 14px; }
+.live-card { border: 1px solid var(--border); border-radius: 9px; background: #fff; overflow: hidden; }
+.live-head { padding: 9px 11px; border-bottom: 1px solid var(--border); background: #f8fbff; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.live-head b { font-size: 13px; }
+.live-stats { display: flex; flex-wrap: wrap; gap: 6px; padding: 9px 11px; border-bottom: 1px solid var(--border); }
+.live-stat { background: #f3f4f6; border-radius: 6px; padding: 4px 7px; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.live-body { display: grid; grid-template-columns: 1.25fr .75fr; min-height: 170px; }
+.eventlog { margin: 0; padding: 9px 11px; max-height: 260px; overflow: auto; font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
+.filelist { border-left: 1px solid var(--border); padding: 9px 11px; font-size: 11.5px; color: #374151; overflow: auto; max-height: 260px; }
+.filelist h4 { margin: 0 0 5px; font-size: 11.5px; color: var(--muted); }
+.filelist div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-log { color: #374151; } .ev-exec_start { color: #1d4ed8; } .ev-exec_end { color: #047857; }
+.ev-write_start, .ev-write_end { color: #7c3aed; } .ev-usage { color: #b45309; } .ev-error { color: #dc2626; }
 </style>
 </head>
 <body>
@@ -104,6 +117,14 @@ a.tlink:hover { text-decoration: underline; }
   </header>
 
   <div class="kpis" id="kpis"></div>
+
+  <section class="card" id="liveCard" style="display:none">
+    <div class="card-hd">
+      <h2>Live Operations</h2>
+      <span class="hint">Structured harness events when available; docker fallback for legacy running trials</span>
+    </div>
+    <div class="live-grid" id="liveGrid"></div>
+  </section>
 
   <section class="card">
     <div class="card-hd">
@@ -562,8 +583,43 @@ function renderTrials() {
   });
 }
 
+function liveEventLine(e) {
+  const tm = e.elapsed != null ? `${String(Math.floor(e.elapsed / 60)).padStart(2, "0")}:${String(Math.floor(e.elapsed % 60)).padStart(2, "0")}` : "--:--";
+  let body = e.text || e.command || e.path || "";
+  if (e.event === "usage") body = `model usage in=${fmtTok(e.input)} cached=${fmtTok(e.cached)} out=${fmtTok(e.output)}`;
+  if (e.event === "exec_end") body = `exit ${e.exit_code ?? "?"}${e.timed_out ? " timeout" : ""} ${e.output || e.error || ""}`;
+  if (e.event === "write_end") body = `${e.path} (${fmtTok(e.bytes)}B)`;
+  if (e.event === "read_end") body = `${e.path} (${fmtTok(e.bytes)}B)`;
+  return `<div class="ev-${esc(e.event)}">[${tm}] ${esc(e.event)} ${esc(body).slice(0, 520)}</div>`;
+}
+
+function fileGroup(title, files) {
+  if (!files || !files.length) return "";
+  return `<h4>${esc(title)}</h4>` + files.slice(-10).map((f) =>
+    `<div title="${esc(f.path)}">${esc(f.path.split("/").pop())} <span class="micro">${fmtTok(f.bytes)}B</span></div>`).join("");
+}
+
+function renderLive() {
+  const running = DATA.trials.filter((r) => r.outcome === "RUNNING" && r.live);
+  document.getElementById("liveCard").style.display = running.length ? "" : "none";
+  document.getElementById("liveGrid").innerHTML = running.map((r) => {
+    const live = r.live || {}, ws = live.workspace || {}, events = live.events || [];
+    const stats = [
+      [`${Math.round(r.elapsed_min)}m`, "elapsed"], [`${r.calls ?? "-"}`, "calls"], [fmtUsd(r.usd, r.source), "cost"],
+      [`${fmtTok(r.tin)} in`, `${r.cache_pct != null ? Math.round(r.cache_pct) + "% cached" : "input"}`],
+      [`${fmtTok(r.tout)} out`, "output"], [live.telemetry === "serve-jsonl" ? "structured" : "fallback", "telemetry"],
+    ].map(([v, l]) => `<span class="live-stat"><b>${esc(v)}</b> ${esc(l)}</span>`).join("");
+    const stream = events.length ? events.slice(-35).map(liveEventLine).join("")
+      : `<div class="ev-log">No structured event stream in this pre-telemetry container. Workspace fallback is shown at right; new runs stream tool starts, exits, reads, writes, phase logs, and usage here.</div>`;
+    const files = fileGroup("Outputs", ws.output) + fileGroup("Harness", ws.harness) + fileGroup("Build", ws.build) + fileGroup("Verify", ws.verify);
+    return `<div class="live-card"><div class="live-head"><b><a class="tlink" href="/trial?t=${encodeURIComponent(r.rel)}">${esc(r.task)}</a></b><span class="micro">${esc(r.run_label)} · ${esc(r.model)}</span></div>`
+      + `<div class="live-stats">${stats}</div><div class="live-body"><div class="eventlog">${stream}</div><div class="filelist">${files || "<h4>Workspace</h4><div>No file data yet</div>"}</div></div></div>`;
+  }).join("");
+}
+
 function renderAll() {
   renderKPIs();
+  renderLive();
   renderMatrix();
   renderPareto();
   populateFilters();
