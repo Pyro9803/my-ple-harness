@@ -40,6 +40,32 @@ def test_prose_in_the_list_is_flagged_and_skipped_by_the_snapshot(tmp_path, monk
   assert not asyncio.run(r_empty.snapshot())
 
 
+def test_a_restore_brings_back_the_notes_and_the_build_with_the_deliverables(tmp_path, monkeypatch):
+  out, notes, hard = tmp_path / "out.csv", tmp_path / "notes.md", tmp_path / "hard.txt"
+  (tmp_path / "build").mkdir()
+  script = tmp_path / "build" / "main.py"
+  r = bash_run(tmp_path, monkeypatch, f"{out}\n")
+  monkeypatch.setattr(orchestrator.prompts, "NOTES", str(notes))
+  monkeypatch.setattr(orchestrator.prompts, "HARD_FILE", str(hard))
+  files = (out, notes, hard, script)
+  for f in files:
+    f.write_text("round 3")
+  assert asyncio.run(r.snapshot())
+  for f in files:
+    f.write_text("round 6, discarded")
+  asyncio.run(r.restore())
+  assert [f.read_text() for f in files] == ["round 3"] * 4
+
+
+def test_a_snapshot_needs_no_notes_or_hard_list(tmp_path, monkeypatch):
+  out = tmp_path / "out.csv"
+  out.write_text("x")
+  r = bash_run(tmp_path, monkeypatch, f"{out}\n")
+  monkeypatch.setattr(orchestrator.prompts, "NOTES", str(tmp_path / "notes.md"))
+  monkeypatch.setattr(orchestrator.prompts, "HARD_FILE", str(tmp_path / "hard.txt"))
+  assert asyncio.run(r.snapshot())
+
+
 def test_a_crlf_list_finds_the_files_on_disk(tmp_path, monkeypatch):
   ok = tmp_path / "ok.csv"
   ok.write_text("x")
