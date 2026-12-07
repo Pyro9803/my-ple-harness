@@ -254,7 +254,7 @@ class Run:
         f"Audit incomplete: {x}" for x in gaps]
     await self.s.log(f"hard checks: {len(broken)} broken or unregistered, {len(gaps)} audit gaps")
     last = verdict.parse(text) if not found else "FAIL"
-    self.rank = (bool(gone), len(broken) + len(gaps), last == "FAIL")
+    self.rank = (bool(gone), len(broken) + len(gaps), last != "PASS")
     if not found:
       return last, text
     return "FAIL", text + "\n(The harness found these; any PASS above counts as FAIL.)\n" + "\n".join(found)
@@ -308,7 +308,7 @@ class Run:
     async def keep_if_best():
       nonlocal best
       # never a version with a deliverable missing: a supplied stub tars fine and would overwrite a later real file
-      if self.rank and not self.rank[0] and (best is None or self.rank <= best) and await self.snapshot():
+      if self.rank is not None and not self.rank[0] and (best is None or self.rank <= best) and await self.snapshot():
         best = self.rank
 
     for n in range(MAX_ROUNDS):
