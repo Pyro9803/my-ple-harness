@@ -16,6 +16,9 @@ MAX_EFFORT_MODELS = ("claude", "glm", "gpt-6", "deepseek-v4")
 EFFORT = os.environ.get("REASONING_EFFORT") or (
     "max" if any(m in MODEL.lower() for m in MAX_EFFORT_MODELS) else "high")
 MAX_OUTPUT_TOKENS = int(os.environ.get("MAX_OUTPUT_TOKENS", "32000"))
+# after a reply that reasoned through the whole output cap and said nothing (13 such replies, 416k of 632k output
+# tokens, left a builder with nothing on disk in pleh-20261207-144001); no xhigh: not every provider takes it
+LOWER_EFFORT = {"max": "high", "xhigh": "high", "high": "medium", "medium": "low"}
 # past this prompt size a step saves its state to the notes and hands over to
 # a fresh conversation: cheaper turns, and no context overflow
 HANDOVER_TOKENS = int(os.environ.get("HANDOVER_TOKENS", "250000"))
@@ -37,6 +40,8 @@ FAILED_TOOL = re.compile(r"error\b|exit code (?!0\b)")
 
 WRAP_UP = {"role": "user", "content": "Time or budget for this step is up. Do not"
            " call tools. Reply now with your answer."}
+LOST = ("Your last reply used the whole output limit before it said or did anything, so it was lost. Take a smaller"
+        " step: one tool call now; write a long file in parts or generate it with a short script.")
 HANDOVER = {"role": "user", "content": "This conversation is getting long. Write"
             " everything the next step needs to carry on (state, decisions, what is"
             f" left to do, the build script path) into {HANDOVER_FILE} now (overwrite"
@@ -94,6 +99,7 @@ class Ctx:
   def __init__(self, session, budget, toolbox):
     self.session, self.budget, self.toolbox = session, budget, toolbox
     self.symptom = Symptoms(session.log)
+    self.effort = EFFORT  # lowered for the rest of the task by a reply lost to reasoning
 
 
 async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=False, spend_until=None,
@@ -137,8 +143,8 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
     req = dict(model=MODEL, messages=marked(messages), tools=tools,
                tool_choice="none" if wrap_up else "auto",
                max_completion_tokens=MAX_OUTPUT_TOKENS)
-    if EFFORT.lower() not in ("none", "off"):
-      req["reasoning_effort"] = EFFORT
+    if ctx.effort.lower() not in ("none", "off"):
+      req["reasoning_effort"] = ctx.effort
     try:
       reply = await asyncio.wait_for(client().chat.completions.create(**req), timeout)
     except asyncio.TimeoutError:
@@ -192,6 +198,9 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
         continue
     elif cut:
       await ctx.symptom("reply_cut", f"{out} output tokens")
+      if not message.content and not message.tool_calls and ctx.effort in LOWER_EFFORT:
+        await s.log(f"reasoning effort {ctx.effort} -> {LOWER_EFFORT[ctx.effort]} for the rest of the task")
+        ctx.effort = LOWER_EFFORT[ctx.effort]
     text = head + (message.content or "")
     if final and text:
       s.final_message = text
@@ -207,9 +216,8 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
           await ctx.symptom("gave_up", text[max(0, m.start() - 80):m.end() + 120])
         return text, reason
       nudges, head = nudges + 1, text
-      messages.append({"role": "user", "content": (
-          "Your reply was cut off; continue where it stopped." if cut
-          else "Continue, and finish with your answer.")})
+      nudge = "Your reply was cut off; continue where it stopped." if cut else "Continue, and finish with your answer."
+      messages.append({"role": "user", "content": LOST if cut and not message.content else nudge})
       continue
     nudges, head = 0, ""
     messages.append(turn)
