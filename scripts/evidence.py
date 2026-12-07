@@ -168,6 +168,11 @@ def trial(run_dir, model, local, t):
   md += [f"- score: {t.get('score')}  reward: {t.get('reward')}", f"- status: {t.get('status')} (kind {t.get('kind')})",
          f"- grader exec_status: {entry['exec_status']}", f"- minutes: {entry['minutes']}  cost: ${usd:.2f}",
          f"- tokens: {json.dumps(tok, sort_keys=True)}", f"- symptoms: {', '.join(syms) or 'none'}"]
+  result = load_json(p("result.json")) or {}
+  if exc := result.get("exception_info"):
+    msg = " ".join(str(exc.get("exception_message") or "").split())
+    md += [f"- exception: {exc.get('exception_type')} at {exc.get('occurred_at')}: {msg[:300]}",
+           f"- trial started_at: {result.get('started_at')}  finished_at: {result.get('finished_at')}"]
   if not d:
     md += ["", "No trial folder: the task never ran."]
     return entry, "\n".join(md) + "\n"
@@ -192,7 +197,7 @@ def trial(run_dir, model, local, t):
 
   cap = load_json(p("deliverables", "capture.json")) or {}
   got = {k.lstrip("/"): v.get("bytes") for k, v in (cap.get("files") or {}).items()}
-  cfg = (load_json(p("result.json")) or {}).get("config", {}).get("agent", {}).get("kwargs", {})
+  cfg = result.get("config", {}).get("agent", {}).get("kwargs", {})
   want = [w.lstrip("/") for w in (cfg.get("deliverables") or {}).get(task, [])]
   md += ["", "## Deliverables", "", "| path | bytes | at the end |", "|---|---|---|"]
   rows = [f"| {w} | {got.get(w, '')} | {'yes' if w in got else 'MISSING'} |" for w in want]

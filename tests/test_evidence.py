@@ -145,3 +145,20 @@ def test_metered_model_behind_a_local_proxy_is_priced(tmp_path):
   (run / "run_meta.json").write_text(json.dumps(meta))
   evidence.write_run(str(run), str(out), [])
   assert json.loads((out / "runs" / run.name / "run.json").read_text())["cost_usd"] > 0
+
+
+def test_digest_outcome_shows_the_trial_exception(tmp_path):
+  ple, run = make_run(tmp_path)
+  res = run / "attempt1" / "jobs" / "dev" / "t1__abc" / "result.json"
+  doc = json.loads(res.read_text())
+  doc.update(started_at="2099-01-01T00:00:00Z", finished_at="2099-01-01T06:00:05Z", exception_info={
+      "exception_type": "AgentTimeoutError", "exception_message": "agent ran past\nthe limit " + "x" * 400,
+      "occurred_at": "2099-01-01T06:00:00Z"})
+  res.write_text(json.dumps(doc))
+  out = tmp_path / "evidence"
+  evidence.write_run(str(run), str(out), evidence.secrets(str(ple)))
+  outcome = (out / "runs" / run.name / "t1.md").read_text().split("## Outcome")[1].split("## Grader")[0]
+  line = next(ln for ln in outcome.splitlines() if ln.startswith("- exception:"))
+  assert line.startswith("- exception: AgentTimeoutError at 2099-01-01T06:00:00Z: agent ran past the limit x")
+  assert len(line) < 400 and "x" * 300 not in line
+  assert "started_at: 2099-01-01T00:00:00Z  finished_at: 2099-01-01T06:00:05Z" in outcome
