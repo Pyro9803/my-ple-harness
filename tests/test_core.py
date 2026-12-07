@@ -33,8 +33,14 @@ def test_local_models_are_free(monkeypatch):
   assert is_local_url("http://172.17.0.1:8080/v1")
   assert not is_local_url("host.docker.internal:4000")  # paid Vertex proxy
   assert not is_local_url("https://llm.example.org/v1")
-  assert cost_usd("openai-compatible/llama3.2:3b", 1_000_000, 500_000, 0) == 0.0
+  assert cost_usd("openai-compatible/llama3.2:3b", 1_000_000, 500_000, 0, local=True) == 0.0
   assert cost_usd("openai-compatible/gemma-4-26b", 1_000_000, 500_000, 0, local=True) == 0.0
+  with monkeypatch.context() as m:  # a metered name:tag model is priced, so its money cap fires
+    m.setenv("OPENAI_BASE_URL", "http://172.17.0.1:11435/v1")
+    m.setenv("MODEL_METERED", "1")
+    metered = Budget("openai-compatible/qwen3:32b", deadline=1000.0, cap_usd=1.0)
+    metered.add(1_000_000, 0, 0)
+    assert metered.spent == 1.25 and metered.money_hard()
   monkeypatch.setenv("OPENAI_BASE_URL", "http://host.docker.internal:11434/v1")
   b = Budget("openai-compatible/custom-gguf", deadline=1000.0, cap_usd=1.0)
   b.add(2_000_000, 500_000, 0)
@@ -374,6 +380,28 @@ def test_checkpoint_fires_once_in_the_same_conversation(monkeypatch):
   assert not any(m.get("content") == "WRITE THEM NOW" for m in fake.seen[1])
   assert any(m.get("content") == "WRITE THEM NOW" for m in fake.seen[2])
   assert any(t.startswith("checkpoint: WRITE THEM NOW") for t in s.logs)
+
+
+def test_a_hung_call_is_logged_and_retried(monkeypatch):
+  class HangsOnce(FakeClient):
+    async def create(self, **req):
+      if not self.seen:
+        self.seen.append(None)
+        await asyncio.Event().wait()  # no byte, ever
+      return await super().create(**req)
+
+  s = FakeSession()
+  b = Budget("gemini-3.8-flash", 1000, 0, clock=lambda: s.now)
+  fake = HangsOnce(lambda: None, calls=1)
+  monkeypatch.setattr(agent, "client", lambda: fake)
+  monkeypatch.setattr(agent, "USAGE_FILE", os.devnull)
+  wait_for = asyncio.wait_for
+  monkeypatch.setattr(agent.asyncio, "wait_for", lambda coro, timeout: wait_for(coro, 0.05))
+  s.usage = lambda *a: asyncio.sleep(0)
+  ctx = agent.Ctx(s, b, FakeToolbox())
+  msgs = [{"role": "user", "content": "task"}]
+  assert asyncio.run(agent.run(ctx, msgs, 0)) == ("done", "done")
+  assert "model call timed out after 1000 s; again" in s.logs
 
 
 def test_checkpoint_adds_nothing_when_check_finds_work_on_disk(monkeypatch):

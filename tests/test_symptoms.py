@@ -116,3 +116,38 @@ def test_orient_out_of_time_leaves_its_last_reply_as_the_notes(monkeypatch):
   asyncio.run(orchestrator.solve(s))
   assert "R1 drift <= 0.55 in" in s.files[orchestrator.prompts.NOTES]
   assert "R1 drift <= 0.55 in" in seen[1]  # the builder got it
+
+
+def test_a_full_context_with_nothing_to_cut_hands_over_or_wraps_up(monkeypatch):
+  err = agent.openai.APIStatusError.__new__(agent.openai.APIStatusError)  # skips the HTTP response it wants
+  Exception.__init__(err, "Error code: 413 - prompt is too long: 1048577 tokens > 1048576 maximum")
+  err.status_code = 413
+
+  async def create(**req):
+    raise err
+
+  monkeypatch.setattr(agent, "client", lambda: SimpleNamespace(chat=SimpleNamespace(
+      completions=SimpleNamespace(create=create))))
+  monkeypatch.setattr(symptoms, "STOP", True)  # model_broken would raise Stop
+  msgs = [{"role": "user", "content": "build"}, {"role": "tool", "tool_call_id": "1", "content": "short"}]
+  for handover, want in ((True, "handover"), (False, "wrap_up")):
+    s = FakeSession()
+    ctx = agent.Ctx(s, Budget("gemini-3.8-flash", None, 0, local=True), SimpleNamespace(functions=lambda: []))
+    assert asyncio.run(agent.run(ctx, list(msgs), 0, handover=handover)) == ("", want)
+    assert ctx.symptom.summary() == "context_full"
+  # a fresh conversation that is already full would hand over forever
+  assert asyncio.run(agent.run(ctx, msgs[:1], 0, handover=True)) == ("", "wrap_up")
+
+
+def test_notes_past_the_limit_log_notes_clipped():
+  class LongNotes(FakeSession):
+    async def read_file(self, path):
+      return b"x" * (orchestrator.NOTES_CHARS // 2 + 1)  # notes and handover each
+
+  s = LongNotes()
+  r = orchestrator.Run(s)
+  assert len(asyncio.run(r.notes())) < orchestrator.NOTES_CHARS + 200
+  assert r.ctx.symptom.summary() == "notes_clipped"
+  r = orchestrator.Run(FakeSession())
+  asyncio.run(r.notes())
+  assert r.ctx.symptom.summary() == "none"

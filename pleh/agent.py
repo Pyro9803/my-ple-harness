@@ -144,12 +144,19 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
     except asyncio.TimeoutError:
       if wrap_up:
         return head, reason
+      await s.log(f"model call timed out after {timeout:.0f} s; again")
       continue
     except openai.APIError as exc:
       status = getattr(exc, "status_code", None)
-      if status == 400 and CONTEXT_FULL.search(str(exc)) and shorten(messages):
-        await s.log("context full: cut old tool results")
-        continue
+      if status in (400, 413, 422) and CONTEXT_FULL.search(str(exc)):
+        if shorten(messages):
+          await s.log("context full: cut old tool results")
+          continue
+        await ctx.symptom("context_full", "nothing left to cut")
+        # a fresh conversation from the notes helps only once this one has grown past them, else it loops
+        out = "handover" if handover and any(m["role"] == "tool" for m in messages) else "wrap_up"
+        await s.log(f"step ends ({out}): context full, nothing left to cut")
+        return head, out
       err = str(exc)[:200]
       same_err, last_err = (same_err + 1 if err == last_err else 1), err
       if same_err == 3:

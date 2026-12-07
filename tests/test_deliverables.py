@@ -40,6 +40,17 @@ def test_prose_in_the_list_is_flagged_and_skipped_by_the_snapshot(tmp_path, monk
   assert not asyncio.run(r_empty.snapshot())
 
 
+def test_a_crlf_list_finds_the_files_on_disk(tmp_path, monkeypatch):
+  ok = tmp_path / "ok.csv"
+  ok.write_text("x")
+  r = bash_run(tmp_path, monkeypatch, f"{ok}\r\n{tmp_path}/gone.zip\r\n")
+  assert asyncio.run(r.missing()) == f"{tmp_path}/gone.zip"
+  assert asyncio.run(r.built())
+  (tmp_path / "gone.zip").write_text("z")
+  assert asyncio.run(r.missing()) == "" and asyncio.run(r.snapshot())
+  assert "\r" not in (tmp_path / "deliverables.txt").read_text()
+
+
 def test_a_pass_with_missing_deliverables_is_a_fail(tmp_path, monkeypatch):
   r = bash_run(tmp_path, monkeypatch, f"{tmp_path}/design_record.json\n")
 

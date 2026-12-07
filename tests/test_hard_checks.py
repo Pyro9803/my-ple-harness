@@ -34,6 +34,24 @@ VERDICT: PASS"""
   assert scripts == ["/tmp/harness/verify/drift.py"]
 
 
+def test_only_no_or_not_means_missing_from_the_register():
+  def missing(cell):
+    _, broken, _ = verdict.hard_issues(f"## HARD checks\nR1 | d | 0.5 | 0.55 | 0.91 | {cell} | /tmp/harness/verify/a.py\n", "")
+    return broken == ["R1 d: missing from the register"]
+
+  assert missing("no") and missing("not registered") and missing("no (row absent)") and missing("No")
+  assert not missing("none") and not missing("n/a") and not missing("yes")
+
+
+def test_requirements_heading_at_any_level_and_numbered():
+  assert verdict.hard_ids(NOTES.replace("## Requirements", "### Requirements")
+                          .replace("## Excluded", "### Excluded")) == {"1", "3"}
+  numbered = ("## 3. Requirements\n### 3.1 Loads\n| R1 | drift | HARD |\n### 3.2 Strength\n| R4 | stress | HARD |\n"
+              "## 4. Method\n| R7 | not a requirement | HARD |\n")
+  assert verdict.hard_ids(numbered) == {"1", "4"}
+  assert verdict.hard_ids("## Requirements notes\n# Top\n| R2 | x | HARD |\n") == set()
+
+
 def test_a_hard_requirement_without_a_line_is_a_gap():
   gaps, broken, _ = verdict.hard_issues("## HARD checks\nR1 | d | 0.5 | 0.55 | 0.91 | n/a | met by /x\n", NOTES)
   assert gaps == ["R3: no line in ## HARD checks", "R1: no script of your own for a computed value"]
@@ -87,6 +105,38 @@ def test_a_complete_audit_keeps_its_verdict(tmp_path, monkeypatch):
              f"R3 | chord stress | 20 ksi | 21.6 ksi | 0.93 | yes | {own}\nVERDICT: PASS"]
   r, asks = run_with_bash(tmp_path, monkeypatch, replies)
   assert asyncio.run(r.verify(0)) == ("PASS", replies[0]) and len(asks) == 1
+
+
+def test_a_verifier_that_edits_a_deliverable_or_build_file_is_logged(tmp_path, monkeypatch):
+  own = f"{tmp_path}/verify/own.py"
+  passing = (f"## HARD checks\nR1 | d | 0.5 | 0.55 | 0.91 | yes | {own}\nR3 | s | 20 | 21.6 | 0.93 | yes | {own}\n"
+             "VERDICT: PASS")
+  r, asks = run_with_bash(tmp_path, monkeypatch, [passing])
+  (tmp_path / "build").mkdir()
+  (tmp_path / "build" / "make.py").write_text("print(1)")
+
+  async def reading_run(ctx, msgs, until, **kw):  # only reads, and leaves a cache file the import made
+    (tmp_path / "verify").mkdir(exist_ok=True)
+    (tmp_path / "verify" / "own.py").write_text("print(0.5)")
+    (tmp_path / "build" / "__pycache__").mkdir(exist_ok=True)
+    (tmp_path / "build" / "__pycache__" / "make.pyc").write_text("x")
+    return passing, "done"
+
+  monkeypatch.setattr(orchestrator.agent, "run", reading_run)
+  assert asyncio.run(r.verify(0)) == ("PASS", passing)
+  assert not any("verifier_edited" in t for t in r.s.logs)
+
+  async def editing_run(ctx, msgs, until, **kw):
+    (tmp_path / "verify").mkdir(exist_ok=True)  # verify() wipes it before each audit
+    (tmp_path / "verify" / "own.py").write_text("print(0.5)")
+    (tmp_path / "out.csv").write_text("hand-fixed")
+    (tmp_path / "build" / "make.py").write_text("print(2)")
+    return passing, "done"
+
+  monkeypatch.setattr(orchestrator.agent, "run", editing_run)
+  assert asyncio.run(r.verify(0)) == ("PASS", passing)  # logged, not failed
+  edited = [t for t in r.s.logs if t.startswith("SYMPTOM verifier_edited")]
+  assert len(edited) == 1 and f"{tmp_path}/build/make.py" in edited[0] and f"{tmp_path}/out.csv" in edited[0]
 
 
 def test_a_script_from_the_builder_is_not_the_verifiers_own(tmp_path, monkeypatch):

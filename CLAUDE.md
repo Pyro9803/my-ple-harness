@@ -15,7 +15,7 @@ The kit, the dev-set runner and the docs live in the sibling checkout `../ple` (
 ## Commands
 
 ```bash
-# tests (no network; needs the pinned requirements importable)
+# tests (no network; needs the pinned requirements importable); .github/workflows/tests.yml runs it on push and PR
 uv run --with pytest --with-requirements requirements.txt python -m pytest -q tests
 # one test
 uv run --with pytest --with-requirements requirements.txt python -m pytest -q tests/test_core.py::test_verdict
@@ -87,9 +87,11 @@ grade whole output directories.
 - `/tmp/harness/notes.md`: written by ORIENT. Sections: Deliverables, Grading, Requirements (R1..., HARD flags),
   Method, Objective, Plan and Status. Builders update Status; the verifier is told the notes may be wrong.
 - `/tmp/harness/handover.md`: a builder's state when it hands over. `Run.notes()` appends it to the notes, which
-  builders only edit in `## Status` (a handover once overwrote 21 KB of requirements with 6 KB of status).
+  builders only edit in `## Status` (a handover once overwrote 21 KB of requirements with 6 KB of status). Past
+  `NOTES_CHARS` (60k, head and tail kept) it logs `SYMPTOM notes_clipped`: the cut middle holds the Requirements.
 - `/tmp/harness/deliverables.txt`: one final file path per line. Used for the missing-file check, the snapshot and
-  the restore.
+  the restore. Every harness command that reads it goes through `orchestrator.on_list`, which strips CRLF line
+  ends in place first (a `\r` in every path made files on disk count as missing).
 - `/tmp/harness/build/`: the builder's single build script, which regenerates every deliverable from one run.
 - `/tmp/harness/verify/`: the verifier's own scripts and unpacked copies.
 
@@ -132,14 +134,15 @@ Things that span files:
   `time_for` refuses a step that would get under `MIN_STEP_SEC`; `verify_room` refuses a verify that would get under
   half a verify step, because a verify cut short always counts as FAIL.
 - **Stalls.** Each model call gives up after `CALL_TIMEOUT_SEC` (600 s, 1200 s at max effort) and `agent.run` retries
-  it with a log line; v2 lost 30-90 min per task to calls that hung 30 min with no byte.
+  it after a `model call timed out after <n> s; again` line (in a wrap-up it returns instead); v2 lost 30-90 min per task to calls that hung 30 min with no byte.
 - **Money.** `COST_CAP_USD` comes from `submission.yaml` `env:`. `eval/run.py --env-file` does not reach the serve
   container. Prices are in `pleh/budget.py`; an unknown model is priced at the pro tier. **Remove `COST_CAP_USD`
   before the final dev-set run that produces `artifacts/`**: the contest's models are sponsored and only the 6-hour
   limit applies there. `tests/test_submission.py` fails while a local-model setting (`STOP_ON_SYMPTOMS`,
   `REASONING_EFFORT`, `MAX_OUTPUT_TOKENS`, `HANDOVER_TOKENS`, `CALL_TIMEOUT_SEC`, `TIME_LIMIT_SEC`) is in `env:` and
   `model_api` is not a free `openai-compatible/` one.
-- **Metered.** A model behind a local URL counts as free. `MODEL_METERED=1` (submission.yaml `env:` only, like
+- **Metered.** A model behind a local URL counts as free; its name never does (a `name:tag` model is priced like any
+  other). `MODEL_METERED=1` (submission.yaml `env:` only, like
   `COST_CAP_USD`) prices it anyway, for a metered remote model behind a local proxy. `Budget` and the dashboard both
   read it from there. `scripts/opencode_go_proxy.py` is such a proxy (dev only): it adds the `x-opencode-session`
   header OpenCode Go needs, reads `OPENCODE_API_KEY`, and binds the docker bridge, `172.17.0.1:11435`.
@@ -151,13 +154,22 @@ Things that span files:
 - **Dev time limit.** `TIME_LIMIT_SEC` (submission.yaml `env:`, dev only) shortens the run; phase shares stay.
 - **Handover.** `agent.run` returns `reason="handover"` once the prompt grows past 250k tokens. `Run.work` then
   restarts the builder with `CONTINUE` + the notes.
+- **Context full.** A reply cut by a full window, or a call refused with a context-length error (400, 413 or 422),
+  first cuts old tool results (`shorten`). With nothing left to cut it logs `SYMPTOM context_full` and the step hands
+  over (a builder past its first prompt) or wraps up, never `model_broken`: that STOP code once ended tasks whose
+  only problem was a long conversation.
 - **Verdict.** Only an explicit last `VERDICT: PASS|FAIL` line counts (`pleh/verdict.py`). An empty or unclear
   report is FAIL, so nothing gets snapshotted by accident. The harness then overrides a PASS to FAIL when a
   deliverable is missing, or when the verifier's `## HARD checks` lines (`R<n> | quantity | value | limit |
-  utilization | registered | script`) show a utilization above 1, an unregistered requirement, or an incomplete
-  audit: a HARD id from the notes with no line, or no fresh script of the verifier's own under `verify/` (one that
+  utilization | registered | script`) show a utilization above 1, an unregistered requirement (`registered` starts with the word `no` or `not`;
+  `none` and `n/a` pass), or an incomplete
+  audit: a HARD id from the notes' Requirements section (any heading level, numbered or not, subheadings
+  included) with no line, or no fresh script of the verifier's own under `verify/` (one that
   reads `build/` does not count). An incomplete audit first gets one `AUDIT_GAPS` follow-up in the same
-  conversation. v2's verifier passed a limit it never recomputed (wind: 0.549 in reported, 0.594 graded).
+  conversation. v2's verifier passed a limit it never recomputed (wind: 0.549 in reported, 0.594 graded). The
+  verifier is read-only: `Run.verify` compares sha256 sums of the listed deliverables and `build/` before and after
+  it and logs a change as `SYMPTOM verifier_edited` (its verdict stands: a verifier that re-runs the build rewrites
+  zips with new timestamps, and a forced FAIL would block every PASS).
 - **First build.** It ends at 80% of the time left or once it has spent 35% of a money cap (`BUILD_SPEND`) on top of
   what orient spent, whichever comes first, so a missing deliverable gets its own build step: 4 of 4 first builds in
   v2/v3 ended with none on disk although the prompt asked for an early version. Halfway to either bound, if nothing

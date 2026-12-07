@@ -27,6 +27,12 @@ MAX_ROUNDS = 8
 MAX_OPT_ROUNDS = 3
 SNAP = f"{prompts.HOME}/best/snap.tgz"
 SNAP_MAX_BYTES = 500_000_000
+NOTES_CHARS = 60_000  # the largest notes seen in a run were 31 KB
+
+
+def on_list(command):
+  """`command`, run after the deliverables list loses CRLF line ends: a `\\r` in every path made files count missing."""
+  return f"sed -i 's/\\r$//' {prompts.DELIVERABLES} 2>/dev/null; {command}"
 
 
 def cap_from_env():
@@ -55,8 +61,8 @@ class Run:
 
   async def built(self):
     """Whether at least one listed deliverable is on disk."""
-    _, out = await self.sh(f"grep '^/' {prompts.DELIVERABLES} 2>/dev/null | while IFS= read -r p; do"
-                           f" [ -s \"$p\" ] && {{ echo BUILT; break; }}; done")
+    _, out = await self.sh(on_list(f"grep '^/' {prompts.DELIVERABLES} 2>/dev/null | while IFS= read -r p; do"
+                                   f" [ -s \"$p\" ] && {{ echo BUILT; break; }}; done"))
     return "BUILT" in out
 
   def system(self, template):
@@ -100,7 +106,9 @@ class Run:
     hand = await self.read(prompts.HANDOVER_FILE)
     if hand:
       notes += f"\n\n## Handover from the previous builder ({prompts.HANDOVER_FILE})\n{hand}"
-    return clip(notes, 60_000)
+    if len(notes) > NOTES_CHARS:  # clip keeps head and tail: the Requirements in the middle may be cut
+      await self.ctx.symptom("notes_clipped", f"{len(notes)} characters, over {NOTES_CHARS}")
+    return clip(notes, NOTES_CHARS)
 
   async def dump(self, label, text):
     """Logs `text` whole, in chunks under the 20k-character log limit, so a run can be traced afterwards."""
@@ -114,26 +122,26 @@ class Run:
     with contextlib.suppress(Exception):
       await self.dump("notes", await self.read(prompts.NOTES))
       await self.dump("handover", await self.read(prompts.HANDOVER_FILE))
-      _, out = await self.sh(
+      _, out = await self.sh(on_list(
           f"cat {prompts.DELIVERABLES}; echo; echo '--- sizes (missing = not on disk)';"
           f" while IFS= read -r p || [ -n \"$p\" ]; do [ -z \"$p\" ] && continue; ls -l \"$p\" 2>/dev/null || echo \"missing $p\";"
           f" done < {prompts.DELIVERABLES}; echo '--- scratch'; find {prompts.HOME} -type f -size -50M"
-          f" -not -path '*/verify/unpacked/*' | head -200 | xargs -r ls -l")
+          f" -not -path '*/verify/unpacked/*' | head -200 | xargs -r ls -l"))
       await self.dump("deliverables and scratch files", out)
 
   async def missing(self):
-    code, out = await self.sh(
+    code, out = await self.sh(on_list(
         f"test -s {prompts.DELIVERABLES} || {{ echo NO_LIST; exit; }};"
         f" while IFS= read -r p || [ -n \"$p\" ]; do case \"$p\" in '') ;; /*) [ -s \"$p\" ] || echo \"$p\";;"
-        f" *) echo \"$p\";; esac; done < {prompts.DELIVERABLES}")  # a line that is not an absolute path counts too
+        f" *) echo \"$p\";; esac; done < {prompts.DELIVERABLES}"))  # a line that is not an absolute path counts too
     return out.strip()
 
   async def snapshot(self):
     d = prompts.DELIVERABLES
-    code, out = await self.sh(
+    code, out = await self.sh(on_list(
         f"mkdir -p {prompts.HOME}/best && size=$(grep '^/' {d} | xargs -r -d '\\n' du -cb -- | tail -1 | cut -f1);"
         f" [ -n \"$size\" ] && [ \"$size\" -le {SNAP_MAX_BYTES} ] && grep '^/' {d} | tar -czf {SNAP}.tmp -P -T -"
-        f" && mv {SNAP}.tmp {SNAP} && echo OK", 300)
+        f" && mv {SNAP}.tmp {SNAP} && echo OK"), 300)
     await self.s.log(f"snapshot: {out.strip()[-200:]}")
     return "OK" in out
 
@@ -181,15 +189,24 @@ class Run:
       gaps += out.strip().splitlines()
     return gaps, broken
 
+  async def sums(self):
+    """{path: sha256} of the listed deliverables and the files under build/, from one exec."""
+    _, out = await self.sh(on_list(
+        f"{{ grep '^/' {prompts.DELIVERABLES}; find {prompts.HOME}/build -type f -not -path '*/__pycache__/*'; }}"
+        f" 2>/dev/null | sort -u"
+        f" | xargs -r -d '\\n' sha256sum 2>/dev/null"), 300)
+    return {path: digest for digest, _, path in (line.partition("  ") for line in out.splitlines()) if path}
+
   async def verify(self, until):
     await self.sh(f"rm -rf {prompts.HOME}/verify && mkdir -p {prompts.HOME}/verify")  # no stale unpacked copies
-    paths, notes = await self.sh(f"cat {prompts.DELIVERABLES}"), await self.notes()
+    paths, notes = await self.sh(on_list(f"cat {prompts.DELIVERABLES}")), await self.notes()
     msgs = [{"role": "system", "content": self.system(prompts.VERIFY)},
             {"role": "user", "content": (
                 f"## Task\n{self.s.instruction}\n\n## Deliverable paths\n{paths[1]}\n\n"
                 f"## Notes (may be wrong)\n{notes}")}]
     if not verdict.hard_ids(notes):
       await self.ctx.symptom("empty_audit", "no R<n> line flagged HARD under ## Requirements in the notes")
+    before = await self.sums()  # the verifier is read-only: a file it fixed by hand would not survive a rebuild
     text, reason = await agent.run(self.ctx, msgs, until)
     gaps, broken = await self.hard_check(text, notes)
     # v2's verifier passed a broken limit it never computed: a PASS must first finish its audit
@@ -198,6 +215,12 @@ class Run:
       more, reason = await agent.run(self.ctx, msgs, until)
       text = f"{text}\n\n(After the harness asked to complete the audit:)\n{more}"
       gaps, broken = await self.hard_check(text, notes)
+    after = await self.sums()
+    # logged, not failed: a verifier that re-runs the build rewrites zips with new timestamps, and a forced FAIL would
+    # then block every PASS; new scratch files in build/ are not edits
+    if changed := sorted(p for p in before.keys() | after.keys() if before.get(p) != after.get(p)
+                         and (p in before or not p.startswith(f"{prompts.HOME}/build/"))):
+      await self.ctx.symptom("verifier_edited", " ".join(changed))
     if reason in ("wrap_up", "broke"):  # an audit cut short never passes
       why = "ran out of time" if reason == "wrap_up" else "stopped on a model error"
       return "FAIL", (text or "(the verifier gave no report)") + (
