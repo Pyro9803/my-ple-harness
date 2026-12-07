@@ -1,0 +1,53 @@
+{
+  "run": "pleh-20261208-012349",
+  "date": "2026-12-07T21:15:56Z",
+  "label": "deepseek-flash 604489a blind verifier + CAD tables + helpers, 2 code-graded tasks, effort medium, no cap",
+  "git_sha": "604489a",
+  "git_dirty": true,
+  "model": "openai-compatible/deepseek-v4.1-flash",
+  "model_base_url": "http://172.17.0.1:11434/v1",
+  "env": {
+    "REASONING_EFFORT": "medium",
+    "MODEL_METERED": "1",
+    "TIME_LIMIT_SEC": "10800",
+    "STOP_ON_SYMPTOMS": "1"
+  },
+  "mean_score": 0.187302,
+  "cost_usd": 1.7263,
+  "trials": [
+    {
+      "task": "roof-deck-design",
+      "score": 0.114286,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 170.5,
+      "cost_usd": 0.9464,
+      "tokens": {
+        "input": 43636280,
+        "cache": 41816320,
+        "output": 913234
+      },
+      "symptoms": [],
+      "digest": "roof-deck-design.md",
+      "notes": "roof-deck-design.notes.md"
+    },
+    {
+      "task": "wind-diaphragm-shear",
+      "score": 0.260317,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 166.6,
+      "cost_usd": 0.7799,
+      "tokens": {
+        "input": 35250477,
+        "cache": 33546496,
+        "output": 706083
+      },
+      "symptoms": [],
+      "digest": "wind-diaphragm-shear.md",
+      "notes": "wind-diaphragm-shear.notes.md"
+    }
+  ]
+}
