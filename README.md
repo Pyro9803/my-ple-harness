@@ -17,6 +17,9 @@ git show origin/evidence:runs/<run-id>/<task>.md
   Timeline (the harness's control lines: phases, SYMPTOMs, verifier rounds, snapshots, rescue, done), Last verifier
   report, Notes at the end, Deliverables (and whether each existed at the end), Final message head, Sources (paths of
   the full files on the machine that ran it). Every section is clipped to a fixed budget.
+- `runs/<run-id>/<task>.notes.md`: the harness's notes at the end of the trial, whole (the digest keeps head and
+  tail). The Requirements matrix and the HARD list are here.
+- Folders under `runs/<run-id>/` (such as `live/`) are added by other tools; a rerun of evidence.py keeps them.
 
 The dev tasks are a measuring stick for the 56 hidden test tasks. Use the evidence to diagnose mechanisms (why a
 phase stalled, why a verifier passed a broken limit, why a deliverable went missing) and fix them generically. Never

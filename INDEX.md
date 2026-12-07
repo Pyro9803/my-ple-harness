@@ -4,6 +4,9 @@ One row per trial, newest run first. See README.md for what each file holds.
 
 | run | date | label | sha | model | task | score | cost | min | status | digest |
 |---|---|---|---|---|---|---|---|---|---|---|
+| pleh-20261207-141120 | 2026-12-07 | deepseek-flash new checks ea24e8f | ea24e8f | openai-compatible/deepseek-v4.1-flash | data-hall-mep-routing | 0.000 | $0.00 | 11 | ok; model_broken, model_error_loop | [digest](runs/pleh-20261207-141120/data-hall-mep-routing.md) |
+| pleh-20261207-141120 | 2026-12-07 | deepseek-flash new checks ea24e8f | ea24e8f | openai-compatible/deepseek-v4.1-flash | data-center-site-model | 0.000 | $0.00 | 11 | ok; model_broken, model_error_loop | [digest](runs/pleh-20261207-141120/data-center-site-model.md) |
+| pleh-20261207-141120 | 2026-12-07 | deepseek-flash new checks ea24e8f | ea24e8f | openai-compatible/deepseek-v4.1-flash | roof-deck-design | 0.000 | $0.00 | 11 | ok; model_broken, model_error_loop | [digest](runs/pleh-20261207-141120/roof-deck-design.md) |
 | pleh-20261207-033405 | 2026-12-07 | deepseek-flash 3-domain checks | 8bcda31 | openai-compatible/deepseek-v4.1-flash | frame-extension-method | 0.379 | $0.79 | 154 | ok; empty_audit | [digest](runs/pleh-20261207-033405/frame-extension-method.md) |
 | pleh-20261207-033405 | 2026-12-07 | deepseek-flash 3-domain checks | 8bcda31 | openai-compatible/deepseek-v4.1-flash | mv-conveyance-study | 0.238 | $1.27 | 159 | ok; empty_audit | [digest](runs/pleh-20261207-033405/mv-conveyance-study.md) |
 | pleh-20261207-033405 | 2026-12-07 | deepseek-flash 3-domain checks | 8bcda31 | openai-compatible/deepseek-v4.1-flash | cooling-water-flush-plan | 0.409 | $1.16 | 170 | ok | [digest](runs/pleh-20261207-033405/cooling-water-flush-plan.md) |
