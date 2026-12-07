@@ -87,13 +87,15 @@ class LiveSession:
     await self.emit("read_end", op=op, path=path, bytes=len(data))
     return data
 
-  async def write_file(self, path, content):
-    size = len(content.encode("utf-8")) if isinstance(content, str) else len(content)
+  async def write_file(self, path, content, append=False):
+    # telemetry never raises: taskbridge rejects bad content with a TaskError the model sees
+    size = len(content.encode("utf-8")) if isinstance(content, str) else (
+        len(content) if isinstance(content, (bytes, bytearray)) else None)
     self._seq += 1
     op = self._seq
     await self.emit("write_start", op=op, path=path, bytes=size)
     try:
-      result = await self._session.write_file(path, content)
+      result = await self._session.write_file(path, content, append=append)
     except Exception as exc:
       await self.emit("write_end", op=op, path=path, error=f"{type(exc).__name__}: {clip(exc, 300)}")
       raise

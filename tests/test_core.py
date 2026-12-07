@@ -237,7 +237,7 @@ def test_live_session_writes_structured_events(tmp_path):
     async def read_file(self, path):
       return b"abc"
 
-    async def write_file(self, path, content):
+    async def write_file(self, path, content, append=False):
       return len(content)
 
   async def go():
@@ -258,6 +258,20 @@ def test_live_session_writes_structured_events(tmp_path):
   assert raw.final_message == "final"
   assert kinds == ["log", "usage", "exec_start", "exec_end", "read_start", "read_end", "write_start", "write_end"]
   assert events[3]["output"] == "done" and events[5]["bytes"] == 3
+
+
+def test_live_write_of_non_text_content_returns_an_error(tmp_path):
+  from pleh import tools
+
+  class Raw:
+    async def write_file(self, path, data, append=False):
+      if not isinstance(data, (bytes, bytearray, str)):
+        raise tools.taskbridge.TaskError("write_file: the data is bytes or text")
+      return len(data)
+
+  box = tools.Toolbox(LiveSession(Raw(), str(tmp_path / "live.jsonl")))
+  call = {"name": "write_file", "arguments": '{"path": "/y", "content": null}'}
+  assert asyncio.run(box.run(call)).startswith("error:")
 
 
 def test_rescue_writes_missing_deliverables_past_the_soft_cap(monkeypatch):
