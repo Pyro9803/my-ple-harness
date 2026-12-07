@@ -54,7 +54,9 @@ class Run:
     self.tb = Toolbox(session)
     self.ctx = agent.Ctx(session, self.b, self.tb)
     self.start = {}  # {path: sha256}, see mark_start
-    self.rank = None  # of the last audit, lower is better: (deliverable missing, HARD broken or unchecked, FAIL)
+    # of the last audit, lower is better: (deliverable missing, HARD broken or unchecked, FAIL). shortcut: a noisy
+    # count over a HARD list that may grow between rounds; compare on a frozen list if rollbacks look wrong
+    self.rank = None
 
   async def phase(self, name):
     """Logs the start of a step; symptoms carry its name."""
@@ -313,7 +315,7 @@ class Run:
         break
       await self.phase(f"verify {n + 1}")
       last, report = await self.verify(self.step_until(VERIFY_LEN))
-      dirty = False
+      dirty = self.rank is None  # a cut-short audit leaves the work unchecked: the final check may still fit
       await s.log(f"round {n + 1}: verifier {last}; {b.summary()}")
       await self.dump(f"round {n + 1} verifier report", report)
       await keep_if_best()
@@ -337,7 +339,7 @@ class Run:
     if dirty and best is not None and self.verify_room(until):
       await self.phase("final check")
       last, report = await self.verify(until)
-      dirty = False
+      dirty = self.rank is None
       await s.log(f"final check: verifier {last}")
       await self.dump("final check verifier report", report)
       await keep_if_best()
