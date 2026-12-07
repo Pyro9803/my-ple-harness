@@ -1,0 +1,39 @@
+{
+  "run": "pleh-20261206-121721",
+  "date": "2026-12-06T13:26:31Z",
+  "label": "qwen35-9b-first",
+  "git_sha": "991fa7b",
+  "git_dirty": true,
+  "model": "openai-compatible/qwen3.5:9b-np",
+  "model_base_url": "http://localhost:11434/v1",
+  "env": {
+    "COST_CAP_USD": "2",
+    "TIME_LIMIT_SEC": "10800",
+    "STOP_ON_SYMPTOMS": "1"
+  },
+  "mean_score": 0.0,
+  "cost_usd": 0.0,
+  "trials": [
+    {
+      "task": "seismic-diaphragm-shear",
+      "score": 0.0,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ERR_NO_SUBMISSION",
+      "minutes": 68.2,
+      "cost_usd": 0.0,
+      "tokens": {
+        "input": 3872190,
+        "cache": 2748931,
+        "output": 71038
+      },
+      "symptoms": [
+        "bad_deliverables_list",
+        "context_full",
+        "nothing_built",
+        "reply_cut"
+      ],
+      "digest": "seismic-diaphragm-shear.md"
+    }
+  ]
+}

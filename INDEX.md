@@ -4,6 +4,7 @@ One row per trial, newest run first. See README.md for what each file holds.
 
 | run | date | label | sha | model | task | score | cost | min | status | digest |
 |---|---|---|---|---|---|---|---|---|---|---|
+| pleh-20261206-121721 | 2026-12-06 | qwen35-9b-first | 991fa7b | openai-compatible/qwen3.5:9b-np | seismic-diaphragm-shear | 0.000 | $0.00 | 68 | ok; bad_deliverables_list, context_full, nothing_built, reply_cut | [digest](runs/pleh-20261206-121721/seismic-diaphragm-shear.md) |
 | pleh-20261206-111457 | 2026-12-06 | qwen35-latest-tested | 991fa7b | openai-compatible/qwen3.5:4b-np | seismic-diaphragm-shear | 0.000 | $0.00 | 56 | evaluator: CancelledError; bad_deliverables_list, context_full, no_notes, reply_cut | [digest](runs/pleh-20261206-111457/seismic-diaphragm-shear.md) |
 | pleh-20261206-172656 | 2026-12-06 | local qwen3.5:4b-np thinking 48k, context-full fix | b0fad03 | openai-compatible/qwen3.5:4b-np | seismic-diaphragm-shear | 0.000 | $0.00 | 31 | ok; bad_deliverables_list, context_full, no_notes, nothing_built, reply_cut | [digest](runs/pleh-20261206-172656/seismic-diaphragm-shear.md) |
 | pleh-20261206-165124 | 2026-12-06 | local qwen3.5:4b-np thinking, doc extraction + symptoms | f3ce128 | openai-compatible/qwen3.5:4b-np | seismic-diaphragm-shear | 0.000 | $0.00 | 30 | ok; bad_deliverables_list, no_notes, nothing_built, reply_cut | [digest](runs/pleh-20261206-165124/seismic-diaphragm-shear.md) |
