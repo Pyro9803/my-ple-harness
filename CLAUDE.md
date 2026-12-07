@@ -15,7 +15,7 @@ The kit, the dev-set runner and the docs live in the sibling checkout `../ple` (
 ## Commands
 
 ```bash
-# tests (no network; needs the pinned requirements importable)
+# tests (no network; needs the pinned requirements importable); .github/workflows/tests.yml runs it on push and PR
 uv run --with pytest --with-requirements requirements.txt python -m pytest -q tests
 # one test
 uv run --with pytest --with-requirements requirements.txt python -m pytest -q tests/test_core.py::test_verdict
