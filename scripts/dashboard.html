@@ -56,7 +56,7 @@ a.tlink:hover { text-decoration: underline; }
 .b-INFEASIBLE { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bd); }
 .b-PARSE_ERR, .b-NO_SUBMISSION, .b-ERROR { background: var(--err-bg); color: var(--err-fg); border-color: var(--err-bd); }
 .b-GRADER_FAIL { background: var(--grad-bg); color: var(--grad-fg); border-color: var(--grad-bd); }
-.b-CANCELLED { background: var(--mut-bg); color: var(--mut-fg); border-color: var(--mut-bd); }
+.b-CANCELLED, .b-STOPPED { background: var(--mut-bg); color: var(--mut-fg); border-color: var(--mut-bd); }
 .b-RUNNING { background: var(--run-bg); color: var(--run-fg); border-color: var(--run-bd); }
 .pill { display: inline-block; padding: 0 5px; border-radius: 4px; font-size: 10.5px; background: #f3f4f6; color: #4b5563; border: 1px solid #e5e7eb; margin-right: 3px; }
 .pill-warn { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bd); }
@@ -70,7 +70,7 @@ a.tlink:hover { text-decoration: underline; }
 .mc-INFEASIBLE { background: var(--warn-bg); border-color: var(--warn-bd); color: var(--warn-fg); }
 .mc-PARSE_ERR, .mc-NO_SUBMISSION, .mc-ERROR { background: var(--err-bg); border-color: var(--err-bd); color: var(--err-fg); }
 .mc-GRADER_FAIL { background: var(--grad-bg); border-color: var(--grad-bd); color: var(--grad-fg); }
-.mc-CANCELLED { background: var(--mut-bg); border-color: var(--mut-bd); color: var(--mut-fg); }
+.mc-CANCELLED, .mc-STOPPED { background: var(--mut-bg); border-color: var(--mut-bd); color: var(--mut-fg); }
 .mc-RUNNING { background: var(--run-bg); border-color: var(--run-bd); color: var(--run-fg); }
 .pos { color: #059669; font-weight: 600; }
 .neg { color: #dc2626; font-weight: 600; }
@@ -85,20 +85,36 @@ a.tlink:hover { text-decoration: underline; }
 .tip { position: fixed; pointer-events: none; background: #111827; color: #fff; padding: 6px 9px; border-radius: 6px;
        font-size: 11.5px; line-height: 1.4; max-width: 300px; z-index: 99; display: none; box-shadow: 0 4px 14px rgba(0,0,0,.22); }
 .empty { text-align: center; color: var(--muted); padding: 20px; }
-.live-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(430px, 1fr)); gap: 12px; padding: 14px; }
+.live-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(600px, 1fr)); gap: 12px; padding: 14px; }
 .live-card { border: 1px solid var(--border); border-radius: 9px; background: #fff; overflow: hidden; }
 .live-head { padding: 9px 11px; border-bottom: 1px solid var(--border); background: #f8fbff; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .live-head b { font-size: 13px; }
 .live-stats { display: flex; flex-wrap: wrap; gap: 6px; padding: 9px 11px; border-bottom: 1px solid var(--border); }
 .live-stat { background: #f3f4f6; border-radius: 6px; padding: 4px 7px; font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.live-body { display: grid; grid-template-columns: 1.25fr .75fr; min-height: 170px; }
+.live-body { display: grid; grid-template-columns: 1fr; }
+.live-body.with-files { grid-template-columns: 1fr 220px; }
 /* column-reverse anchors the scroll at the newest line, even when the page renders hidden */
-.eventlog { display: flex; flex-direction: column-reverse; margin: 0; padding: 9px 11px; max-height: 260px; overflow: auto; font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
-.filelist { border-left: 1px solid var(--border); padding: 9px 11px; font-size: 11.5px; color: #374151; overflow: auto; max-height: 260px; }
+.eventlog { display: flex; flex-direction: column-reverse; margin: 0; padding: 10px 12px; height: 62vh; min-height: 360px; overflow: auto;
+            background: #0b1220; color: #cbd5e1; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-word; }
+.filelist { border-left: 1px solid var(--border); padding: 9px 11px; font-size: 11.5px; color: #374151; overflow: auto; height: 62vh; min-height: 360px; }
 .filelist h4 { margin: 0 0 5px; font-size: 11.5px; color: var(--muted); }
 .filelist div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ev-log { color: #374151; } .ev-exec_start { color: #1d4ed8; } .ev-exec_end { color: #047857; }
-.ev-write_start, .ev-write_end { color: #7c3aed; } .ev-usage { color: #b45309; } .ev-error { color: #dc2626; }
+.live-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.live-legend { display: inline-flex; gap: 12px; background: #0b1220; border-radius: 6px; padding: 4px 10px; font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
+/* one colour per meaning */
+.ln { padding: 1px 0 1px 8px; border-left: 3px solid transparent; }
+.ln .tm { color: #64748b; margin-right: 10px; }
+.k-cmd { color: #7dd3fc; }
+.k-out { color: #94a3b8; }
+.k-file { color: #c4b5fd; }
+.k-note { color: #e2e8f0; }
+.k-mile { color: #f8fafc; font-weight: 600; }
+.ln.k-mile { border-left-color: #fbbf24; background: rgba(251, 191, 36, .09); margin-top: 6px; padding-top: 3px; padding-bottom: 3px; }
+.k-good { color: #4ade80; }
+.ln.k-good { border-left-color: #4ade80; background: rgba(74, 222, 128, .09); }
+.k-bad { color: #f87171; }
+.ln.k-bad { border-left-color: #f87171; background: rgba(248, 113, 113, .10); }
+.eventlog.miles .ln:not(.k-mile):not(.k-note.k-bad) { display: none; }
 </style>
 </head>
 <body>
@@ -122,7 +138,10 @@ a.tlink:hover { text-decoration: underline; }
   <section class="card" id="liveCard" style="display:none">
     <div class="card-hd">
       <h2>Live Operations</h2>
-      <span class="hint">Structured harness events when available; docker fallback for legacy running trials</span>
+      <div class="live-tools">
+        <span class="live-legend"><span class="k-cmd">$ command</span><span class="k-out">output</span><span class="k-file">file</span><span class="k-mile">phase · round</span><span class="k-good">pass</span><span class="k-bad">fail · symptom</span></span>
+        <label class="chk"><input type="checkbox" id="liveMiles"> Milestones only</label>
+      </div>
     </div>
     <div class="live-grid" id="liveGrid"></div>
   </section>
@@ -276,7 +295,7 @@ function renderMatrix() {
       const c = m.cells[t];
       if (!c) return `<td class="n" style="color:var(--subtle)">·</td>`;
       const main = c.measured && c.score != null ? c.score.toFixed(3) : c.outcome === "RUNNING" ? "RUN"
-                 : c.outcome === "GRADER_FAIL" ? "G-FAIL" : c.outcome === "CANCELLED" ? "CANC" : "ERR";
+                 : c.outcome === "GRADER_FAIL" ? "G-FAIL" : c.outcome === "CANCELLED" ? "CANC" : c.outcome === "STOPPED" ? "STOP" : "ERR";
       let sub = "";
       if (c.mean_p != null) {
         const p = c.mean_p.toFixed(2);
@@ -584,14 +603,49 @@ function renderTrials() {
   });
 }
 
+// a harness log line that repeats a tool call: the exec/read/write events already show it
+const TOOL_ECHO = /^[\w.-]+ \{/;
+const MILE = /^(phase |reasoning effort|model refused images|round \d+:|final check|step ends|restored best|snapshot:|rescue:|deliverables missing|handover|checkpoint:|done:|symptoms:|stopped early)/;
+const BAD = /^SYMPTOM|verifier FAIL|failed for good|timed out|\b[1-9]\d* broken|\b[1-9]\d* audit gaps/;
+const GOOD = /verifier PASS|snapshot: OK/;
+
+function liveClock(sec) {
+  if (sec == null) return "--:--";
+  const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = Math.floor(sec % 60);
+  const mmss = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  return h ? `${h}:${mmss}` : mmss;
+}
+
+function clipLines(text, n) {
+  const lines = String(text).replace(/\s+$/, "").split("\n");
+  const head = lines.slice(0, n).map((l) => (l.length > 240 ? l.slice(0, 240) + "…" : l));
+  return head.join("\n") + (lines.length > n ? `\n… ${lines.length - n} more lines` : "");
+}
+
 function liveEventLine(e) {
-  const tm = e.elapsed != null ? `${String(Math.floor(e.elapsed / 60)).padStart(2, "0")}:${String(Math.floor(e.elapsed % 60)).padStart(2, "0")}` : "--:--";
-  let body = e.text || e.command || e.path || "";
-  if (e.event === "usage") body = `model usage in=${fmtTok(e.input)} cached=${fmtTok(e.cached)} out=${fmtTok(e.output)}`;
-  if (e.event === "exec_end") body = `exit ${e.exit_code ?? "?"}${e.timed_out ? " timeout" : ""} ${e.output || e.error || ""}`;
-  if (e.event === "write_end") body = `${e.path} (${fmtTok(e.bytes)}B)`;
-  if (e.event === "read_end") body = `${e.path} (${fmtTok(e.bytes)}B)`;
-  return `<div class="ev-${esc(e.event)}">[${tm}] ${esc(e.event)} ${esc(body).slice(0, 520)}</div>`;
+  let kind, text;
+  if (e.event === "log") {
+    const t = e.text || "";
+    if (TOOL_ECHO.test(t)) return "";
+    kind = MILE.test(t) ? "mile" : t.startsWith("cost:") ? "out" : "note";
+    if (BAD.test(t)) kind += " k-bad";
+    else if (GOOD.test(t)) kind += " k-good";
+    text = clipLines(t, 6);
+  } else if (e.event === "exec_start") {
+    kind = "cmd";
+    text = "$ " + clipLines(e.command || "", 3);
+  } else if (e.event === "exec_end") {
+    const ok = e.exit_code === 0 && !e.timed_out;
+    kind = ok ? "out" : "out k-bad";
+    text = (ok ? "" : `exit ${e.exit_code ?? "?"}${e.timed_out ? " (timed out)" : ""}\n`) + clipLines(e.output || e.error || "", 14);
+    if (!text.trim()) return "";
+  } else if (e.event === "read_end" || e.event === "write_end") {
+    kind = e.error && e.event === "write_end" ? "file k-bad" : "file";  // the harness reads optional files, such as a handover
+    text = `${e.event === "read_end" ? "read" : "wrote"} ${e.path || ""}${e.bytes != null ? ` (${fmtTok(e.bytes)}B)` : ""}${e.error ? " " + e.error : ""}`;
+  } else {
+    return "";  // usage, read_start, write_start: the stats above hold the totals and the _end event the result
+  }
+  return `<div class="ln k-${kind}"><span class="tm">${liveClock(e.elapsed)}</span>${esc(text)}</div>`;
 }
 
 function fileGroup(title, files) {
@@ -616,11 +670,13 @@ function renderLive() {
       [`${fmtTok(r.tin)} in`, `${r.cache_pct != null ? Math.round(r.cache_pct) + "% cached" : "input"}`],
       [`${fmtTok(r.tout)} out`, "output"], [live.telemetry === "serve-jsonl" ? "structured" : "fallback", "telemetry"],
     ].map(([v, l]) => `<span class="live-stat"><b>${esc(v)}</b> ${esc(l)}</span>`).join("");
-    const stream = events.length ? events.slice(-35).map(liveEventLine).join("")
-      : `<div class="ev-log">No structured event stream in this pre-telemetry container. Workspace fallback is shown at right; new runs stream tool starts, exits, reads, writes, phase logs, and usage here.</div>`;
+    const stream = events.length ? events.map(liveEventLine).join("")
+      : `<div class="ln k-note">No structured event stream in this pre-telemetry container. Workspace fallback is shown at right; new runs stream tool starts, exits, reads, writes, phase logs, and usage here.</div>`;
     const files = fileGroup("Outputs", ws.output) + fileGroup("Harness", ws.harness) + fileGroup("Build", ws.build) + fileGroup("Verify", ws.verify);
     return `<div class="live-card"><div class="live-head"><b><a class="tlink" href="/trial?t=${encodeURIComponent(r.rel)}">${esc(r.task)}</a></b><span class="micro">${esc(r.run_label)} · ${esc(r.model)}</span></div>`
-      + `<div class="live-stats">${stats}</div><div class="live-body"><div class="eventlog" data-rel="${esc(r.rel)}"><div>${stream}</div></div><div class="filelist">${files || "<h4>Workspace</h4><div>No file data yet</div>"}</div></div></div>`;
+      + `<div class="live-stats">${stats}</div><div class="live-body${files ? " with-files" : ""}">`
+      + `<div class="eventlog${STATE.liveMiles ? " miles" : ""}" data-rel="${esc(r.rel)}"><div>${stream}</div></div>`
+      + `${files ? `<div class="filelist">${files}</div>` : ""}</div></div>`;
   }).join("");
   grid.querySelectorAll(".eventlog[data-rel]").forEach((el) => {
     const top = tops[el.dataset.rel];
@@ -662,6 +718,10 @@ syncTimer();
 const spEl = document.getElementById("showPareto");
 spEl.checked = STATE.showPareto !== false;
 spEl.onchange = () => { STATE.showPareto = spEl.checked; saveState(); renderPareto(); };
+
+const lmEl = document.getElementById("liveMiles");
+lmEl.checked = !!STATE.liveMiles;
+lmEl.onchange = () => { STATE.liveMiles = lmEl.checked; saveState(); renderLive(); };
 
 document.getElementById("refreshNow").onclick = refreshData;
 document.getElementById("clearBase").onclick = () => { STATE.baseKey = ""; saveState(); renderMatrix(); };

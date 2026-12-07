@@ -128,7 +128,7 @@ def docker_out(args, timeout=10):
 
 
 def live_events(serve):
-  raw = docker_out(["exec", serve, "tail", "-c", "200000", "/tmp/pleh-live.jsonl"])
+  raw = docker_out(["exec", serve, "tail", "-c", "600000", "/tmp/pleh-live.jsonl"])
   events = []
   for line in raw.splitlines():
     try:
@@ -137,7 +137,7 @@ def live_events(serve):
       continue
     if isinstance(event, dict) and event.get("event"):
       events.append(event)
-  return events[-120:]
+  return events[-400:]  # ~4 events per tool call (echo, start, end, usage); about 100 calls of history
 
 
 def legacy_workspace_snapshot(env):
@@ -787,6 +787,10 @@ def scan(runs: Path, exp_path: Path | None = None):
   rows = merge_regrades(raw_rows)
   if any(r["status"] == "running" for r in rows):
     match_live(rows, live_egress())
+    # a killed run never writes finished_at: with no live proxy and no task container it is not running
+    for r in rows:
+      if r["status"] == "running" and "live" not in r and not live_env_for_trial(r["rel"]):
+        r["status"], r["outcome"], r["outcome_detail"] = "stopped", "STOPPED", "no live container"
   rows.sort(key=lambda r: r["_started_dt"], reverse=True)
   for r in rows:
     r.pop("_started_dt", None)
