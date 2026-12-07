@@ -174,8 +174,10 @@ def live_egress():
     except ValueError:
       usage = None
     run_id = docker_out(["inspect", serve, "--format", '{{index .Config.Labels "plebench.run"}}']).strip()
+    # run_meta.json, which _is_local_trial reads, is written only once the run ends
+    metered = docker_out(["exec", serve, "printenv", "MODEL_METERED"]).strip() == "1"
     out.append({
-        "start": start, "calls": calls, "usage": usage, "ok_secs": ok_secs,
+        "start": start, "calls": calls, "usage": usage, "ok_secs": ok_secs, "metered": metered,
         "fail_calls": fail_calls, "serve": serve, "run_id": run_id, "events": live_events(serve),
     })
   return out
@@ -753,6 +755,8 @@ def match_live(rows, live):
       continue
     start, usage = item["start"], item["usage"]
     r["calls"], r["fail_calls"] = item["calls"], item["fail_calls"]
+    if item.get("metered"):
+      r["is_local"] = False
     if usage:
       r["tin"] = usage.get("input")
       r["tcache"] = usage.get("cached")

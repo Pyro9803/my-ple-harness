@@ -602,7 +602,13 @@ function fileGroup(title, files) {
 function renderLive() {
   const running = DATA.trials.filter((r) => r.outcome === "RUNNING" && r.live);
   document.getElementById("liveCard").style.display = running.length ? "" : "none";
-  document.getElementById("liveGrid").innerHTML = running.map((r) => {
+  const grid = document.getElementById("liveGrid");
+  // keep each stream pinned to its newest line unless the reader scrolled up
+  const scrolls = {};
+  grid.querySelectorAll(".eventlog[data-rel]").forEach((el) => {
+    scrolls[el.dataset.rel] = el.scrollHeight - el.scrollTop - el.clientHeight < 8 ? null : el.scrollTop;
+  });
+  grid.innerHTML = running.map((r) => {
     const live = r.live || {}, ws = live.workspace || {}, events = live.events || [];
     const stats = [
       [`${Math.round(r.elapsed_min)}m`, "elapsed"], [`${r.calls ?? "-"}`, "calls"], [fmtUsd(r.usd, r.source), "cost"],
@@ -613,8 +619,11 @@ function renderLive() {
       : `<div class="ev-log">No structured event stream in this pre-telemetry container. Workspace fallback is shown at right; new runs stream tool starts, exits, reads, writes, phase logs, and usage here.</div>`;
     const files = fileGroup("Outputs", ws.output) + fileGroup("Harness", ws.harness) + fileGroup("Build", ws.build) + fileGroup("Verify", ws.verify);
     return `<div class="live-card"><div class="live-head"><b><a class="tlink" href="/trial?t=${encodeURIComponent(r.rel)}">${esc(r.task)}</a></b><span class="micro">${esc(r.run_label)} · ${esc(r.model)}</span></div>`
-      + `<div class="live-stats">${stats}</div><div class="live-body"><div class="eventlog">${stream}</div><div class="filelist">${files || "<h4>Workspace</h4><div>No file data yet</div>"}</div></div></div>`;
+      + `<div class="live-stats">${stats}</div><div class="live-body"><div class="eventlog" data-rel="${esc(r.rel)}">${stream}</div><div class="filelist">${files || "<h4>Workspace</h4><div>No file data yet</div>"}</div></div></div>`;
   }).join("");
+  grid.querySelectorAll(".eventlog[data-rel]").forEach((el) => {
+    el.scrollTop = scrolls[el.dataset.rel] ?? el.scrollHeight;
+  });
 }
 
 function renderAll() {
