@@ -21,7 +21,7 @@ CODES = {
                             " with nothing left to cut (the step then hands over or wraps up)"),
     "notes_clipped": (False, "notes plus handover exceed NOTES_CHARS: their middle (the Requirements) is cut"),
     "bad_deliverables_list": (False, "the deliverables list is missing or has lines that are not absolute paths"),
-    "empty_audit": (False, "the notes flag no HARD requirement, so the verifier's HARD checks enforce nothing"),
+    "empty_audit": (False, "neither the HARD file nor the notes flag a HARD requirement, so the verifier's HARD checks enforce nothing"),
     "verifier_edited": (False, "the verifier changed a deliverable or a build file (logged only; its verdict stands)"),
     "nothing_built": (True, "no deliverable on disk after the build steps"),
     "model_broken": (True, "a model call failed for good"),

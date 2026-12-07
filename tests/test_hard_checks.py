@@ -58,7 +58,50 @@ def test_a_hard_requirement_without_a_line_is_a_gap():
   assert broken == []
 
 
-def run_with_bash(tmp_path, monkeypatch, replies):
+def test_the_hard_file_wins_over_the_notes():
+  assert verdict.hard_ids(NOTES, "R2 | deck types | <= 4\nR7 | uplift | <= 30 psf\n") == {"2", "7"}
+  assert verdict.hard_ids(NOTES, "(empty)\n") == {"1", "3"}  # no R<n> line: the notes decide
+
+
+def test_a_hard_label_flags_the_r_items_under_it():
+  notes = ("## Requirements\nPreferences:\n- R1 one deck type\n**Hard/feasibility-critical ones:**\n"
+           "- R2 drift <= h/400\n- R3 stress <= 0.9 Fy\n### Other\n- R4 finish\n"
+           "### Hard limits\n#### Strength\n- R5 shear\n### Loads\n- R6 snow\n## Method\n- R8 x\n")
+  assert verdict.hard_ids(notes) == {"2", "3", "5"}
+
+
+def test_hard_on_a_continuation_line_flags_the_r_item_above():
+  notes = ("## Requirements\n1. R1 flush velocity >= 1.5 m/s\n   - source: spec 4.2\n   - Hard (feasibility)\n"
+           "2. R2 flush duration\n   - preference\n3. R3 pipe pressure\n   - HARD\n")
+  assert verdict.hard_ids(notes) == {"1", "3"}
+
+
+def test_hard_only_in_status_or_negated_gives_no_id():
+  assert verdict.hard_ids("## Requirements\n- R1 drift\n## Status\nHARD R31 added; R1 HARD check passed\n") == set()
+  assert verdict.hard_ids("## Requirements\n- R1 colour (non-hard)\n- R2 noise, not hard\n- R3 cost: soft\n"
+                          "- R4 hardness of the coating\n") == set()
+
+
+def test_a_file_listed_id_without_a_line_is_a_gap():
+  gaps, _, _ = verdict.hard_issues("## HARD checks\nR1 | d | 0.5 | 0.55 | 0.91 | n/a | /tmp/harness/verify/a.py\n",
+                                   NOTES, "R1 | drift | 0.55 in\nR12 | uplift | 30 psf\n")
+  assert gaps == ["R12: no line in ## HARD checks"]
+
+
+def test_the_verifier_is_told_the_hard_list(tmp_path, monkeypatch):
+  own = f"{tmp_path}/verify/own.py"
+  passing = f"## HARD checks\nR1 | d | 0.5 | 0.55 | 0.91 | yes | {own}\nVERDICT: PASS"
+  r, asks = run_with_bash(tmp_path, monkeypatch, [passing] * 2, hard="R1 | drift | 0.55 in\nR12 | uplift | 30 psf\n")
+  last, report = asyncio.run(r.verify(0))
+  assert "## HARD requirements the audit must cover\nR1 | drift | 0.55 in\nR12 | uplift | 30 psf" in asks[0]
+  assert last == "FAIL" and "R12: no line in ## HARD checks" in asks[1] and "R3" not in asks[1]
+
+  r, asks = run_with_bash(tmp_path, monkeypatch, [passing] * 2)  # no file: the notes fallback ids
+  asyncio.run(r.verify(0))
+  assert "## HARD requirements the audit must cover\nR1\nR3\n" in asks[0]
+
+
+def run_with_bash(tmp_path, monkeypatch, replies, hard=""):
   monkeypatch.setattr(orchestrator.prompts, "HOME", str(tmp_path))
   monkeypatch.setattr(orchestrator.prompts, "DELIVERABLES", str(tmp_path / "deliverables.txt"))
   (tmp_path / "deliverables.txt").write_text(f"{tmp_path}/out.csv\n")
@@ -82,8 +125,12 @@ def run_with_bash(tmp_path, monkeypatch, replies):
     (tmp_path / "verify" / "own.py").write_text("print(0.594)")
     return replies[len(asks) - 1], "done"
 
+  async def read(path):
+    return hard if path == orchestrator.prompts.HARD_FILE else ""
+
   monkeypatch.setattr(r, "sh", sh)
   monkeypatch.setattr(r, "notes", notes)
+  monkeypatch.setattr(r, "read", read)
   monkeypatch.setattr(orchestrator.agent, "run", fake_run)
   return r, asks
 
@@ -173,3 +220,9 @@ def test_a_step_wraps_up_once_it_has_spent_its_share(monkeypatch):
   msgs = [{"role": "user", "content": "build"}]
   assert asyncio.run(agent.run(ctx, msgs, 0, spend_until=0.7)) == ("summary", "wrap_up")
   assert reqs[0]["tool_choice"] == "none" and msgs[1] == agent.WRAP_UP
+
+
+def test_every_id_on_a_line_under_a_hard_label_counts():
+  notes = ("## Requirements\nHard/feasibility-critical ones:\n- R1, R2, R3: chord and collector forces\n"
+           "### Hard limits\n- R4 and R5 drift; see R6 for loads\nSoft ones:\n- R7, R8 detailing\n")
+  assert verdict.hard_ids(notes) == {"1", "2", "3", "4", "5", "6"}
