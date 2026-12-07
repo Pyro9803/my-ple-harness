@@ -20,17 +20,46 @@ _HEADING = re.compile(r"^(#+)\s+(.*)")
 _REQUIREMENTS = re.compile(r"(?:[\d.]+\s*)?Requirements\b", re.I)
 
 
-def hard_ids(notes):
-  """Ids of the requirements the notes' Requirements section (any heading level, maybe numbered) flags HARD.
+_HARD = re.compile(r"(?<![\w-])(?<!\bnot )hard(?![\w-])", re.I)  # not 'non-hard', 'not hard', 'hard-drawn'
+_LIST_ID = re.compile(r"^\W*R(\d+)\b", re.M)
 
-  The section runs to the next heading of the same or a higher level, so its subheadings stay in it."""
-  ids, level = set(), None
+
+def _says_hard(text):
+  return bool(_HARD.search(text)) and not re.search(r"\bsoft\b", text, re.I)
+
+
+def hard_ids(notes, hard_list=""):
+  """Ids of the HARD requirements: the R<n> lines of `hard_list` (the HARD file) when it has any, else the ones the
+  notes' Requirements section (any heading level, maybe numbered) flags HARD.
+
+  The section runs to the next heading of the same or a higher level, so its subheadings stay in it. A line without
+  an R id continues the last R item above it; a subheading or a label line ('Hard ones:') that says hard flags every
+  R item under it, until the next heading of its level or higher (a label: the next heading or label)."""
+  if listed := set(_LIST_ID.findall(hard_list or "")):
+    return listed
+  ids, level, hard_level, label, last = set(), None, None, False, None
   for line in (notes or "").splitlines():
-    h = _HEADING.match(line.strip())
+    text = line.strip()
+    h = _HEADING.match(text)
     if h and (level is None or len(h.group(1)) <= level):
       level = len(h.group(1)) if _REQUIREMENTS.match(h.group(2)) else None
-    elif level and re.search(r"\bHARD\b", line) and (m := _RID.search(line)):
-      ids.add(m.group(1))
+      hard_level, label, last = None, False, None
+    elif not level:
+      continue
+    elif h:
+      if hard_level and len(h.group(1)) <= hard_level:
+        hard_level = None
+      if _says_hard(h.group(2)):
+        hard_level = hard_level or len(h.group(1))
+      label, last = False, None
+    elif m := _RID.search(text):
+      last = m.group(1)
+      if hard_level or label or _says_hard(text):
+        ids.add(last)
+    elif text.rstrip("*_ ").endswith(":") or (len(text) > 4 and text.startswith("**") and text.endswith("**")):
+      label, last = _says_hard(text), None
+    elif last and _says_hard(text):
+      ids.add(last)
   return ids
 
 
@@ -43,7 +72,7 @@ def _over(use):
   return bool(m) and float(m.group()) / (100 if "%" in use else 1) > 1.0
 
 
-def hard_issues(report, notes):
+def hard_issues(report, notes, hard_list=""):
   """Reads the verifier's ## HARD checks lines.
 
   Returns (gaps, broken, scripts): holes in the audit, HARD limits broken or missing from the register, and the
@@ -56,7 +85,7 @@ def hard_issues(report, notes):
     m = inside and _ROW.match(line.strip())
     if m:  # a later line for the same id (a completed audit) replaces the earlier one
       rows[m.group(1)] = [c.strip() for c in line.strip().strip("|").split("|")]
-  gaps = [f"R{n}: no line in ## HARD checks" for n in sorted(hard_ids(notes) - set(rows), key=int)]
+  gaps = [f"R{n}: no line in ## HARD checks" for n in sorted(hard_ids(notes, hard_list) - set(rows), key=int)]
   broken, scripts = [], []
   for n, cells in sorted(rows.items(), key=lambda r: int(r[0])):
     if len(cells) < 7:
