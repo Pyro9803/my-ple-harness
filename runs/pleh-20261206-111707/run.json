@@ -1,0 +1,53 @@
+{
+  "run": "pleh-20261206-111707",
+  "date": "2026-12-06T05:18:54Z",
+  "label": "local granite4:micro x2 plumbing",
+  "git_sha": "289d04b",
+  "git_dirty": true,
+  "model": "openai-compatible/granite4:micro",
+  "model_base_url": "http://localhost:11434/v1",
+  "env": {
+    "COST_CAP_USD": "2",
+    "HANDOVER_TOKENS": "22000",
+    "MAX_OUTPUT_TOKENS": "6000",
+    "CALL_TIMEOUT_SEC": "900",
+    "TIME_LIMIT_SEC": "5400",
+    "REASONING_EFFORT": "none"
+  },
+  "mean_score": 0.0,
+  "cost_usd": 0.0,
+  "trials": [
+    {
+      "task": "seismic-diaphragm-shear",
+      "score": 0.0,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 48.1,
+      "cost_usd": 0.0,
+      "tokens": {
+        "input": 486532,
+        "cache": 449066,
+        "output": 38452
+      },
+      "symptoms": [],
+      "digest": "seismic-diaphragm-shear.md"
+    },
+    {
+      "task": "data-hall-device-takeoff",
+      "score": 0.0,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "NO_TAKEOFF",
+      "minutes": 60.6,
+      "cost_usd": 0.0,
+      "tokens": {
+        "input": 766884,
+        "cache": 727383,
+        "output": 44638
+      },
+      "symptoms": [],
+      "digest": "data-hall-device-takeoff.md"
+    }
+  ]
+}

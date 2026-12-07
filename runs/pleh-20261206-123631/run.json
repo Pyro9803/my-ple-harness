@@ -1,0 +1,42 @@
+{
+  "run": "pleh-20261206-123631",
+  "date": "2026-12-06T07:07:32Z",
+  "label": "unlabeled",
+  "git_sha": null,
+  "git_dirty": null,
+  "model": "openai-compatible/qwen3:4b-instruct",
+  "model_base_url": "http://localhost:11434/v1",
+  "env": {},
+  "mean_score": 0.0,
+  "cost_usd": 0.0,
+  "trials": [
+    {
+      "task": "data-hall-device-takeoff",
+      "score": 0.0,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "OK",
+      "minutes": 89.8,
+      "cost_usd": 0.0,
+      "tokens": {
+        "input": 656493,
+        "cache": 564784,
+        "output": 29719
+      },
+      "symptoms": [],
+      "digest": "data-hall-device-takeoff.md"
+    },
+    {
+      "task": "seismic-diaphragm-shear",
+      "score": 0.0,
+      "status": "not run",
+      "kind": "not run",
+      "exec_status": null,
+      "minutes": 0.0,
+      "cost_usd": 0.0,
+      "tokens": {},
+      "symptoms": [],
+      "digest": "seismic-diaphragm-shear.md"
+    }
+  ]
+}

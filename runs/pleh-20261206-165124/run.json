@@ -1,0 +1,43 @@
+{
+  "run": "pleh-20261206-165124",
+  "date": "2026-12-06T10:22:17Z",
+  "label": "local qwen3.5:4b-np thinking, doc extraction + symptoms",
+  "git_sha": "f3ce128",
+  "git_dirty": false,
+  "model": "openai-compatible/qwen3.5:4b-np",
+  "model_base_url": "http://localhost:11434/v1",
+  "env": {
+    "COST_CAP_USD": "2",
+    "HANDOVER_TOKENS": "22000",
+    "MAX_OUTPUT_TOKENS": "6000",
+    "CALL_TIMEOUT_SEC": "900",
+    "TIME_LIMIT_SEC": "5400",
+    "REASONING_EFFORT": "none",
+    "STOP_ON_SYMPTOMS": "1"
+  },
+  "mean_score": 0.0,
+  "cost_usd": 0.0,
+  "trials": [
+    {
+      "task": "seismic-diaphragm-shear",
+      "score": 0.0,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ERR_NO_SUBMISSION",
+      "minutes": 29.8,
+      "cost_usd": 0.0,
+      "tokens": {
+        "input": 3723864,
+        "cache": 2901481,
+        "output": 64208
+      },
+      "symptoms": [
+        "bad_deliverables_list",
+        "no_notes",
+        "nothing_built",
+        "reply_cut"
+      ],
+      "digest": "seismic-diaphragm-shear.md"
+    }
+  ]
+}

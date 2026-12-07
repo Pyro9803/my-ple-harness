@@ -1,0 +1,62 @@
+{
+  "run": "pleh-20261205-215958",
+  "date": "2026-12-06T00:00:48Z",
+  "label": "v2 handover-fix",
+  "git_sha": null,
+  "git_dirty": null,
+  "model": "google-cloud/gemini-3.8-flash",
+  "model_base_url": null,
+  "env": {},
+  "mean_score": 0.051323,
+  "cost_usd": 30.4072,
+  "trials": [
+    {
+      "task": "wind-diaphragm-shear",
+      "score": 0.153968,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 308.9,
+      "cost_usd": 13.2889,
+      "tokens": {
+        "input": 74735412,
+        "cache": 68784305,
+        "output": 977798
+      },
+      "symptoms": [],
+      "digest": "wind-diaphragm-shear.md"
+    },
+    {
+      "task": "lv-cable-sizing",
+      "score": 0.0,
+      "status": "grader failed: GRADER FAILED: the in-grader judge did not answer: judge_status='unavailable' (3 gradings of its deliverables)",
+      "kind": "grader failed",
+      "exec_status": null,
+      "minutes": 251.3,
+      "cost_usd": 11.1563,
+      "tokens": {
+        "input": 69076928,
+        "cache": 64360367,
+        "output": 744484
+      },
+      "symptoms": [],
+      "digest": "lv-cable-sizing.md"
+    },
+    {
+      "task": "fire-solve-convergence",
+      "score": 0.0,
+      "status": "grader failed: GRADER FAILED: judge failed: {\"error\":{\"message\":\"litellm.RateLimitError: litellm.RateLimitError: vertex_aiException - {\\n  \\\"error\\\": {\\n    \\\"code\\\": 429,\\n   (3 gradings of its deliverables)",
+      "kind": "grader failed",
+      "exec_status": null,
+      "minutes": 106.9,
+      "cost_usd": 5.962,
+      "tokens": {
+        "input": 32960220,
+        "cache": 30204197,
+        "output": 434578
+      },
+      "symptoms": [],
+      "digest": "fire-solve-convergence.md"
+    }
+  ]
+}

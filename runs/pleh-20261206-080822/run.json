@@ -1,0 +1,62 @@
+{
+  "run": "pleh-20261206-080822",
+  "date": "2026-12-06T01:52:47Z",
+  "label": "unlabeled",
+  "git_sha": null,
+  "git_dirty": null,
+  "model": "google-cloud/gemini-3.8-flash",
+  "model_base_url": null,
+  "env": {},
+  "mean_score": 0.0,
+  "cost_usd": 4.7059,
+  "trials": [
+    {
+      "task": "seismic-diaphragm-shear",
+      "score": 0.0,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ERR_NO_SUBMISSION",
+      "minutes": 32.6,
+      "cost_usd": 1.8942,
+      "tokens": {
+        "input": 10418128,
+        "cache": 9511787,
+        "output": 133629
+      },
+      "symptoms": [],
+      "digest": "seismic-diaphragm-shear.md"
+    },
+    {
+      "task": "data-hall-device-takeoff",
+      "score": 0.0,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ERR_NO_SUBMISSION",
+      "minutes": 30.6,
+      "cost_usd": 1.9193,
+      "tokens": {
+        "input": 13581501,
+        "cache": 12766834,
+        "output": 93556
+      },
+      "symptoms": [],
+      "digest": "data-hall-device-takeoff.md"
+    },
+    {
+      "task": "heat-rejection-life-cycle-cost",
+      "score": 0.0,
+      "status": "evaluator: RuntimeError",
+      "kind": "evaluator",
+      "exec_status": null,
+      "minutes": 12.2,
+      "cost_usd": 0.8924,
+      "tokens": {
+        "input": 6644344,
+        "cache": 6266845,
+        "output": 37142
+      },
+      "symptoms": [],
+      "digest": "heat-rejection-life-cycle-cost.md"
+    }
+  ]
+}

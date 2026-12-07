@@ -1,0 +1,30 @@
+{
+  "run": "my-ple-harness-20261205-170334",
+  "date": "2026-12-05T10:57:08Z",
+  "label": "unlabeled",
+  "git_sha": null,
+  "git_dirty": null,
+  "model": "google-cloud/gemini-3.8-flash",
+  "model_base_url": null,
+  "env": {},
+  "mean_score": 0.133333,
+  "cost_usd": 3.1589,
+  "trials": [
+    {
+      "task": "wind-diaphragm-shear",
+      "score": 0.133333,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 51.5,
+      "cost_usd": 3.1589,
+      "tokens": {
+        "input": 18862209,
+        "cache": 17749922,
+        "output": 264921
+      },
+      "symptoms": [],
+      "digest": "wind-diaphragm-shear.md"
+    }
+  ]
+}

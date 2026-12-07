@@ -1,0 +1,58 @@
+{
+  "run": "pleh-20261205-193350",
+  "date": "2026-12-05T14:19:11Z",
+  "label": "v1 phased (stopped at ~90 min)",
+  "git_sha": null,
+  "git_dirty": null,
+  "model": "google-cloud/gemini-3.8-flash",
+  "model_base_url": null,
+  "env": {},
+  "mean_score": 0.0,
+  "cost_usd": 8.5448,
+  "trials": [
+    {
+      "task": "wind-diaphragm-shear",
+      "score": 0.0,
+      "status": "evaluator: CancelledError",
+      "kind": "evaluator",
+      "exec_status": null,
+      "minutes": 91.2,
+      "cost_usd": 3.8336,
+      "tokens": {
+        "input": 19265095,
+        "cache": 17369617,
+        "output": 295813
+      },
+      "symptoms": [],
+      "digest": "wind-diaphragm-shear.md"
+    },
+    {
+      "task": "lv-cable-sizing",
+      "score": 0.0,
+      "status": "evaluator: CancelledError",
+      "kind": "evaluator",
+      "exec_status": null,
+      "minutes": 90.4,
+      "cost_usd": 4.7112,
+      "tokens": {
+        "input": 26571739,
+        "cache": 24527821,
+        "output": 356977
+      },
+      "symptoms": [],
+      "digest": "lv-cable-sizing.md"
+    },
+    {
+      "task": "fire-solve-convergence",
+      "score": 0.0,
+      "status": "not run",
+      "kind": "not run",
+      "exec_status": null,
+      "minutes": 0.0,
+      "cost_usd": 0.0,
+      "tokens": {},
+      "symptoms": [],
+      "digest": "fire-solve-convergence.md"
+    }
+  ]
+}

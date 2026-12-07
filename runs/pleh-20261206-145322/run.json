@@ -1,0 +1,37 @@
+{
+  "run": "pleh-20261206-145322",
+  "date": "2026-12-06T09:24:17Z",
+  "label": "local qwen3:4b-instruct-np, HARD checks + bounded build",
+  "git_sha": "e9cd2f6",
+  "git_dirty": false,
+  "model": "openai-compatible/qwen3:4b-instruct-np",
+  "model_base_url": "http://localhost:11434/v1",
+  "env": {
+    "COST_CAP_USD": "2",
+    "HANDOVER_TOKENS": "22000",
+    "MAX_OUTPUT_TOKENS": "6000",
+    "CALL_TIMEOUT_SEC": "900",
+    "TIME_LIMIT_SEC": "5400",
+    "REASONING_EFFORT": "none"
+  },
+  "mean_score": 0.0,
+  "cost_usd": 0.0,
+  "trials": [
+    {
+      "task": "seismic-diaphragm-shear",
+      "score": 0.0,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 89.2,
+      "cost_usd": 0.0,
+      "tokens": {
+        "input": 3433365,
+        "cache": 2814984,
+        "output": 112687
+      },
+      "symptoms": [],
+      "digest": "seismic-diaphragm-shear.md"
+    }
+  ]
+}

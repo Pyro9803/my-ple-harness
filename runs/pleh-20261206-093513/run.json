@@ -1,0 +1,30 @@
+{
+  "run": "pleh-20261206-093513",
+  "date": "2026-12-06T04:06:04Z",
+  "label": "local qwen3:4b plumbing",
+  "git_sha": null,
+  "git_dirty": null,
+  "model": "openai-compatible/qwen3:4b",
+  "model_base_url": "http://localhost:11434/v1",
+  "env": {},
+  "mean_score": 0.0,
+  "cost_usd": 0.0,
+  "trials": [
+    {
+      "task": "seismic-diaphragm-shear",
+      "score": 0.0,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 89.7,
+      "cost_usd": 0.0,
+      "tokens": {
+        "input": 1105423,
+        "cache": 868573,
+        "output": 194451
+      },
+      "symptoms": [],
+      "digest": "seismic-diaphragm-shear.md"
+    }
+  ]
+}
