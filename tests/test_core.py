@@ -414,3 +414,10 @@ def test_first_build_gets_a_halfway_write_now_checkpoint(monkeypatch):
   monkeypatch.setattr(r, "built", lambda: asyncio.sleep(0, True))
   assert asyncio.run(check()) is None
   assert all(x[2] is None for x in builds[1:])  # not after a handover, nor in later steps
+
+
+def test_orient_writes_the_deliverables_list_first():
+  steps = orchestrator.prompts.ORIENT.split("\n1. ", 1)[1]
+  first = steps.split("\n2. ", 1)[0]
+  assert orchestrator.prompts.DELIVERABLES in first and "archive itself" in first
+  assert "\n3. " in steps and "\n4. " not in steps  # renumbered, nothing dropped
