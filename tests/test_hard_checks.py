@@ -220,3 +220,9 @@ def test_a_step_wraps_up_once_it_has_spent_its_share(monkeypatch):
   msgs = [{"role": "user", "content": "build"}]
   assert asyncio.run(agent.run(ctx, msgs, 0, spend_until=0.7)) == ("summary", "wrap_up")
   assert reqs[0]["tool_choice"] == "none" and msgs[1] == agent.WRAP_UP
+
+
+def test_every_id_on_a_line_under_a_hard_label_counts():
+  notes = ("## Requirements\nHard/feasibility-critical ones:\n- R1, R2, R3: chord and collector forces\n"
+           "### Hard limits\n- R4 and R5 drift; see R6 for loads\nSoft ones:\n- R7, R8 detailing\n")
+  assert verdict.hard_ids(notes) == {"1", "2", "3", "4", "5", "6"}

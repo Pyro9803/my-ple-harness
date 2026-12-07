@@ -54,10 +54,14 @@ def hard_ids(notes, hard_list=""):
       label, last = False, None
     elif m := _RID.search(text):
       last = m.group(1)
-      if hard_level or label or _says_hard(text):
+      if hard_level or label:  # under a hard label every id on the line counts ('R1, R2, R3: chord forces')
+        ids.update(_RID.findall(text))
+      elif _says_hard(text):
         ids.add(last)
     elif text.rstrip("*_ ").endswith(":") or (len(text) > 4 and text.startswith("**") and text.endswith("**")):
       label, last = _says_hard(text), None
+      if re.search(r"\bsoft\b|\bnon-hard\b", text, re.I):  # 'Soft ones:' also ends a hard subheading's list
+        hard_level = None
     elif last and _says_hard(text):
       ids.add(last)
   return ids
