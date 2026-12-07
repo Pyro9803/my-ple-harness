@@ -1,0 +1,57 @@
+{
+  "run": "pleh-20261207-183002",
+  "date": "2026-12-07T14:16:16Z",
+  "label": "deepseek-flash stub+cut+images 035eb47, effort medium, no cap",
+  "git_sha": "035eb47",
+  "git_dirty": true,
+  "model": "openai-compatible/deepseek-v4.1-flash",
+  "model_base_url": "http://172.17.0.1:11434/v1",
+  "env": {
+    "REASONING_EFFORT": "medium",
+    "MODEL_METERED": "1",
+    "TIME_LIMIT_SEC": "10800",
+    "STOP_ON_SYMPTOMS": "1"
+  },
+  "mean_score": 0.990458,
+  "cost_usd": 1.3233,
+  "trials": [
+    {
+      "task": "data-hall-mep-routing",
+      "score": 0.980916,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "OK",
+      "minutes": 164.9,
+      "cost_usd": 0.6556,
+      "tokens": {
+        "input": 23713235,
+        "cache": 22392448,
+        "output": 650430
+      },
+      "symptoms": [
+        "reply_cut"
+      ],
+      "digest": "data-hall-mep-routing.md",
+      "notes": "data-hall-mep-routing.notes.md"
+    },
+    {
+      "task": "data-center-site-model",
+      "score": 1.0,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": null,
+      "minutes": 161.0,
+      "cost_usd": 0.6677,
+      "tokens": {
+        "input": 17563218,
+        "cache": 16407680,
+        "output": 741973
+      },
+      "symptoms": [
+        "reply_cut"
+      ],
+      "digest": "data-center-site-model.md",
+      "notes": "data-center-site-model.notes.md"
+    }
+  ]
+}

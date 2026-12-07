@@ -4,6 +4,8 @@ One row per trial, newest run first. See README.md for what each file holds.
 
 | run | date | label | sha | model | task | score | cost | min | status | digest |
 |---|---|---|---|---|---|---|---|---|---|---|
+| pleh-20261207-183002 | 2026-12-07 | deepseek-flash stub+cut+images 035eb47, effort medium, no cap | 035eb47 | openai-compatible/deepseek-v4.1-flash | data-hall-mep-routing | 0.981 | $0.66 | 165 | ok; reply_cut | [digest](runs/pleh-20261207-183002/data-hall-mep-routing.md) |
+| pleh-20261207-183002 | 2026-12-07 | deepseek-flash stub+cut+images 035eb47, effort medium, no cap | 035eb47 | openai-compatible/deepseek-v4.1-flash | data-center-site-model | 1.000 | $0.67 | 161 | ok; reply_cut | [digest](runs/pleh-20261207-183002/data-center-site-model.md) |
 | pleh-20261207-144001 | 2026-12-07 | deepseek-flash new checks ea24e8f | ea24e8f | openai-compatible/deepseek-v4.1-flash | data-hall-mep-routing | 0.000 | $0.70 | 172 | ok; empty_audit, unreadable_file | [digest](runs/pleh-20261207-144001/data-hall-mep-routing.md) |
 | pleh-20261207-144001 | 2026-12-07 | deepseek-flash new checks ea24e8f | ea24e8f | openai-compatible/deepseek-v4.1-flash | data-center-site-model | 0.000 | $0.45 | 165 | ok; empty_audit, no_notes, reply_cut | [digest](runs/pleh-20261207-144001/data-center-site-model.md) |
 | pleh-20261207-144001 | 2026-12-07 | deepseek-flash new checks ea24e8f | ea24e8f | openai-compatible/deepseek-v4.1-flash | roof-deck-design | 0.286 | $0.72 | 164 | ok; empty_audit, no_notes | [digest](runs/pleh-20261207-144001/roof-deck-design.md) |
