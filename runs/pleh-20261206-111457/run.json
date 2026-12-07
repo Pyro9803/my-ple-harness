@@ -1,0 +1,43 @@
+{
+  "run": "pleh-20261206-111457",
+  "date": "2026-12-06T12:12:01Z",
+  "label": "qwen35-latest-tested",
+  "git_sha": "991fa7b",
+  "git_dirty": false,
+  "model": "openai-compatible/qwen3.5:4b-np",
+  "model_base_url": "http://localhost:11434/v1",
+  "env": {
+    "COST_CAP_USD": "2",
+    "HANDOVER_TOKENS": "33000",
+    "MAX_OUTPUT_TOKENS": "6000",
+    "CALL_TIMEOUT_SEC": "900",
+    "TIME_LIMIT_SEC": "10800",
+    "REASONING_EFFORT": "none",
+    "STOP_ON_SYMPTOMS": "1"
+  },
+  "mean_score": 0.0,
+  "cost_usd": 0.0,
+  "trials": [
+    {
+      "task": "seismic-diaphragm-shear",
+      "score": 0.0,
+      "status": "evaluator: CancelledError",
+      "kind": "evaluator",
+      "exec_status": null,
+      "minutes": 56.5,
+      "cost_usd": 0.0,
+      "tokens": {
+        "input": 5963131,
+        "cache": 5352721,
+        "output": 106704
+      },
+      "symptoms": [
+        "bad_deliverables_list",
+        "context_full",
+        "no_notes",
+        "reply_cut"
+      ],
+      "digest": "seismic-diaphragm-shear.md"
+    }
+  ]
+}
