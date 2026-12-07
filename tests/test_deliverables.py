@@ -68,7 +68,7 @@ def test_a_file_the_task_supplied_counts_missing_until_the_build_changes_it(tmp_
   r = bash_run(tmp_path, monkeypatch, f"{stub}\n{tmp_path}/report.md\n")
   asyncio.run(r.mark_start())
   gone = asyncio.run(r.missing())
-  assert gone.splitlines() == [str(stub), f"{tmp_path}/report.md"] and not asyncio.run(r.built())
+  assert sorted(gone.splitlines()) == [f"{tmp_path}/model.ifc", f"{tmp_path}/report.md"] and not asyncio.run(r.built())
   assert "as the task supplied" in r.missing_note(gone)
   stub.write_text("ISO-10303-21; the site with its buildings")
   assert asyncio.run(r.missing()) == f"{tmp_path}/report.md" and asyncio.run(r.built())
