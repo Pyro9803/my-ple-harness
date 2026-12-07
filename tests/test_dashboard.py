@@ -208,3 +208,30 @@ def test_metered_remote_model_behind_local_proxy_is_not_local(tmp_path):
   model = "openai-compatible/deepseek-v4.1-flash"
   assert dashboard._is_local_trial(cfg, {}, model)
   assert not dashboard._is_local_trial(cfg, {"env": {"MODEL_METERED": "1"}}, model)
+
+
+def test_running_metered_trial_behind_local_proxy_shows_live_spend(tmp_path, monkeypatch):
+  _make_trial(tmp_path, "pleh-20261207-025002", "attempt1", "mv-conveyance-study", "LIVE",
+              model="openai-compatible/deepseek-v4.1-flash", exceptions=["172.17.0.1:11435"],
+              started="2026-12-07T02:50:00Z", finished=None, run_id="run-live")
+  metered = {"value": "1"}
+
+  def fake_docker(args, timeout=10):
+    if args[:2] == ["ps", "--format"] and any("plebench-egress" in x for x in args):
+      return "plebench-egress-live\n"
+    if args[:1] == ["logs"]:
+      return "\n".join(json.dumps(x) for x in [{"t": 100.0, "kind": "start"}, {"t": 101.0, "kind": "allowed"}])
+    if args[:1] == ["inspect"]:
+      return "run-live\n"
+    if args[:3] == ["exec", "plebench-serve-live", "cat"]:
+      return json.dumps({"usd": 0.1, "calls": 61, "input": 5858635, "cached": 5666304, "output": 90256})
+    if args[:3] == ["exec", "plebench-serve-live", "printenv"]:
+      return metered["value"] + "\n"
+    return ""
+
+  monkeypatch.setattr(dashboard, "docker_out", fake_docker)
+  row = dashboard.scan(tmp_path, exp_path=tmp_path / "EXPERIMENTS.md")[0]
+  assert row["usd"] == 0.1 and not row["is_local"]
+  metered["value"] = ""
+  row = dashboard.scan(tmp_path, exp_path=tmp_path / "EXPERIMENTS.md")[0]
+  assert row["usd"] == 0.0 and row["is_local"]
