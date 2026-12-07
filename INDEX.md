@@ -4,6 +4,9 @@ One row per trial, newest run first. See README.md for what each file holds.
 
 | run | date | label | sha | model | task | score | cost | min | status | digest |
 |---|---|---|---|---|---|---|---|---|---|---|
+| pleh-20261207-144001 | 2026-12-07 | deepseek-flash new checks ea24e8f | ea24e8f | openai-compatible/deepseek-v4.1-flash | data-hall-mep-routing | 0.000 | $0.70 | 172 | ok; empty_audit, unreadable_file | [digest](runs/pleh-20261207-144001/data-hall-mep-routing.md) |
+| pleh-20261207-144001 | 2026-12-07 | deepseek-flash new checks ea24e8f | ea24e8f | openai-compatible/deepseek-v4.1-flash | data-center-site-model | 0.000 | $0.45 | 165 | ok; empty_audit, no_notes, reply_cut | [digest](runs/pleh-20261207-144001/data-center-site-model.md) |
+| pleh-20261207-144001 | 2026-12-07 | deepseek-flash new checks ea24e8f | ea24e8f | openai-compatible/deepseek-v4.1-flash | roof-deck-design | 0.286 | $0.72 | 164 | ok; empty_audit, no_notes | [digest](runs/pleh-20261207-144001/roof-deck-design.md) |
 | pleh-20261207-065044 | 2026-12-07 | deepseek-flash 3-domain checks, HARD list (#10-#12), effort medium | ea24e8f | openai-compatible/deepseek-v4.1-flash | frame-extension-method | 0.353 | $0.69 | 161 | ok; verifier_edited | [digest](runs/pleh-20261207-065044/frame-extension-method.md) |
 | pleh-20261207-065044 | 2026-12-07 | deepseek-flash 3-domain checks, HARD list (#10-#12), effort medium | ea24e8f | openai-compatible/deepseek-v4.1-flash | mv-conveyance-study | 0.316 | $1.04 | 153 | ok | [digest](runs/pleh-20261207-065044/mv-conveyance-study.md) |
 | pleh-20261207-065044 | 2026-12-07 | deepseek-flash 3-domain checks, HARD list (#10-#12), effort medium | ea24e8f | openai-compatible/deepseek-v4.1-flash | cooling-water-flush-plan | 0.325 | $1.01 | 168 | ok; unreadable_file | [digest](runs/pleh-20261207-065044/cooling-water-flush-plan.md) |

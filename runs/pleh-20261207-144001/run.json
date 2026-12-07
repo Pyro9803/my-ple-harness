@@ -1,0 +1,80 @@
+{
+  "run": "pleh-20261207-144001",
+  "date": "2026-12-07T10:33:51Z",
+  "label": "deepseek-flash new checks ea24e8f",
+  "git_sha": "ea24e8f",
+  "git_dirty": true,
+  "model": "openai-compatible/deepseek-v4.1-flash",
+  "model_base_url": "http://172.17.0.1:11434/v1",
+  "env": {
+    "COST_CAP_USD": "2",
+    "MODEL_METERED": "1",
+    "TIME_LIMIT_SEC": "10800",
+    "STOP_ON_SYMPTOMS": "1"
+  },
+  "mean_score": 0.095238,
+  "cost_usd": 1.875,
+  "trials": [
+    {
+      "task": "data-hall-mep-routing",
+      "score": 0.0,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ERR_CLASH",
+      "minutes": 171.5,
+      "cost_usd": 0.7033,
+      "tokens": {
+        "input": 27312543,
+        "cache": 25786368,
+        "output": 661629
+      },
+      "symptoms": [
+        "empty_audit",
+        "unreadable_file"
+      ],
+      "digest": "data-hall-mep-routing.md",
+      "notes": "data-hall-mep-routing.notes.md"
+    },
+    {
+      "task": "data-center-site-model",
+      "score": 0.0,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": null,
+      "minutes": 165.1,
+      "cost_usd": 0.4497,
+      "tokens": {
+        "input": 2059637,
+        "cache": 1623040,
+        "output": 632258
+      },
+      "symptoms": [
+        "empty_audit",
+        "no_notes",
+        "reply_cut"
+      ],
+      "digest": "data-center-site-model.md",
+      "notes": "data-center-site-model.notes.md"
+    },
+    {
+      "task": "roof-deck-design",
+      "score": 0.285714,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 163.9,
+      "cost_usd": 0.722,
+      "tokens": {
+        "input": 20366630,
+        "cache": 18716160,
+        "output": 697131
+      },
+      "symptoms": [
+        "empty_audit",
+        "no_notes"
+      ],
+      "digest": "roof-deck-design.md",
+      "notes": "roof-deck-design.notes.md"
+    }
+  ]
+}
