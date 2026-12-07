@@ -128,7 +128,7 @@ def docker_out(args, timeout=10):
 
 
 def live_events(serve):
-  raw = docker_out(["exec", serve, "tail", "-c", "200000", "/tmp/pleh-live.jsonl"])
+  raw = docker_out(["exec", serve, "tail", "-c", "600000", "/tmp/pleh-live.jsonl"])
   events = []
   for line in raw.splitlines():
     try:
@@ -137,7 +137,7 @@ def live_events(serve):
       continue
     if isinstance(event, dict) and event.get("event"):
       events.append(event)
-  return events[-120:]
+  return events[-400:]  # ~4 events per tool call (echo, start, end, usage); about 100 calls of history
 
 
 def legacy_workspace_snapshot(env):
