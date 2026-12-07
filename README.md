@@ -8,8 +8,8 @@ file in the task container (`/tmp/harness/notes.md`).
 | Orient | read every document; write deliverables, grading rules, requirement matrix, method, plan to the notes | 90% |
 | Build | one build script writes every deliverable; a complete version early (also ends at 35% of a money cap; a missing deliverable then gets its own step) | 80% |
 | Verify → fix | independent verifier recomputes and lists every HARD requirement as `R<n> \| quantity \| value \| limit \| utilization \| registered \| script`; `VERDICT: FAIL`, an audit cut short, a missing deliverable, a broken or unregistered HARD line, or an incomplete audit sends the issues back to a builder | 10% |
-| Verify → optimize | `VERDICT: PASS` snapshots the deliverables, then a builder improves the objective (max 3 rounds) | 10% |
-| Final check | unchecked work after the last PASS is verified once; a FAIL restores the snapshot | |
+| Verify → optimize | each audit that ranks best so far (missing files, then HARD limits broken or unchecked, then FAIL) snapshots the deliverables; after a PASS a builder improves the objective (max 3 rounds) | 10% |
+| Final check | unchecked work after the last snapshot is audited once; anything worse than the snapshot, or unaudited, restores it | |
 | Rescue | deliverables still missing get one last builder step, past the money soft cap | |
 | Report | writes the final message from the delivered files | 60 s |
 
