@@ -186,6 +186,15 @@ def test_flow_keeps_a_better_last_round_whose_snapshot_failed(monkeypatch):
   assert len(tars) > 1 and not any("tar -xzf" in c for c in s.cmds)
 
 
+def test_flow_never_snapshots_a_version_with_a_deliverable_missing(monkeypatch):
+  async def gone(self):
+    return "/out/model.ifc"
+
+  monkeypatch.setattr(orchestrator.Run, "missing", gone)
+  s, roles = run_flow([broken(0)] * 20, monkeypatch)
+  assert not any("tar -" in c for c in s.cmds)
+
+
 def test_flow_keeps_a_last_fix_the_final_check_finds_best(monkeypatch):
   s, roles = run_flow([broken(2)] * 8 + [broken(0)], monkeypatch, step_sec=300)
   assert roles.count("INDEPENDENT VERIFIER") == 9  # the 9th is the final check

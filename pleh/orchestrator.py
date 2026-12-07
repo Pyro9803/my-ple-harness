@@ -307,7 +307,8 @@ class Run:
 
     async def keep_if_best():
       nonlocal best
-      if self.rank is not None and (best is None or self.rank <= best) and await self.snapshot():
+      # never a version with a deliverable missing: a supplied stub tars fine and would overwrite a later real file
+      if self.rank and not self.rank[0] and (best is None or self.rank <= best) and await self.snapshot():
         best = self.rank
 
     for n in range(MAX_ROUNDS):
