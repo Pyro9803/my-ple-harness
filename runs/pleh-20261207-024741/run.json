@@ -1,0 +1,55 @@
+{
+  "run": "pleh-20261207-024741",
+  "date": "2026-12-07T02:49:22Z",
+  "label": "deepseek-flash 3-domain checks",
+  "git_sha": "2c6131b",
+  "git_dirty": true,
+  "model": "openai-compatible/deepseek-v4.1-flash",
+  "model_base_url": "http://172.17.0.1:11435/v1",
+  "env": {
+    "COST_CAP_USD": "2",
+    "MODEL_METERED": "1",
+    "TIME_LIMIT_SEC": "10800",
+    "STOP_ON_SYMPTOMS": "1"
+  },
+  "mean_score": 0.0,
+  "cost_usd": 0.0,
+  "trials": [
+    {
+      "task": "frame-extension-method",
+      "score": 0.0,
+      "status": "evaluator: RuntimeError",
+      "kind": "evaluator",
+      "exec_status": null,
+      "minutes": 0.0,
+      "cost_usd": 0.0,
+      "tokens": {},
+      "symptoms": [],
+      "digest": "frame-extension-method.md"
+    },
+    {
+      "task": "mv-conveyance-study",
+      "score": 0.0,
+      "status": "evaluator: RuntimeError",
+      "kind": "evaluator",
+      "exec_status": null,
+      "minutes": 0.0,
+      "cost_usd": 0.0,
+      "tokens": {},
+      "symptoms": [],
+      "digest": "mv-conveyance-study.md"
+    },
+    {
+      "task": "cooling-water-flush-plan",
+      "score": 0.0,
+      "status": "evaluator: RuntimeError",
+      "kind": "evaluator",
+      "exec_status": null,
+      "minutes": 0.0,
+      "cost_usd": 0.0,
+      "tokens": {},
+      "symptoms": [],
+      "digest": "cooling-water-flush-plan.md"
+    }
+  ]
+}
