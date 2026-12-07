@@ -173,6 +173,19 @@ def test_flow_with_no_pass_hands_in_its_best_failing_round(monkeypatch):
   assert roles[-1] == "REPORTER"
 
 
+def test_flow_keeps_a_better_last_round_whose_snapshot_failed(monkeypatch):
+  tars = []
+  real = orchestrator.Run.snapshot
+
+  async def snapshot_once(self):  # only the first snapshot works, as when later files outgrow SNAP_MAX_BYTES
+    tars.append(1)
+    return len(tars) == 1 and await real(self)
+
+  monkeypatch.setattr(orchestrator.Run, "snapshot", snapshot_once)
+  s, roles = run_flow([broken(3)] + [broken(1)] * 20, monkeypatch)
+  assert len(tars) > 1 and not any("tar -xzf" in c for c in s.cmds)
+
+
 def test_flow_keeps_a_last_fix_the_final_check_finds_best(monkeypatch):
   s, roles = run_flow([broken(2)] * 8 + [broken(0)], monkeypatch, step_sec=300)
   assert roles.count("INDEPENDENT VERIFIER") == 9  # the 9th is the final check

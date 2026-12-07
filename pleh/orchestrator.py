@@ -342,7 +342,8 @@ class Run:
       await self.dump("final check verifier report", report)
       await keep_if_best()
     # unaudited work (no time or money left for the final check) never beats an audited version
-    if best is not None and (dirty or self.rank != best):
+    # not `!= best`: a better round whose snapshot failed must not be swapped for the older tarball
+    if best is not None and (dirty or self.rank is None or self.rank > best):
       await self.restore()
 
     # a missing deliverable scores zero: spend the time and money kept back to write what exists
