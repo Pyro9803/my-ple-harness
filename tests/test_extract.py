@@ -48,3 +48,13 @@ def test_documents_come_back_as_text():
   assert pdf.startswith("[harness: text extracted from a PDF file") and "Sn 790 plf" in pdf
   assert as_text("plain é".encode()) == "plain é"
   assert as_text(b"PK not a zip").startswith("[harness: could not extract text")
+
+
+def test_an_aes_encrypted_pdf_comes_back_as_text():
+  import pypdf
+  w = pypdf.PdfWriter(clone_from=io.BytesIO(one_page_pdf("Sn 790 plf")))
+  w.encrypt(user_password="", owner_password="owner", algorithm="AES-128")  # read-only protection, as published
+  buf = io.BytesIO()
+  w.write(buf)
+  pdf = as_text(buf.getvalue())
+  assert pdf.startswith("[harness: text extracted from a PDF file") and "Sn 790 plf" in pdf
