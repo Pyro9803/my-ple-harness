@@ -178,9 +178,9 @@ class Run:
     await self.sh(f"rm -f {prompts.HANDOVER_FILE}")  # its state is stale once this step ends
     return text, reason
 
-  async def hard_check(self, report, notes):
+  async def hard_check(self, report, notes, hard_list):
     """The verifier's ## HARD checks lines, with its scripts checked on disk: (gaps, broken)."""
-    gaps, broken, scripts = verdict.hard_issues(report, notes)
+    gaps, broken, scripts = verdict.hard_issues(report, notes, hard_list)
     if scripts:  # its own and fresh (verify/ is wiped before each audit), not the builder's code
       _, out = await self.sh(
           f"for p in {' '.join(shlex.quote(p) for p in scripts)}; do case \"$p\" in {prompts.HOME}/verify/*) ;;"
@@ -200,21 +200,27 @@ class Run:
   async def verify(self, until):
     await self.sh(f"rm -rf {prompts.HOME}/verify && mkdir -p {prompts.HOME}/verify")  # no stale unpacked copies
     paths, notes = await self.sh(on_list(f"cat {prompts.DELIVERABLES}")), await self.notes()
+    hard_list = await self.read(prompts.HARD_FILE)
+    if not verdict.hard_ids("", hard_list):  # no R<n> line in the file: the notes fallback gives the ids
+      ids = verdict.hard_ids(notes)
+      hard_list = "\n".join(f"R{n}" for n in sorted(ids, key=int))
+      if not ids:
+        await self.ctx.symptom("empty_audit", f"no R<n> line in {prompts.HARD_FILE}, and the notes fallback found"
+                               " none flagged HARD under ## Requirements")
     msgs = [{"role": "system", "content": self.system(prompts.VERIFY)},
             {"role": "user", "content": (
                 f"## Task\n{self.s.instruction}\n\n## Deliverable paths\n{paths[1]}\n\n"
+                f"## HARD requirements the audit must cover\n{hard_list.strip() or '(none listed)'}\n\n"
                 f"## Notes (may be wrong)\n{notes}")}]
-    if not verdict.hard_ids(notes):
-      await self.ctx.symptom("empty_audit", "no R<n> line flagged HARD under ## Requirements in the notes")
     before = await self.sums()  # the verifier is read-only: a file it fixed by hand would not survive a rebuild
     text, reason = await agent.run(self.ctx, msgs, until)
-    gaps, broken = await self.hard_check(text, notes)
+    gaps, broken = await self.hard_check(text, notes, hard_list)
     # v2's verifier passed a broken limit it never computed: a PASS must first finish its audit
     if gaps and reason == "done" and verdict.parse(text) == "PASS" and self.time_for(until):
       msgs.append({"role": "user", "content": prompts.AUDIT_GAPS.format(gaps="\n".join(gaps))})
       more, reason = await agent.run(self.ctx, msgs, until)
       text = f"{text}\n\n(After the harness asked to complete the audit:)\n{more}"
-      gaps, broken = await self.hard_check(text, notes)
+      gaps, broken = await self.hard_check(text, notes, hard_list)
     after = await self.sums()
     # logged, not failed: a verifier that re-runs the build rewrites zips with new timestamps, and a forced FAIL would
     # then block every PASS; new scratch files in build/ are not edits
