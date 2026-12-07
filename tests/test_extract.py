@@ -58,3 +58,8 @@ def test_an_aes_encrypted_pdf_comes_back_as_text():
   w.write(buf)
   pdf = as_text(buf.getvalue())
   assert pdf.startswith("[harness: text extracted from a PDF file") and "Sn 790 plf" in pdf
+
+
+def test_a_scan_or_a_tiff_points_to_reading_a_png():
+  assert "PNG" in as_text(one_page_pdf("")) and "(no text layer" in as_text(one_page_pdf(""))
+  assert "convert it to PNG" in as_text(b"II*\x00" + b"\0" * 16)

@@ -29,6 +29,7 @@ MAX_NUDGES = 3
 # in the serve container, not the task container: scripts/dashboard.py reads it live with docker exec
 USAGE_FILE = os.environ.get("USAGE_FILE", "/tmp/pleh-usage.json")
 CUT_KEEP = 1000
+MAX_IMAGES = 8  # the newest images stay in the conversation: each is resent with every call
 CACHE_MARK = "claude" in MODEL.lower()
 CONTEXT_FULL = re.compile(
     r"context.?(length|window)|prompt is too long|maximum prompt length"
@@ -93,6 +94,19 @@ def shorten(messages):
   return bool(long)
 
 
+def prune_images(messages, keep=MAX_IMAGES, note="[image dropped to save context; read_file it again if needed]"):
+  """Replaces all but the newest `keep` images with `note`; returns how many it replaced."""
+  seen = dropped = 0
+  for m in reversed(messages):
+    parts = m.get("content")
+    for i in reversed(range(len(parts))) if isinstance(parts, list) else ():
+      if parts[i].get("type") == "image_url":
+        seen += 1
+        if seen > keep:
+          parts[i], dropped = {"type": "text", "text": note}, dropped + 1
+  return dropped
+
+
 class Ctx:
   """What every role shares in one task."""
 
@@ -140,6 +154,7 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
       timeout = max(min(WRAP_UP_SEC, left - SAFETY_SEC), 1)
     else:
       timeout = max(left - until, min(WRAP_UP_SEC, left - SAFETY_SEC), 1)  # don't kill a call near a step's end
+    prune_images(messages)
     req = dict(model=MODEL, messages=marked(messages), tools=tools,
                tool_choice="none" if wrap_up else "auto",
                max_completion_tokens=MAX_OUTPUT_TOKENS)
@@ -163,6 +178,10 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
         out = "handover" if handover and any(m["role"] == "tool" for m in messages) else "wrap_up"
         await s.log(f"step ends ({out}): context full, nothing left to cut")
         return head, out
+      if status == 400 and prune_images(messages, 0, "[image not shown: this model takes no images]"):
+        ctx.toolbox.images = False
+        await s.log(f"model refused images; text only from now on: {str(exc)[:200]}")
+        continue
       err = str(exc)[:200]
       same_err, last_err = (same_err + 1 if err == last_err else 1), err
       if same_err == 3:
@@ -241,6 +260,11 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
       note.append(f"${b.spent:.2f} of ${b.cap:.2f} spent")
     if note:
       messages[-1]["content"] += f"\n[{'; '.join(note)}]"
+    if shown := ctx.toolbox.shown:  # a user turn, after every tool result: tool messages must follow their call
+      messages.append({"role": "user", "content": [
+          {"type": "text", "text": "Images read with read_file, in order: " + ", ".join(p for p, _ in shown)}] + [
+          {"type": "image_url", "image_url": {"url": url}} for _, url in shown]})
+      ctx.toolbox.shown = []
     if handover and prompt_tokens > HANDOVER_TOKENS and reason != "handover":
       messages.append(dict(HANDOVER))
       reason = "handover"

@@ -1,5 +1,6 @@
 """Tools the model calls: bash, file I/O and the task's own MCP tools."""
 
+import base64
 import io
 import json
 import re
@@ -15,6 +16,7 @@ RESULT_CHARS = 20_000  # a longer tool result loses its middle
 DEFAULT_TIMEOUT = 300
 MAX_TIMEOUT = 600  # taskbridge.MAX_TIMEOUT_SEC
 DIRECT_MCP_CHARS = 40_000  # MCP schemas up to this size become functions
+MAX_IMAGE_BYTES = 4_000_000  # each image is resent with every later call of the conversation
 
 
 def clip(text, limit=RESULT_CHARS):
@@ -47,15 +49,28 @@ def _office_text(data):
   return None, None
 
 
+def image_type(data):
+  """The MIME type of a PNG, JPEG or WebP image (what chat APIs take), else None."""
+  if data.startswith(b"\x89PNG\r\n\x1a\n"):
+    return "image/png"
+  if data.startswith(b"\xff\xd8\xff"):
+    return "image/jpeg"
+  if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+    return "image/webp"
+  return None
+
+
 def as_text(data):
   """A file's bytes as text for the model: PDF, XLSX and DOCX are extracted, anything else is decoded."""
   try:
     if data.startswith(b"%PDF"):
       pages = pypdf.PdfReader(io.BytesIO(data)).pages
-      kind, text = "PDF", "\n".join(f"--- page {i} ---\n{p.extract_text() or '(no text layer)'}"
+      kind, text = "PDF", "\n".join(f"--- page {i} ---\n{p.extract_text() or NO_TEXT_LAYER}"
                                     for i, p in enumerate(pages, 1))
     elif data.startswith(b"PK"):
       kind, text = _office_text(data)
+    elif data[:4] in (b"II*\x00", b"MM\x00*"):
+      return "[harness: a TIFF image, which cannot be shown to you; convert it to PNG with code and read_file the PNG]"
     else:
       kind = None
   except Exception as exc:  # a damaged or unusual file still reads as raw text
@@ -63,6 +78,9 @@ def as_text(data):
   if not kind:
     return data.decode("utf-8", "replace")
   return f"[harness: text extracted from a {kind} file; the file itself is binary]\n{text}"
+
+
+NO_TEXT_LAYER = "(no text layer: probably a scanned page; render it to PNG with code and read_file the PNG to see it)"
 
 
 def slice_lines(text, offset=None, limit=None):
@@ -95,8 +113,9 @@ BASH = fn("bash", "Run a bash command in the task container and return exit code
           f" and output. timeout_sec defaults to {DEFAULT_TIMEOUT}, max {MAX_TIMEOUT};"
           " run longer jobs in the background with nohup and poll them.",
           ["command"], command=S, timeout_sec=I)
-READ = fn("read_file", "Read a file. PDF, XLSX and DOCX files come back as their extracted text. Use"
-          " offset/limit (1-based lines) for long files.", ["path"], path=S, offset=I, limit=I)
+READ = fn("read_file", "Read a file. PDF, XLSX and DOCX files come back as their extracted text. PNG, JPEG and WebP"
+          " images are shown to you: crop or scale them with code to see detail. Use offset/limit (1-based lines)"
+          " for long files.", ["path"], path=S, offset=I, limit=I)
 WRITE = fn("write_file", "Create or overwrite a text file; parent folders are"
            " created.", ["path", "content"], path=S, content=S)
 EDIT = fn("edit_file", "Replace old_text, which must occur exactly once in the"
@@ -145,6 +164,8 @@ class Toolbox:
     self.mcp = {}  # function name -> (server, tool spec)
     self.mcp_functions = []  # direct function definitions, or [] in catalog mode
     self.mcp_prompt = ""
+    self.images = True  # False once the model refused an image
+    self.shown = []  # (path, data URL) read since agent.run last attached them
 
   async def connect_mcp(self):
     for spec in self.session.mcp_servers:
@@ -200,8 +221,10 @@ class Toolbox:
         note = " (timed out)" if r.get("timed_out") else ""
         return clip(f"exit code {r['exit_code']}{note}\n{r['output']}")
       if name == "read_file":
-        text = as_text(await s.read_file(args["path"]))
-        return clip(slice_lines(text, args.get("offset"), args.get("limit")))
+        path, data = args["path"], await s.read_file(args["path"])
+        if mime := image_type(data):
+          return self.show(path, mime, data)
+        return clip(slice_lines(as_text(data), args.get("offset"), args.get("limit")))
       if name == "write_file":
         size = await s.write_file(args["path"], args["content"])
         return f"wrote {size} bytes to {args['path']}"
@@ -222,6 +245,17 @@ class Toolbox:
       return f"error: there is no tool named {name}"
     except (taskbridge.TaskError, KeyError, ValueError, RuntimeError) as exc:
       return f"error: {type(exc).__name__}: {exc}"
+
+
+  def show(self, path, mime, data):
+    """Queues an image for the model; agent.run attaches it after the turn's tool results."""
+    if not self.images:
+      return f"[harness: {path} is an image, and this model takes no images; extract what you need with code]"
+    if len(data) > MAX_IMAGE_BYTES:
+      return (f"error: {path} is an image of {len(data)} bytes, over {MAX_IMAGE_BYTES}; make a smaller copy (scale or"
+              " crop it with code) and read that")
+    self.shown.append((path, f"data:{mime};base64,{base64.b64encode(data).decode()}"))
+    return f"[harness: {path} is an image ({len(data)} bytes); it is attached after the tool results]"
 
 
 def fn_from_mcp(name, t):

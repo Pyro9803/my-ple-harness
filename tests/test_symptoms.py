@@ -33,7 +33,7 @@ def test_a_stuck_step_logs_its_symptoms(monkeypatch):
       completions=SimpleNamespace(create=create))))
   s = FakeSession()
   ctx = agent.Ctx(s, Budget("gemini-3.8-flash", None, 0, local=False),
-                  SimpleNamespace(functions=lambda: [], run=run_tool))
+                  SimpleNamespace(functions=lambda: [], run=run_tool, shown=[]))
   asyncio.run(agent.run(ctx, [{"role": "user", "content": "build"}], 0))
   codes = [t.split()[1] for t in s.logs if t.startswith("SYMPTOM")]
   assert codes == ["tool_error_loop", "unreadable_file", "gave_up"]

@@ -191,6 +191,13 @@ Things that span files:
   and python-docx installed in the serve container), not its bytes. The 4B local run read garbled XLSX bytes and
   decided the inputs were unreadable, although the task container had openpyxl and pdftotext. `cryptography` is
   installed for AES-encrypted PDFs (published standards often are); without it pypdf raised and the model got bytes.
+- **Images.** `read_file` on a PNG, JPEG or WebP (`tools.image_type`, by magic bytes) queues it on `Toolbox.shown`;
+  `agent.run` attaches the turn's images as one user message of `image_url` data URLs after the tool results (a tool
+  message must follow its call). Only the newest `MAX_IMAGES` (8) stay in the conversation (`prune_images`); one over
+  `MAX_IMAGE_BYTES` (4 MB) gets an error asking for a scaled or cropped copy. A 400 on a request that holds images
+  drops them all and sets `Toolbox.images = False`: text only from then on. A TIFF or a PDF page with no text layer
+  comes back as an instruction to render it to PNG and read that. Before this the model got PNG bytes as text and
+  rebuilt a data hall from pixel statistics: 8 rack rows and 4 CRAH instead of 6 and 22.
 - **Gemini quirks.** Assistant turns are sent back exactly as `model_dump(exclude_none=True)` returned them, because
   Gemini rejects tool calls without their thought signature. Gemini refuses `reasoning_effort="max"`. Claude models
   get `cache_control` marks (`agent.marked`).
