@@ -53,6 +53,7 @@ class Run:
     self.b = Budget(agent.MODEL, deadline, cap_from_env())
     self.tb = Toolbox(session)
     self.ctx = agent.Ctx(session, self.b, self.tb)
+    self.start = {}  # {path: sha256}, see mark_start
 
   async def phase(self, name):
     """Logs the start of a step; symptoms carry its name."""
@@ -60,10 +61,18 @@ class Run:
     await self.s.log(f"phase {name}: {self.b.summary()}")
 
   async def built(self):
-    """Whether at least one listed deliverable is on disk."""
-    _, out = await self.sh(on_list(f"grep '^/' {prompts.DELIVERABLES} 2>/dev/null | while IFS= read -r p; do"
-                                   f" [ -s \"$p\" ] && {{ echo BUILT; break; }}; done"))
-    return "BUILT" in out
+    """Whether at least one listed deliverable is on disk and no longer the file the task supplied."""
+    _, listed = await self.sh(on_list(f"grep '^/' {prompts.DELIVERABLES} 2>/dev/null"))
+    gone = set((await self.missing()).splitlines())
+    return any(p not in gone for p in listed.splitlines())
+
+  async def mark_start(self):
+    """Remembers the listed deliverables already on disk once orient (which writes none) is done: the task's stubs.
+
+    A stub counts as missing until a builder changes it (a supplied one-IfcSite model.ifc read as built: no
+    WRITE_NOW, no rescue, and the stub was graded). shortcut: a path first listed later is not checked."""
+    home = f"{prompts.HOME}/build/"
+    self.start = {p: d for p, d in (await self.sums()).items() if not p.startswith(home)}
 
   def system(self, template):
     return template.format(workdir=self.s.workdir, mcp=self.tb.mcp_prompt)
@@ -134,7 +143,12 @@ class Run:
         f"test -s {prompts.DELIVERABLES} || {{ echo NO_LIST; exit; }};"
         f" while IFS= read -r p || [ -n \"$p\" ]; do case \"$p\" in '') ;; /*) [ -s \"$p\" ] || echo \"$p\";;"
         f" *) echo \"$p\";; esac; done < {prompts.DELIVERABLES}"))  # a line that is not an absolute path counts too
-    return out.strip()
+    gone = out.strip()
+    if self.start:
+      now = await self.sums()
+      lines = gone.splitlines()
+      gone = "\n".join(lines + [p for p, d in self.start.items() if now.get(p) == d and p not in lines])
+    return gone
 
   async def snapshot(self):
     d = prompts.DELIVERABLES
@@ -157,8 +171,8 @@ class Run:
     bad, files = [p for p in lines if not p.startswith("/")], [p for p in lines if p.startswith("/")]
     note = (f"{prompts.DELIVERABLES} must hold only the absolute paths of the final files, one per line, nothing"
             " else. Rewrite it; these lines are not absolute paths:\n" + "\n".join(bad[:10]) + "\n" if bad else "")
-    return note + ("These deliverables are still missing or empty; write them first:\n" + "\n".join(files)
-                   if files else "")
+    return note + ("These deliverables are still missing, empty or as the task supplied them; write them first:\n"
+                   + "\n".join(files) if files else "")
 
   async def work(self, until, follow="", past_soft_cap=False, spend_until=None, checkpoint=None):
     """A builder step on the task, the notes and `follow`; hands over to fresh conversations while it needs to.
@@ -255,6 +269,7 @@ class Run:
       if text.strip():  # a wrap-up allows no tool call: its reply is all that is left of the reading
         with contextlib.suppress(taskbridge.TaskError):
           await s.write_file(prompts.NOTES, f"# Notes (orient ran out of time; this is its last reply)\n\n{text}")
+    await self.mark_start()
 
     # build
     await self.phase("build")

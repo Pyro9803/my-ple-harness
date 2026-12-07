@@ -151,3 +151,30 @@ def test_notes_past_the_limit_log_notes_clipped():
   r = orchestrator.Run(FakeSession())
   asyncio.run(r.notes())
   assert r.ctx.symptom.summary() == "none"
+
+
+def test_a_reply_cut_with_nothing_in_it_lowers_the_effort_and_says_it_was_lost(monkeypatch, tmp_path):
+  lost = reply()
+  lost.choices[0].finish_reason, lost.usage = "length", SimpleNamespace(
+      prompt_tokens=9_000, completion_tokens=agent.MAX_OUTPUT_TOKENS, prompt_tokens_details=None)
+  replies = iter([lost, reply("done")])
+  sent = []
+
+  async def create(**req):
+    sent.append((req.get("reasoning_effort"), req["messages"][-1]["content"]))
+    return next(replies)
+
+  monkeypatch.setattr(agent, "client", lambda: SimpleNamespace(chat=SimpleNamespace(
+      completions=SimpleNamespace(create=create))))
+  monkeypatch.setattr(agent, "USAGE_FILE", str(tmp_path / "usage.json"))
+  monkeypatch.setattr(agent, "EFFORT", "max")
+  s = FakeSession()
+
+  async def usage(*a):
+    pass
+
+  s.usage = usage
+  ctx = agent.Ctx(s, Budget("gemini-3.8-flash", None, 0, local=True), SimpleNamespace(functions=lambda: []))
+  assert asyncio.run(agent.run(ctx, [{"role": "user", "content": "build"}], 0)) == ("done", "done")
+  assert [e for e, _ in sent] == ["max", "high"] and "lost" in sent[1][1]
+  assert ctx.effort == "high" and ctx.symptom.summary() == "reply_cut"

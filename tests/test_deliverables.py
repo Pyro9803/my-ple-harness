@@ -60,3 +60,15 @@ def test_a_pass_with_missing_deliverables_is_a_fail(tmp_path, monkeypatch):
   monkeypatch.setattr(orchestrator.agent, "run", fake_run)
   last, report = asyncio.run(r.verify(0))
   assert last == "FAIL" and f"{tmp_path}/design_record.json" in report and "still missing" in report
+
+
+def test_a_file_the_task_supplied_counts_missing_until_the_build_changes_it(tmp_path, monkeypatch):
+  stub = tmp_path / "model.ifc"
+  stub.write_text("ISO-10303-21; one IfcSite, no building")
+  r = bash_run(tmp_path, monkeypatch, f"{stub}\n{tmp_path}/report.md\n")
+  asyncio.run(r.mark_start())
+  gone = asyncio.run(r.missing())
+  assert sorted(gone.splitlines()) == [f"{tmp_path}/model.ifc", f"{tmp_path}/report.md"] and not asyncio.run(r.built())
+  assert "as the task supplied" in r.missing_note(gone)
+  stub.write_text("ISO-10303-21; the site with its buildings")
+  assert asyncio.run(r.missing()) == f"{tmp_path}/report.md" and asyncio.run(r.built())
