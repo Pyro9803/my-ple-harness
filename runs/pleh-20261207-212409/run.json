@@ -1,0 +1,70 @@
+{
+  "run": "pleh-20261207-212409",
+  "date": "2026-12-07T17:11:23Z",
+  "label": "deepseek-flash 035eb47 unseen tasks, effort medium, no cap",
+  "git_sha": "035eb47",
+  "git_dirty": true,
+  "model": "openai-compatible/deepseek-v4.1-flash",
+  "model_base_url": "http://172.17.0.1:11434/v1",
+  "env": {
+    "REASONING_EFFORT": "medium",
+    "MODEL_METERED": "1",
+    "TIME_LIMIT_SEC": "10800",
+    "STOP_ON_SYMPTOMS": "1"
+  },
+  "mean_score": 0.253039,
+  "cost_usd": 2.1366,
+  "trials": [
+    {
+      "task": "seismic-diaphragm-shear",
+      "score": 0.25042,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 165.5,
+      "cost_usd": 0.7579,
+      "tokens": {
+        "input": 33684070,
+        "cache": 31931392,
+        "output": 665358
+      },
+      "symptoms": [],
+      "digest": "seismic-diaphragm-shear.md",
+      "notes": "seismic-diaphragm-shear.notes.md"
+    },
+    {
+      "task": "data-hall-device-takeoff",
+      "score": 0.208696,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "OK",
+      "minutes": 161.3,
+      "cost_usd": 0.737,
+      "tokens": {
+        "input": 33658208,
+        "cache": 31166336,
+        "output": 449579
+      },
+      "symptoms": [],
+      "digest": "data-hall-device-takeoff.md",
+      "notes": "data-hall-device-takeoff.notes.md"
+    },
+    {
+      "task": "heat-rejection-life-cycle-cost",
+      "score": 0.3,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 166.6,
+      "cost_usd": 0.6417,
+      "tokens": {
+        "input": 29410445,
+        "cache": 27782784,
+        "output": 523649
+      },
+      "symptoms": [],
+      "digest": "heat-rejection-life-cycle-cost.md",
+      "notes": "heat-rejection-life-cycle-cost.notes.md"
+    }
+  ]
+}

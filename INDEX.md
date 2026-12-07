@@ -4,6 +4,9 @@ One row per trial, newest run first. See README.md for what each file holds.
 
 | run | date | label | sha | model | task | score | cost | min | status | digest |
 |---|---|---|---|---|---|---|---|---|---|---|
+| pleh-20261207-212409 | 2026-12-07 | deepseek-flash 035eb47 unseen tasks, effort medium, no cap | 035eb47 | openai-compatible/deepseek-v4.1-flash | seismic-diaphragm-shear | 0.250 | $0.76 | 166 | ok | [digest](runs/pleh-20261207-212409/seismic-diaphragm-shear.md) |
+| pleh-20261207-212409 | 2026-12-07 | deepseek-flash 035eb47 unseen tasks, effort medium, no cap | 035eb47 | openai-compatible/deepseek-v4.1-flash | data-hall-device-takeoff | 0.209 | $0.74 | 161 | ok | [digest](runs/pleh-20261207-212409/data-hall-device-takeoff.md) |
+| pleh-20261207-212409 | 2026-12-07 | deepseek-flash 035eb47 unseen tasks, effort medium, no cap | 035eb47 | openai-compatible/deepseek-v4.1-flash | heat-rejection-life-cycle-cost | 0.300 | $0.64 | 167 | ok | [digest](runs/pleh-20261207-212409/heat-rejection-life-cycle-cost.md) |
 | pleh-20261207-183002 | 2026-12-07 | deepseek-flash stub+cut+images 035eb47, effort medium, no cap | 035eb47 | openai-compatible/deepseek-v4.1-flash | data-hall-mep-routing | 0.981 | $0.66 | 165 | ok; reply_cut | [digest](runs/pleh-20261207-183002/data-hall-mep-routing.md) |
 | pleh-20261207-183002 | 2026-12-07 | deepseek-flash stub+cut+images 035eb47, effort medium, no cap | 035eb47 | openai-compatible/deepseek-v4.1-flash | data-center-site-model | 1.000 | $0.67 | 161 | ok; reply_cut | [digest](runs/pleh-20261207-183002/data-center-site-model.md) |
 | pleh-20261207-144001 | 2026-12-07 | deepseek-flash new checks ea24e8f | ea24e8f | openai-compatible/deepseek-v4.1-flash | data-hall-mep-routing | 0.000 | $0.70 | 172 | ok; empty_audit, unreadable_file | [digest](runs/pleh-20261207-144001/data-hall-mep-routing.md) |
