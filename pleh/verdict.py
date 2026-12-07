@@ -108,7 +108,7 @@ def hard_issues(report, notes, hard_list=""):
 
 
 DEFAULT_TOLERANCE_PCT = 5.0  # shortcut: a guess for a task that states no tolerance for a re-analysis
-_NUMBER = re.compile(r"\d+(?:\.\d+)?")
+_NUMBER = re.compile(r"\d+(?:\.\d+)?(?:e[+-]?\d+)?", re.I)
 
 
 def reported_issues(report):
@@ -126,13 +126,14 @@ def reported_issues(report):
       seen = seen or inside
       continue
     cells = [c.strip() for c in line.strip().strip("|").split("|")]
-    if inside and len(cells) >= 6:  # a later line for the same quantity and place replaces the earlier one
-      rows[(cells[0], cells[1])] = cells
+    if inside and len(cells) >= 5:  # a later line for the same quantity and place replaces the earlier one
+      rows[(cells[0], cells[1])] = cells + [""]  # a tolerance left blank
   broken = []
   for quantity, where, reported, own, diff, tolerance in (c[:6] for c in rows.values()):
-    low, d, t = diff.lower(), _NUMBER.search(diff), _NUMBER.search(tolerance)
-    if re.search(r"\b(differs?|mismatch|not)\b", low) or (
+    low = diff.lower()
+    d, t = _NUMBER.search(diff.replace(",", "")), _NUMBER.search(tolerance.replace(",", ""))
+    if re.search(r"\b(differs?|mismatch|not|inf\w*|undefined)\b", low) or (
         d and not low.startswith(("match", "same")) and float(d.group()) > (float(t.group()) if t else DEFAULT_TOLERANCE_PCT)):
       broken.append(f"{quantity} in {where}: reported {reported}, recomputed {own} (difference {diff}, tolerance"
-                    f" {tolerance})")
+                    f" {tolerance or 'not given'})")
   return ([] if seen else ["no ## Reported values section"]), broken

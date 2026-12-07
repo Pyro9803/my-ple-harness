@@ -125,7 +125,7 @@ in exactly this form:
 <quantity> | <file and sheet, row or key where it is reported> | <reported value, units> | <your own value, \
 units> | <difference in % of your value> | <tolerance in %>
 tolerance: what the task or its documents allow between a reported value and a re-analysis; 5 where they give \
-none. For a value that is not a number, write match or differs as the difference. Use the definition the governing \
+none. For a value that is not a number, or when your own value is 0, write match or differs as the difference. Use the definition the governing \
 document gives for the quantity, not the one the deliverables chose. The harness reads these lines too: a \
 difference above its tolerance fails the audit. Write the heading with no line under it when the deliverables \
 report no number.

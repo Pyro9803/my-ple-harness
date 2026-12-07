@@ -284,3 +284,12 @@ def test_a_pass_with_a_reported_value_off_fails(tmp_path, monkeypatch):
   assert last == "FAIL" and len(asks) == 1  # a real difference is no audit gap: no follow-up
   assert "HARD: reported value off: collector in Diaphragm!F2: reported 11.3 kip, recomputed 15.9 kip" in report
   assert r.rank == (False, 1, True)
+
+
+def test_reported_differences_in_other_spellings_are_read():
+  def off(diff, tolerance="5"):
+    line = f"q | f.csv | 2 | 1 | {diff} | {tolerance}".rstrip()
+    return bool(verdict.reported_issues(f"## Reported values\n{line}\n")[1])
+
+  assert off("1e2%") and off("1,200 %") and off("undefined") and off("inf") and off("8", "")
+  assert not off("1e-2%") and not off("4", "") and not off("match")
