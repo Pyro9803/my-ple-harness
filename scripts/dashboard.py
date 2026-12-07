@@ -741,7 +741,9 @@ def match_live(rows, live):
   running = sorted(
       (r for r in rows if r["status"] == "running" and r["calls"] is None),
       key=lambda r: r["_started_dt"])
-  by_id = {item["run_id"]: item for item in live if item.get("run_id")}
+  # one eval/run.py call shares its run id across parallel trials: pair exactly only on unique ids
+  ids = [item.get("run_id") for item in live]
+  by_id = {item["run_id"]: item for item in live if item.get("run_id") and ids.count(item["run_id"]) == 1}
   exact = [by_id.get(r["serve_run"]) for r in running]
   remaining = sorted((x for x in live if x not in exact), key=lambda x: x["start"])
   fallback = iter(remaining)

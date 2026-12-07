@@ -192,6 +192,17 @@ def test_live_telemetry_pairs_by_serve_run_id(tmp_path, monkeypatch):
   assert row["usd"] == 0.25 and row["calls"] == 1
 
 
+def test_parallel_trials_sharing_a_run_id_pair_in_start_order(monkeypatch):
+  monkeypatch.setattr(dashboard, "docker_out", lambda args, timeout=10: "")
+  rows = [{"status": "running", "calls": None, "_started_dt": i, "serve_run": "run-shared",
+           "rel": f"t{i}", "is_local": False, "tin": None, "tcache": None, "tout": None}
+          for i in (2, 0, 1)]
+  live = [{"run_id": "run-shared", "start": 100.0 + 100 * i, "usage": None, "calls": i, "fail_calls": 0,
+           "serve": f"serve-{i}", "events": [], "ok_secs": []} for i in (1, 2, 0)]
+  dashboard.match_live(rows, live)
+  assert {r["_started_dt"]: r["live"]["serve"] for r in rows} == {0: "serve-0", 1: "serve-1", 2: "serve-2"}
+
+
 def test_metered_remote_model_behind_local_proxy_is_not_local(tmp_path):
   cfg = {"agent": {"kwargs": {"exceptions": ["host.docker.internal:11435"]}}}
   model = "openai-compatible/deepseek-v4.1-flash"
