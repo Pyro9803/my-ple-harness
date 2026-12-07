@@ -88,7 +88,7 @@ grade whole output directories.
   Method, Objective, Plan and Status. Builders update Status; the verifier is told the notes may be wrong.
 - `/tmp/harness/handover.md`: a builder's state when it hands over. `Run.notes()` appends it to the notes, which
   builders only edit in `## Status` (a handover once overwrote 21 KB of requirements with 6 KB of status). Past
-  `NOTES_CHARS` (60k, head and tail kept) it logs `SYMPTOM notes_clipped`: the cut middle holds the Requirements.
+  `NOTES_CHARS` (200k, head and tail kept) it logs `SYMPTOM notes_clipped`: the cut middle holds the Requirements.
 - `/tmp/harness/deliverables.txt`: one final file path per line. Used for the missing-file check, the snapshot and
   the restore. Every harness command that reads it goes through `orchestrator.on_list`, which strips CRLF line
   ends in place first (a `\r` in every path made files on disk count as missing).

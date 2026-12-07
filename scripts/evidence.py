@@ -10,7 +10,6 @@ import glob
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 
@@ -18,8 +17,8 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 from pleh.budget import cost_usd, free_run  # noqa: E402
 
-# per-section byte budgets: a digest stays under ~40 KB
-BUDGET = {"grader": 4000, "timeline": 12000, "verifier": 8000, "notes": 8000, "deliverables": 3000, "final": 3000}
+# per-section byte budgets: a digest stays under ~70 KB. metrics.json is kept nearly whole: it says which checks failed
+BUDGET = {"metrics": 32000, "stdout": 2000, "timeline": 12000, "verifier": 8000, "notes": 8000, "deliverables": 3000, "final": 3000}
 LINE = 240
 # HF_TOKEN, MODEL_API_KEY, CLIENT_SECRET; not HANDOVER_TOKENS or MAX_OUTPUT_TOKENS, which are config worth keeping
 CREDENTIAL = re.compile(r"(^|_)(KEY|TOKEN|SECRET)(_|$)")
@@ -47,6 +46,9 @@ git show origin/evidence:runs/<run-id>/<task>.md
   Timeline (the harness's control lines: phases, SYMPTOMs, verifier rounds, snapshots, rescue, done), Last verifier
   report, Notes at the end, Deliverables (and whether each existed at the end), Final message head, Sources (paths of
   the full files on the machine that ran it). Every section is clipped to a fixed budget.
+- `runs/<run-id>/<task>.notes.md`: the harness's notes at the end of the trial, whole (the digest keeps head and
+  tail). The Requirements matrix and the HARD list are here.
+- Folders under `runs/<run-id>/` (such as `live/`) are added by other tools; a rerun of evidence.py keeps them.
 
 The dev tasks are a measuring stick for the 56 hidden test tasks. Use the evidence to diagnose mechanisms (why a
 phase stalled, why a verifier passed a broken limit, why a deliverable went missing) and fix them generically. Never
@@ -162,7 +164,7 @@ def trial(run_dir, model, local, t):
   entry = {"task": task, "score": t.get("score"), "status": t.get("status"), "kind": t.get("kind"),
            "exec_status": metrics.get("exec_status") or metrics.get("status"),
            "minutes": round((t.get("seconds") or 0) / 60, 1), "cost_usd": usd, "tokens": tok, "symptoms": syms,
-           "digest": f"{task}.md"}
+           "digest": f"{task}.md", "notes": None}
 
   md = [f"# {os.path.basename(run_dir)} / {task}", "", "## Outcome", ""]
   md += [f"- score: {t.get('score')}  reward: {t.get('reward')}", f"- status: {t.get('status')} (kind {t.get('kind')})",
@@ -175,13 +177,13 @@ def trial(run_dir, model, local, t):
            f"- trial started_at: {result.get('started_at')}  finished_at: {result.get('finished_at')}"]
   if not d:
     md += ["", "No trial folder: the task never ran."]
-    return entry, "\n".join(md) + "\n"
+    return entry, "\n".join(md) + "\n", ""
 
   stdout = read(p("verifier", "test-stdout.txt"))
   raw = stdout.encode()
-  tail = raw[-BUDGET["grader"] // 2:].decode(errors="ignore")
+  tail = raw[-BUDGET["stdout"]:].decode(errors="ignore")
   md += ["", "## Grader", "", "verifier/metrics.json:", "", fence(clip(read(p("verifier", "metrics.json")) or "(missing)",
-                                                                       BUDGET["grader"] // 2)),
+                                                                       BUDGET["metrics"])),
          "", f"verifier/test-stdout.txt (last {len(tail.encode())} of {len(raw)} bytes):", "", fence(tail)]
 
   control = [ln[:LINE] for ln in log.splitlines()
@@ -192,8 +194,11 @@ def trial(run_dir, model, local, t):
   reports = [k for k in secs if k.endswith("verifier report")]
   md += ["", "## Last verifier report", ""]
   md += [f"{reports[-1]}:", "", fence(clip(secs[reports[-1]], BUDGET["verifier"]))] if reports else ["(not logged)"]
-  md += ["", "## Notes at the end", "", fence(clip(secs["notes"], BUDGET["notes"])) if "notes" in secs
-         else "(not logged)"]
+  notes = secs.get("notes", "")
+  if notes:
+    entry["notes"] = f"{task}.notes.md"
+  md += ["", "## Notes at the end", ""]
+  md += [f"Whole file: {entry['notes']}", "", fence(clip(notes, BUDGET["notes"]))] if notes else ["(not logged)"]
 
   cap = load_json(p("deliverables", "capture.json")) or {}
   got = {k.lstrip("/"): v.get("bytes") for k, v in (cap.get("files") or {}).items()}
@@ -217,7 +222,7 @@ def trial(run_dir, model, local, t):
                           ("verifier", "test-stdout.txt"), ("deliverables", "final_message.md"),
                           ("deliverables", "capture.json"), ("result.json",))]
   md += ["", "## Sources", ""] + [f"- {s}" for s in srcs if os.path.exists(s)]
-  return entry, "\n".join(md) + "\n"
+  return entry, "\n".join(md) + "\n", notes
 
 
 def write_run(run_dir, out, vals):
@@ -230,14 +235,19 @@ def write_run(run_dir, out, vals):
   label = label_of(run_dir, meta)
   local = free_run(r.get("model_base_url"), meta.get("env"))
   dest = os.path.join(out, "runs", run)
-  shutil.rmtree(dest, ignore_errors=True)
-  os.makedirs(dest)
+  os.makedirs(dest, exist_ok=True)
+  for name in os.listdir(dest):  # this script's files only: folders such as live/ come from other tools
+    if os.path.isfile(os.path.join(dest, name)):
+      os.remove(os.path.join(dest, name))
   trials = []
   for t in r.get("tasks", []):
-    entry, md = trial(run_dir, r.get("model", ""), local, t)
+    entry, md, notes = trial(run_dir, r.get("model", ""), local, t)
     trials.append(entry)
     with open(os.path.join(dest, entry["digest"]), "w") as f:
       f.write(scrub(md, vals))
+    if notes:
+      with open(os.path.join(dest, entry["notes"]), "w") as f:
+        f.write(scrub(notes, vals))
   env = {k: ("<redacted>" if CREDENTIAL.search(k) else v) for k, v in (meta.get("env") or {}).items()}
   doc = {"run": run, "date": r.get("date"), "label": label, "git_sha": meta.get("git_sha"),
          "git_dirty": meta.get("git_dirty"), "model": r.get("model"), "model_base_url": r.get("model_base_url"),
