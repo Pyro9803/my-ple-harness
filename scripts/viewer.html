@@ -156,7 +156,7 @@ function liveSection(t) {
   const stream = events.length ? events.slice(-50).map(liveEventLine).join("")
     : `<div class="sub">This run started before structured telemetry. New runs stream tool starts/exits, reads, writes, phases, and usage here.</div>`;
   return `<div class="sec"><h2>Live Operations <span class="pill">${esc(live.telemetry || "live")}</span></h2>`
-    + `<div style="display:grid;grid-template-columns:1.3fr .7fr;gap:14px"><div><h3>Event stream</h3><pre class="eventlog" style="max-height:330px">${stream}</pre></div>`
+    + `<div style="display:grid;grid-template-columns:1.3fr .7fr;gap:14px"><div><h3>Event stream</h3><pre style="max-height:330px;display:flex;flex-direction:column-reverse"><div>${stream}</div></pre></div>`
     + `<div><h3>Workspace files</h3>${files || `<div class="sub">No live file data</div>`}</div></div></div>`;
 }
 
@@ -241,7 +241,6 @@ function renderDiagnostics() {
   }
   html += `</div>`;
   diagPane.innerHTML = html;
-  diagPane.querySelectorAll(".eventlog").forEach((el) => { el.scrollTop = el.scrollHeight; });
 }
 
 const status = (t) => { document.getElementById("status").textContent = t; };

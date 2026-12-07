@@ -92,7 +92,8 @@ a.tlink:hover { text-decoration: underline; }
 .live-stats { display: flex; flex-wrap: wrap; gap: 6px; padding: 9px 11px; border-bottom: 1px solid var(--border); }
 .live-stat { background: #f3f4f6; border-radius: 6px; padding: 4px 7px; font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .live-body { display: grid; grid-template-columns: 1.25fr .75fr; min-height: 170px; }
-.eventlog { margin: 0; padding: 9px 11px; max-height: 260px; overflow: auto; font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
+/* column-reverse anchors the scroll at the newest line, even when the page renders hidden */
+.eventlog { display: flex; flex-direction: column-reverse; margin: 0; padding: 9px 11px; max-height: 260px; overflow: auto; font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
 .filelist { border-left: 1px solid var(--border); padding: 9px 11px; font-size: 11.5px; color: #374151; overflow: auto; max-height: 260px; }
 .filelist h4 { margin: 0 0 5px; font-size: 11.5px; color: var(--muted); }
 .filelist div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -603,10 +604,10 @@ function renderLive() {
   const running = DATA.trials.filter((r) => r.outcome === "RUNNING" && r.live);
   document.getElementById("liveCard").style.display = running.length ? "" : "none";
   const grid = document.getElementById("liveGrid");
-  // keep each stream pinned to its newest line unless the reader scrolled up
-  const scrolls = {};
+  // a stream the reader scrolled up keeps its distance from the top; scrollTop is 0 at the bottom, negative above
+  const tops = {};
   grid.querySelectorAll(".eventlog[data-rel]").forEach((el) => {
-    scrolls[el.dataset.rel] = el.scrollHeight - el.scrollTop - el.clientHeight < 8 ? null : el.scrollTop;
+    if (el.scrollTop < -8) tops[el.dataset.rel] = el.scrollTop + el.scrollHeight - el.clientHeight;
   });
   grid.innerHTML = running.map((r) => {
     const live = r.live || {}, ws = live.workspace || {}, events = live.events || [];
@@ -619,10 +620,11 @@ function renderLive() {
       : `<div class="ev-log">No structured event stream in this pre-telemetry container. Workspace fallback is shown at right; new runs stream tool starts, exits, reads, writes, phase logs, and usage here.</div>`;
     const files = fileGroup("Outputs", ws.output) + fileGroup("Harness", ws.harness) + fileGroup("Build", ws.build) + fileGroup("Verify", ws.verify);
     return `<div class="live-card"><div class="live-head"><b><a class="tlink" href="/trial?t=${encodeURIComponent(r.rel)}">${esc(r.task)}</a></b><span class="micro">${esc(r.run_label)} · ${esc(r.model)}</span></div>`
-      + `<div class="live-stats">${stats}</div><div class="live-body"><div class="eventlog" data-rel="${esc(r.rel)}">${stream}</div><div class="filelist">${files || "<h4>Workspace</h4><div>No file data yet</div>"}</div></div></div>`;
+      + `<div class="live-stats">${stats}</div><div class="live-body"><div class="eventlog" data-rel="${esc(r.rel)}"><div>${stream}</div></div><div class="filelist">${files || "<h4>Workspace</h4><div>No file data yet</div>"}</div></div></div>`;
   }).join("");
   grid.querySelectorAll(".eventlog[data-rel]").forEach((el) => {
-    el.scrollTop = scrolls[el.dataset.rel] ?? el.scrollHeight;
+    const top = tops[el.dataset.rel];
+    if (top != null) el.scrollTop = top - (el.scrollHeight - el.clientHeight);
   });
 }
 
