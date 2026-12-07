@@ -382,6 +382,28 @@ def test_checkpoint_fires_once_in_the_same_conversation(monkeypatch):
   assert any(t.startswith("checkpoint: WRITE THEM NOW") for t in s.logs)
 
 
+def test_a_hung_call_is_logged_and_retried(monkeypatch):
+  class HangsOnce(FakeClient):
+    async def create(self, **req):
+      if not self.seen:
+        self.seen.append(None)
+        await asyncio.Event().wait()  # no byte, ever
+      return await super().create(**req)
+
+  s = FakeSession()
+  b = Budget("gemini-3.8-flash", 1000, 0, clock=lambda: s.now)
+  fake = HangsOnce(lambda: None, calls=1)
+  monkeypatch.setattr(agent, "client", lambda: fake)
+  monkeypatch.setattr(agent, "USAGE_FILE", os.devnull)
+  wait_for = asyncio.wait_for
+  monkeypatch.setattr(agent.asyncio, "wait_for", lambda coro, timeout: wait_for(coro, 0.05))
+  s.usage = lambda *a: asyncio.sleep(0)
+  ctx = agent.Ctx(s, b, FakeToolbox())
+  msgs = [{"role": "user", "content": "task"}]
+  assert asyncio.run(agent.run(ctx, msgs, 0)) == ("done", "done")
+  assert "model call timed out after 1000 s; again" in s.logs
+
+
 def test_checkpoint_adds_nothing_when_check_finds_work_on_disk(monkeypatch):
   async def check():
     return None

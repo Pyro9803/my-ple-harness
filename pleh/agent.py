@@ -144,6 +144,7 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
     except asyncio.TimeoutError:
       if wrap_up:
         return head, reason
+      await s.log(f"model call timed out after {timeout:.0f} s; again")
       continue
     except openai.APIError as exc:
       status = getattr(exc, "status_code", None)

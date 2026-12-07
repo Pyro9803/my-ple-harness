@@ -133,7 +133,7 @@ Things that span files:
   `time_for` refuses a step that would get under `MIN_STEP_SEC`; `verify_room` refuses a verify that would get under
   half a verify step, because a verify cut short always counts as FAIL.
 - **Stalls.** Each model call gives up after `CALL_TIMEOUT_SEC` (600 s, 1200 s at max effort) and `agent.run` retries
-  it with a log line; v2 lost 30-90 min per task to calls that hung 30 min with no byte.
+  it after a `model call timed out after <n> s; again` line (in a wrap-up it returns instead); v2 lost 30-90 min per task to calls that hung 30 min with no byte.
 - **Money.** `COST_CAP_USD` comes from `submission.yaml` `env:`. `eval/run.py --env-file` does not reach the serve
   container. Prices are in `pleh/budget.py`; an unknown model is priced at the pro tier. **Remove `COST_CAP_USD`
   before the final dev-set run that produces `artifacts/`**: the contest's models are sponsored and only the 6-hour
