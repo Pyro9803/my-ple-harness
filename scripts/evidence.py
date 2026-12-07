@@ -1,6 +1,6 @@
 """Writes per-run evidence (run.json, one digest per trial, INDEX.md) to the orphan `evidence` branch's worktree.
 
-Usage: scripts/evidence.py [--commit] (--all | <run_dir>...)
+Usage: scripts/evidence.py [--commit | --push] (--all | <run_dir>...)
 EVIDENCE_DIR (default <repo>-evidence) is the worktree; PLE_DIR (default <repo>/../ple) holds runs/ and local.env.
 Output depends only on the run folders, so a rerun on the same inputs is byte-identical.
 """
@@ -286,12 +286,29 @@ def commit(out, message):
     print(f"committed: {message}")
 
 
+def push(out, vals, tries=3):
+  """Takes in what other machines pushed, then pushes. Run folders never overlap; INDEX.md is rebuilt from them."""
+  for _ in range(tries):
+    if git("fetch", "-q", "origin", "evidence", cwd=out, check=False).returncode == 0:
+      if git("merge", "-q", "--no-edit", "--allow-unrelated-histories", "-X", "theirs", "FETCH_HEAD",
+             cwd=out, check=False).returncode != 0:
+        git("merge", "--abort", cwd=out, check=False)
+        raise RuntimeError("could not merge origin/evidence")
+      write_index(out, vals)
+      commit(out, "evidence: index")
+    if git("push", "-q", "origin", "HEAD:evidence", cwd=out, check=False).returncode == 0:
+      print("pushed origin/evidence")
+      return
+  raise RuntimeError(f"push to origin/evidence failed {tries} times")
+
+
 def main(argv=None):
   common = os.path.dirname(os.path.abspath(git("rev-parse", "--git-common-dir").stdout.strip()))  # main checkout
   ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
   ap.add_argument("runs", nargs="*")
   ap.add_argument("--all", action="store_true")
   ap.add_argument("--commit", action="store_true")
+  ap.add_argument("--push", action="store_true", help="commit, merge origin/evidence, push")
   a = ap.parse_args(argv)
   ple = os.environ.get("PLE_DIR") or os.path.join(os.path.dirname(common), "ple")
   out = os.path.abspath(os.environ.get("EVIDENCE_DIR") or common + "-evidence")
@@ -313,8 +330,10 @@ def main(argv=None):
       continue
     write_index(out, vals)
     print(f"wrote {os.path.join(out, 'runs', run)}")
-    if a.commit:
+    if a.commit or a.push:
       commit(out, f"evidence: {run} {label}")
+  if a.push:
+    push(out, vals)
   return 1 if failed else 0
 
 

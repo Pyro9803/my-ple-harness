@@ -40,9 +40,10 @@ Evidence for other agents lives on the orphan branch `evidence` (a git worktree 
 `../my-ple-harness-evidence`): `INDEX.md` has one row per trial, `runs/<run-id>/run.json` the run's label, sha, env
 and outcomes, and `runs/<run-id>/<task>.md` a clipped digest (outcome, grader, harness timeline, last verifier
 report, notes, deliverables, final message, local source paths). Without a checkout: `git fetch origin evidence &&
-git show origin/evidence:INDEX.md`. `scripts/dev3.sh` runs `scripts/evidence.py --commit <run>` after each round;
-`scripts/evidence.py --all --commit` rebuilds every run (byte-identical on the same inputs, secrets redacted).
-Pushing the branch is manual.
+git show origin/evidence:INDEX.md`. `scripts/dev3.sh` runs `scripts/evidence.py --push <run>` after each round:
+it commits, merges what other machines pushed (run folders never overlap; `INDEX.md` is rebuilt) and pushes.
+`scripts/evidence.py --all --push` rebuilds every local run (byte-identical on the same inputs, secrets redacted).
+Read the evidence before changing the harness, and diagnose mechanisms, never one task.
 
 The model proxy (`MODEL_PROXY_URL=http://localhost:4000`, from `../ple/local.env`) must be up. Local runs bill the
 user's GCP project.

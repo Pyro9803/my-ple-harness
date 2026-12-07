@@ -46,4 +46,4 @@ if os.path.isdir(out):
 PY
 python3 "$here/scripts/summarize.py" "$out" "$label" | tee -a "$here/EXPERIMENTS.md"
 # per-run evidence on the orphan `evidence` branch (scripts/evidence.py); a failure here must not fail the round
-PLE_DIR="$ple" python3 "$here/scripts/evidence.py" --commit "$out" || echo "evidence.py failed; rerun: scripts/evidence.py --commit $out" >&2
+PLE_DIR="$ple" python3 "$here/scripts/evidence.py" --push "$out" || echo "evidence.py failed; rerun: scripts/evidence.py --push $out" >&2

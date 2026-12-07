@@ -105,3 +105,28 @@ def test_timeline_thins_cost_lines_before_losing_a_round():
   assert sum(len(ln) + 1 for ln in out) <= evidence.BUDGET["timeline"] + 100
   assert all(f"harness: round {r}: verifier FAIL" in out for r in range(1, 9))
   assert "cost: lines dropped" in out[-1]
+
+
+def test_two_machines_push_without_losing_a_run(tmp_path, monkeypatch):
+  for k, v in {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
+               "GIT_COMMITTER_EMAIL": "t@t"}.items():
+    monkeypatch.setenv(k, v)
+  remote = tmp_path / "remote.git"
+  evidence.git("init", "-q", "--bare", str(remote), cwd=str(tmp_path))
+  names = []
+  for m in ("a", "b"):  # each machine has its own runs and its own orphan root
+    ple, run = make_run(tmp_path / m)
+    run = run.rename(run.with_name(f"pleh-2099010{len(names) + 1}-000000"))
+    out = tmp_path / m / "evidence"
+    out.mkdir()
+    evidence.git("init", "-q", "-b", "evidence", cwd=str(out))
+    evidence.git("remote", "add", "origin", str(remote), cwd=str(out))
+    vals = evidence.secrets(str(ple))
+    evidence.write_run(str(run), str(out), vals)
+    evidence.write_index(str(out), vals)
+    evidence.commit(str(out), f"evidence: {run.name}")
+    evidence.push(str(out), vals)
+    names.append(run.name)
+  index = evidence.git("show", "evidence:INDEX.md", cwd=str(remote)).stdout
+  files = evidence.git("ls-tree", "-r", "--name-only", "evidence", cwd=str(remote)).stdout
+  assert all(f"runs/{n}/t1.md" in index and f"runs/{n}/run.json" in files for n in names)
