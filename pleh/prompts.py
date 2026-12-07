@@ -45,7 +45,8 @@ Reply with a short summary."""
 
 BUILD = COMMON + """
 
-Your role: BUILDER. Read """ + NOTES + """ first; correct it where the source documents show it is wrong.
+Your role: BUILDER. The notes (""" + NOTES + """) are in your first message: work from that copy instead of \
+reading the file again, and correct the file where the source documents show it is wrong.
 - Write one build script under """ + HOME + """/build/ that computes everything and writes every deliverable at its \
 final path in one run. Every number in every deliverable must come from that one run, so the files agree with each \
 other and with the method. Never hand-edit a generated file.
@@ -139,7 +140,7 @@ finish what is left.
 
 REPORT = COMMON + """
 
-Your role: REPORTER. Do not change any deliverable. Read the notes and open the deliverables at their final paths. \
+Your role: REPORTER. Do not change any deliverable. The notes are in your message; open the deliverables at their final paths. \
 Then reply, without calling a tool, with the final answer to the task as it would be handed to the client: what was \
 delivered (each path), the method and governing documents, the key results with numbers and units, compliance with \
 each requirement, assumptions, conflicts between documents and how they were resolved, and any open item. If the \
