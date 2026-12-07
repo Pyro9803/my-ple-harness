@@ -137,3 +137,17 @@ def test_a_full_context_with_nothing_to_cut_hands_over_or_wraps_up(monkeypatch):
     assert ctx.symptom.summary() == "context_full"
   # a fresh conversation that is already full would hand over forever
   assert asyncio.run(agent.run(ctx, msgs[:1], 0, handover=True)) == ("", "wrap_up")
+
+
+def test_notes_past_the_limit_log_notes_clipped():
+  class LongNotes(FakeSession):
+    async def read_file(self, path):
+      return b"x" * (orchestrator.NOTES_CHARS // 2 + 1)  # notes and handover each
+
+  s = LongNotes()
+  r = orchestrator.Run(s)
+  assert len(asyncio.run(r.notes())) < orchestrator.NOTES_CHARS + 200
+  assert r.ctx.symptom.summary() == "notes_clipped"
+  r = orchestrator.Run(FakeSession())
+  asyncio.run(r.notes())
+  assert r.ctx.symptom.summary() == "none"

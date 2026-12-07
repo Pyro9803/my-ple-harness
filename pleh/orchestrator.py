@@ -27,6 +27,7 @@ MAX_ROUNDS = 8
 MAX_OPT_ROUNDS = 3
 SNAP = f"{prompts.HOME}/best/snap.tgz"
 SNAP_MAX_BYTES = 500_000_000
+NOTES_CHARS = 60_000  # the largest notes seen in a run were 31 KB
 
 
 def on_list(command):
@@ -105,7 +106,9 @@ class Run:
     hand = await self.read(prompts.HANDOVER_FILE)
     if hand:
       notes += f"\n\n## Handover from the previous builder ({prompts.HANDOVER_FILE})\n{hand}"
-    return clip(notes, 60_000)
+    if len(notes) > NOTES_CHARS:  # clip keeps head and tail: the Requirements in the middle may be cut
+      await self.ctx.symptom("notes_clipped", f"{len(notes)} characters, over {NOTES_CHARS}")
+    return clip(notes, NOTES_CHARS)
 
   async def dump(self, label, text):
     """Logs `text` whole, in chunks under the 20k-character log limit, so a run can be traced afterwards."""
