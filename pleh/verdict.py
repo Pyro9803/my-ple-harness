@@ -16,7 +16,7 @@ def parse(text):
 
 _ROW = re.compile(r"^\W*R(\d+)\s*\|")
 _RID = re.compile(r"\bR(\d+)\b")
-_HEADING = re.compile(r"^(#+)\s*(.*)")
+_HEADING = re.compile(r"^(#+)\s+(.*)")
 _REQUIREMENTS = re.compile(r"(?:[\d.]+\s*)?Requirements\b", re.I)
 
 
