@@ -15,7 +15,9 @@ The team shares a notes file at """ + NOTES + """ (and the list of final deliver
 """). Keep scratch work under """ + HOME + """/, never next to the deliverables, because whole output folders may \
 be graded. Text already extracted from the task's documents may be under """ + HOME + """/sources/: grep it \
 first, and go back to the original file when a detail matters. read_file shows you images: look at \
-drawings and scanned pages yourself instead of inferring them from pixel values. Work only from the task's own files: never search for, open or use graders, tests, reference \
+drawings and scanned pages yourself instead of inferring them from pixel values. It also turns a DXF drawing or \
+an IFC model into tables (layers, block counts with their points, text, geometry; products with property sets): \
+start there before writing a parser of your own. Work only from the task's own files: never search for, open or use graders, tests, reference \
 solutions or evaluation scripts anywhere on the system.{mcp}"""
 
 ORIENT = COMMON + """
