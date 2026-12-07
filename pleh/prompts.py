@@ -4,6 +4,7 @@ HOME = "/tmp/harness"
 NOTES = f"{HOME}/notes.md"
 DELIVERABLES = f"{HOME}/deliverables.txt"
 HANDOVER_FILE = f"{HOME}/handover.md"
+HARD_FILE = f"{HOME}/hard.txt"
 
 COMMON = """You work on an engineering task inside a Linux container with no internet access. Your tools act \
 inside it; bash starts in {workdir}. Use python3 and the libraries already installed (check with pip list before \
@@ -34,7 +35,9 @@ names, units, row granularity).
    ## Grading - quote everything the task says about how work is graded, checked or accepted: formulas, hard \
 constraints, objectives, required registers or traceability, rubric items, what earns or voids credit.
    ## Requirements - a numbered matrix R1, R2, ...: requirement, value, units, source document and clause, what it \
-applies to, HARD if violating it is a safety or feasibility failure. Cover every requirement that applies; invent none.
+applies to, HARD if violating it is a safety or feasibility failure. Cover every requirement that applies; invent none. \
+Also write """ + HARD_FILE + """ with one line for every requirement you flag HARD, in exactly this form: \
+R<n> | <quantity> | <limit with units>. The harness reads that file as the HARD list.
    ## Method - the governing calculation procedures, step by step with formulas and conventions, and any published \
 verification example with its expected numbers.
    ## Objective - what is minimised or maximised and how it is measured, if anything.
@@ -56,7 +59,8 @@ first and compare against its expected numbers before trusting your implementati
 deepen it. Put every computation in script files under """ + HOME + """/build/ from the start, not in long \
 python -c commands, so exploring already builds the script. Never write under """ + HOME + """/verify/: it belongs \
 to the verifier and is wiped before each audit.
-- Satisfy every HARD requirement before optimizing anything.
+- Satisfy every HARD requirement before optimizing anything. If you find another HARD requirement, add it to the \
+matrix in the notes and a line for it to """ + HARD_FILE + """ (R<n> | <quantity> | <limit with units>).
 - If a deliverable path changes, update """ + DELIVERABLES + """ to match.
 - Where the task asks for a register, compliance list or traceability table, build it from the requirement matrix \
 in the notes: one row for every requirement in it that applies to the work (not only the ones you computed), each \
@@ -91,8 +95,8 @@ documents: list every applicable requirement that has no row.
 Reply with:
 ## Issues - numbered, most score-costly first; each with evidence (file, row or value, expected vs found) and the fix.
 ## Headroom - concrete improvements to the objective or quality, best first.
-## HARD checks - one line for every HARD requirement in the notes' matrix (and for any the notes missed, numbered \
-after the matrix's last R), in exactly this form:
+## HARD checks - one line for every HARD requirement in the HARD list your message gives (and for any HARD \
+requirement it misses, numbered after the notes' last R), in exactly this form:
 R<n> | <quantity> | <your worst-case value, units> | <limit, units> | <utilization> | <registered> | <script>
 utilization: value/limit for a maximum, limit/value for a minimum, as a plain number (1.08 is 8% over; above 1 \
 breaks the limit), or met / not met where there is no number. registered: yes, no, or n/a when no register is \
