@@ -66,6 +66,32 @@ def test_a_snapshot_needs_no_notes_or_hard_list(tmp_path, monkeypatch):
   assert asyncio.run(r.snapshot())
 
 
+def test_a_restore_drops_a_handover_written_after_the_snapshot(tmp_path, monkeypatch):
+  out, hand = tmp_path / "out.csv", tmp_path / "handover.md"
+  out.write_text("x")
+  r = bash_run(tmp_path, monkeypatch, f"{out}\n")
+  monkeypatch.setattr(orchestrator.prompts, "HANDOVER_FILE", str(hand))
+  assert asyncio.run(r.snapshot())
+  hand.write_text("state of a discarded round")
+  asyncio.run(r.restore())
+  assert not hand.exists()
+
+
+def test_build_files_over_the_size_cap_do_not_cost_the_snapshot(tmp_path, monkeypatch):
+  out, notes = tmp_path / "out.csv", tmp_path / "notes.md"
+  (tmp_path / "build").mkdir()
+  (tmp_path / "build" / "cache.bin").write_text("c" * 5000)
+  r = bash_run(tmp_path, monkeypatch, f"{out}\n")
+  monkeypatch.setattr(orchestrator.prompts, "NOTES", str(notes))
+  monkeypatch.setattr(orchestrator, "SNAP_MAX_BYTES", 1000)
+  out.write_text("round 3")
+  notes.write_text("round 3")
+  assert asyncio.run(r.snapshot()) and "deliverables only" in r.s.logs[-1]
+  out.write_text("round 6")
+  asyncio.run(r.restore())
+  assert out.read_text() == "round 3"
+
+
 def test_a_crlf_list_finds_the_files_on_disk(tmp_path, monkeypatch):
   ok = tmp_path / "ok.csv"
   ok.write_text("x")

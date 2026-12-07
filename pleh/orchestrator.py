@@ -160,19 +160,21 @@ class Run:
 
     A restore of the deliverables alone left notes and a build script that described later, discarded work: the
     reporter then wrote up a design that was not handed in (roof-deck, pleh-20261208-012349)."""
-    d, home = prompts.DELIVERABLES, prompts.HOME
+    d, home, files = prompts.DELIVERABLES, prompts.HOME, f"{SNAP}.list"
+    pack = (f"pack() {{ size=$(xargs -r -d '\\n' du -cb -- < \"$1\" | tail -1 | cut -f1); [ -n \"$size\" ] &&"
+            f" [ \"$size\" -le {SNAP_MAX_BYTES} ] && tar -czf {SNAP}.tmp -P -T \"$1\" && mv {SNAP}.tmp {SNAP}; }}")
     code, out = await self.sh(on_list(
-        f"mkdir -p {home}/best && grep -q '^/' {d} && {{ grep '^/' {d};"
-        f" for f in {prompts.NOTES} {prompts.HARD_FILE}; do [ -f \"$f\" ] && echo \"$f\"; done;"
+        f"{pack}; mkdir -p {home}/best && grep '^/' {d} > {files} && {{ cat {files};"
+        f" for f in {prompts.NOTES} {prompts.HANDOVER_FILE} {prompts.HARD_FILE}; do [ -f \"$f\" ] && echo \"$f\"; done;"
         f" find {home}/build -type f -size -{SNAP_BUILD_FILE_MB}M -not -path '*/__pycache__/*' 2>/dev/null; true; }}"
-        f" > {SNAP}.list && size=$(xargs -r -d '\\n' du -cb -- < {SNAP}.list | tail -1 | cut -f1);"
-        f" [ -n \"$size\" ] && [ \"$size\" -le {SNAP_MAX_BYTES} ] && tar -czf {SNAP}.tmp -P -T {SNAP}.list"
-        f" && mv {SNAP}.tmp {SNAP} && echo OK"), 300)
+        f" > {files}.state && {{ pack {files}.state && echo OK || {{ pack {files} && echo OK, deliverables only; }}; }}"),
+        300)
     await self.s.log(f"snapshot: {out.strip()[-200:]}")
     return "OK" in out
 
   async def restore(self):
-    code, out = await self.sh(f"tar -xzf {SNAP} -P && echo OK", 300)
+    # a handover written after the snapshot describes the discarded work, and Run.notes appends it for the reporter
+    code, out = await self.sh(f"[ -f {SNAP} ] && rm -f {prompts.HANDOVER_FILE}; tar -xzf {SNAP} -P && echo OK", 300)
     await self.s.log(f"restored best snapshot: {out.strip()[-200:]}")
 
   def missing_note(self, gone):
