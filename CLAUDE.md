@@ -138,6 +138,10 @@ Things that span files:
   half a verify step, because a verify cut short always counts as FAIL.
 - **Stalls.** Each model call gives up after `CALL_TIMEOUT_SEC` (600 s, 1200 s at max effort) and `agent.run` retries
   it after a `model call timed out after <n> s; again` line (in a wrap-up it returns instead); v2 lost 30-90 min per task to calls that hung 30 min with no byte.
+- **Effort.** `Ctx.effort` starts at `EFFORT`. A reply cut at the output cap with no text and no tool call (it spent
+  the cap on reasoning) lowers it one step for the rest of the task (`LOWER_EFFORT`: max or xhigh to high, then
+  medium, then low) and gets `LOST` instead of "continue where it stopped", since nothing of it was kept. Thirteen
+  such replies at max effort left every builder step of one task with nothing on disk.
 - **Money.** `COST_CAP_USD` comes from `submission.yaml` `env:`. `eval/run.py --env-file` does not reach the serve
   container. Prices are in `pleh/budget.py`; an unknown model is priced at the pro tier. **Remove `COST_CAP_USD`
   before the final dev-set run that produces `artifacts/`**: the contest's models are sponsored and only the 6-hour
@@ -179,10 +183,14 @@ Things that span files:
 - **First build.** It ends at 80% of the time left or once it has spent 35% of a money cap (`BUILD_SPEND`) on top of
   what orient spent, whichever comes first, so a missing deliverable gets its own build step: 4 of 4 first builds in
   v2/v3 ended with none on disk although the prompt asked for an early version. Halfway to either bound, if nothing
-  listed is on disk, `agent.run`'s checkpoint adds `WRITE_NOW` to the same conversation, once.
+  listed is on disk, `agent.run`'s checkpoint adds `WRITE_NOW` to the same conversation, once. A listed file that was
+  already on disk when orient ended (`Run.mark_start`: a stub the task supplied) counts as missing until its sha256
+  changes, in `missing()` and so in `built()`, the verify, the rescue and `nothing_built`: a supplied one-IfcSite
+  `model.ifc` once read as built and was graded as it was.
 - **Documents.** `read_file` gives the model the text of a PDF, XLSX or DOCX (`tools.as_text`, with pypdf, openpyxl
   and python-docx installed in the serve container), not its bytes. The 4B local run read garbled XLSX bytes and
-  decided the inputs were unreadable, although the task container had openpyxl and pdftotext.
+  decided the inputs were unreadable, although the task container had openpyxl and pdftotext. `cryptography` is
+  installed for AES-encrypted PDFs (published standards often are); without it pypdf raised and the model got bytes.
 - **Gemini quirks.** Assistant turns are sent back exactly as `model_dump(exclude_none=True)` returned them, because
   Gemini rejects tool calls without their thought signature. Gemini refuses `reasoning_effort="max"`. Claude models
   get `cache_control` marks (`agent.marked`).
