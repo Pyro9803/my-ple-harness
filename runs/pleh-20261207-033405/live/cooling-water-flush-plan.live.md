@@ -2,7 +2,7 @@
 
 Captured from the serve containers during the run (the evaluator deletes them at the end).
 
-Source: /tmp/pleh-live.jsonl of plebench-serve-e462b15e56d4, captured every 30 s; 2500 events (read_start/write_start dropped, each line clipped to 240 chars).
+Source: /tmp/pleh-live.jsonl of plebench-serve-f689c779cb87, captured every 30 s; 3185 events (read_start/write_start dropped, each line clipped to 240 chars).
 
 ```text
 [  0:00] run_start  
@@ -10,316 +10,339 @@ Source: /tmp/pleh-live.jsonl of plebench-serve-e462b15e56d4, captured every 30 s
 [  0:00] exec_end   exit 0
 [  0:00] log        model deepseek-v4.1-flash, effort max, cap 2.0
 [  0:00] log        phase orient: spent $0.000 of $2.00; tokens in 0 (cached 0), out 0; 0 s elapsed
-[  0:02] usage      in=4584 cached=1152 out=161
-[  0:02] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind && ls -la && echo \"-----\" && find . -maxdepth 3 -type f | head -100"}
-[  0:02] exec_start cd /filesystem/field_eng__constructability_4d__blind && ls -la && echo "-----" && find . -maxdepth 3 -type f | head -100
-[  0:02] exec_end   exit 0 total 56 drwxr-xr-x 10 root root 4096 Dec 7 02:47 . drwxr-xr-x 3 root root 4096 Dec 7 02:47 .. drwxr-xr-x 2 root root 4096 Dec 7 02:47 catalogue drwxr-xr-x 2 root root 4096 Dec 7 02:47 handover drwxr-xr-x 2 root root 4096 Dec 7 02:47
-[  0:02] log        bash {"command":"ls -la /tmp/harness 2>/dev/null; cat /tmp/harness/notes.md 2>/dev/null; cat /tmp/harness/deliverables.txt 2>/dev/null"}
-[  0:02] exec_start ls -la /tmp/harness 2>/dev/null; cat /tmp/harness/notes.md 2>/dev/null; cat /tmp/harness/deliverables.txt 2>/dev/null
-[  0:02] exec_end   exit 1 total 16 drwxr-xr-x 4 root root 4096 Dec 7 03:34 . drwxrwxrwt 1 root root 4096 Dec 7 03:34 .. drwxr-xr-x 2 root root 4096 Dec 7 03:34 build drwxr-xr-x 2 root root 4096 Dec 7 03:34 verify
-[  0:04] usage      in=5521 cached=4480 out=176
-[  0:04] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind && cat task.md"}
-[  0:04] exec_start cd /filesystem/field_eng__constructability_4d__blind && cat task.md
-[  0:05] exec_end   exit 0 You are working in `/filesystem/field_eng__constructability_4d__blind`. The project documents are under `/filesystem/field_eng__constructability_4d__blind/` (read `task.md` there first); write your deliverable to `/filesystem/field_e
-[  0:05] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind && cat handover/instruction_to_engineer.md"}
-[  0:05] exec_start cd /filesystem/field_eng__constructability_4d__blind && cat handover/instruction_to_engineer.md
-[  0:05] exec_end   exit 0 # Instruction to the construction engineer The frame extension over the occupied ground floor is out to construction. The design is fixed and is in `model/`: the storey elevations, the column grid and sections, the slab thickness and
-[  0:08] usage      in=9574 cached=5504 out=426
-[  0:08] log        bash {"command":"mkdir -p /tmp/harness/sources && cd /filesystem/field_eng__constructability_4d__blind && cat > /tmp/harness/deliverables.txt <<'EOF'\n/filesystem/field_eng__constructability_4d__blind/outp
-[  0:08] exec_start mkdir -p /tmp/harness/sources && cd /filesystem/field_eng__constructability_4d__blind && cat > /tmp/harness/deliverables.txt <<'EOF' /filesystem/field_eng__constructability_4d__blind/output/construction_sequence.csv /filesystem/field_eng__c
-[  0:09] exec_end   exit 0 total 276 drwxr-xr-x 2 root root 4096 Dec 7 03:35 . drwxr-xr-x 5 root root 4096 Dec 7 03:35 .. -rw-r--r-- 1 root root 168 Dec 7 03:35 catalogue__concrete_mix_schedule.txt -rw-r--r-- 1 root root 236 Dec 7 03:35 catalogue__scaffold_cat
-[  0:09] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind && cat rules/TWP-09_temporary_works_procedure.md"}
-[  0:09] exec_start cd /filesystem/field_eng__constructability_4d__blind && cat rules/TWP-09_temporary_works_procedure.md
-[  0:09] exec_end   exit 0 # TWP-09 — Temporary works procedure, revision C **Issued.** This revision supersedes revision B, which is retained in the document set marked SUPERSEDED and is not in force. Where the two disagree, revision C governs. Project: the 3
-[  0:11] usage      in=14282 cached=9472 out=173
-[  0:11] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind && for f in rules/TWP-09_parameters.csv rules/TWP-09_rev_B_SUPERSEDED.md model/storey_schedule.csv model/zone_schedule.csv model/grid_s
-[  0:11] exec_start cd /filesystem/field_eng__constructability_4d__blind && for f in rules/TWP-09_parameters.csv rules/TWP-09_rev_B_SUPERSEDED.md model/storey_schedule.csv model/zone_schedule.csv model/grid_schedule.csv model/slab_schedule.csv catalogue/*.csv 
-[  0:11] exec_end   exit 0 =========== rules/TWP-09_parameters.csv parameter,value,unit,clause programme_deadline_days,250,days,3.3 scaffold_capacity_factor,4,x maximum intended load,4.1 platform_min_width_in,18,in,4.2 platform_front_edge_max_in,14,in,4.3 heig
-[  0:14] usage      in=18968 cached=14208 out=128
-[  0:14] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind && head -5 programme/activity_list.csv && echo ... && wc -l programme/activity_list.csv && echo \"=== zone work\" && cat programme/zone
-[  0:14] exec_start cd /filesystem/field_eng__constructability_4d__blind && head -5 programme/activity_list.csv && echo ... && wc -l programme/activity_list.csv && echo "=== zone work" && cat programme/zone_work_schedule.csv && echo "=== precedence" && head -2
-[  0:14] exec_end   exit 0 activity_id,zone_lift,zone,level,activity_type,description,quantity,unit,crew_type,duration_days,crane_hours,predecessors L2-Z-A-N.COL,L2-Z-A-N,Z-A-N,L2,COL,erect and grout the 1 precast columns of the lift below L2,1,columns,concret
-[  0:17] usage      in=21706 cached=18944 out=349
-[  0:17] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind && python3 -c \"\nimport csv\nrows=list(csv.DictReader(open('programme/activity_list.csv')))\nprint(len(rows))\nfrom collections import
-[  0:17] exec_start cd /filesystem/field_eng__constructability_4d__blind && python3 -c " import csv rows=list(csv.DictReader(open('programme/activity_list.csv'))) print(len(rows)) from collections import Counter print(Counter(r['activity_type'] for r in rows))
-[  0:17] exec_end   exit 0 294 Counter({'COL': 42, 'SCAF': 42, 'SHOR': 42, 'RBAR': 42, 'POUR': 42, 'STRK': 42, 'SCST': 42}) Counter({'1': 231, '2': 63}) L3-Z-A-N.COL 1 1.5 L2-Z-A-N.STRK L3-Z-A-N.SCAF 1 0.99 L2-Z-A-N.SCST L3-Z-A-S.COL 1 3.0 L2-Z-A-S.STRK L3-Z-A
-[  0:17] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind && head -3 programme/SUPERSEDED_baseline_programme_revA.csv && python3 -c \"\nimport csv\nrows=list(csv.DictReader(open('programme/SUPE
-[  0:17] exec_start cd /filesystem/field_eng__constructability_4d__blind && head -3 programme/SUPERSEDED_baseline_programme_revA.csv && python3 -c " import csv rows=list(csv.DictReader(open('programme/SUPERSEDED_baseline_programme_revA.csv'))) print(len(rows),
-[  0:17] exec_end   exit 0 activity_id,zone_lift,zone,level,activity_type,duration_days,crane_hours,predecessors L2-Z-A-N.COL,L2-Z-A-N,Z-A-N,L2,COL,1,1.5, L2-Z-A-N.SCAF,L2-Z-A-N,Z-A-N,L2,SCAF,1,0.99, 294 dict_keys(['activity_id', 'zone_lift', 'zone', 'level', 
-[  1:33] usage      in=24357 cached=21632 out=8489
-[  1:33] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind && python3 -c \"\nimport csv\nfrom collections import defaultdict, Counter\nrows=list(csv.DictReader(open('programme/activity_list.csv'
-[  1:33] exec_start cd /filesystem/field_eng__constructability_4d__blind && python3 -c " import csv from collections import defaultdict, Counter rows=list(csv.DictReader(open('programme/activity_list.csv'))) d=defaultdict(set) for r in rows: d[r['activity_type
-[  1:34] exec_end   exit 0 {'COL': {'1'}, 'SCAF': {'1'}, 'SHOR': {'2'}, 'RBAR': {'1', '2'}, 'POUR': {'1', '2'}, 'STRK': {'1'}, 'SCST': {'1'}} sum crane hours 500.55 sum dur 357 L2-Z-A-N.SHOR 1.35 L2-Z-A-S.SHOR 1.3 L2-Z-B-N.SHOR 2.04 L2-Z-B-N.RBAR 2.04 L2-Z-B-S
-[  1:34] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind && python3 -c \"\nimport csv\nrows=list(csv.DictReader(open('programme/activity_list.csv')))\nfrom collections import defaultdict\ng=de
-[  1:34] exec_start cd /filesystem/field_eng__constructability_4d__blind && python3 -c " import csv rows=list(csv.DictReader(open('programme/activity_list.csv'))) from collections import defaultdict g=defaultdict(list) for r in rows: g[r['zone_lift']].append((
-[  1:34] exec_end   exit 0 L2-Z-A-N ('COL', '1', '1.5', '') ('SCAF', '1', '0.99', '') ('SHOR', '2', '1.35', 'L2-Z-A-N.COL;L2-Z-A-N.SCAF') ('RBAR', '1', '1.35', 'L2-Z-A-N.SHOR') ('POUR', '1', '0.5', 'L2-Z-A-N.RBAR') ('STRK', '1', '0.45', 'L2-Z-A-N.POUR') ('SCST
-[  3:50] usage      in=34888 cached=24320 out=14769
-[  3:50] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind && grep -n \"^## \\|^# \\|^### \" rules/29_CFR_1926_451.md | head -60 && echo \"=== 703\" && grep -n \"^## \\|^# \\|^### \" rules/29_CF
-[  3:50] exec_start cd /filesystem/field_eng__constructability_4d__blind && grep -n "^## \|^# \|^### " rules/29_CFR_1926_451.md | head -60 && echo "=== 703" && grep -n "^## \|^# \|^### " rules/29_CFR_1926_703.md && echo "=== 250" && grep -n "^## \|^# \|^### " 
-[  3:50] exec_end   exit 0 1:# 29 CFR 1926.451 — Scaffolds, general requirements === 703 1:# 29 CFR 1926.703 === 250 1:# 29 CFR 1926.250 === 34 # 29 CFR 1926.34 United States Code of Federal Regulations, title 29, part 1926. A work of the United States Governm
-[  3:53] usage      in=50019 cached=34816 out=276
-[  3:53] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind && grep -n \"1926.250\\|6 feet\\|safe load\\|(b)(1)\" rules/29_CFR_1926_250.md | head -20 && echo === && grep -n \"1926.703\\|(b)(10)\\
-[  3:53] exec_start cd /filesystem/field_eng__constructability_4d__blind && grep -n "1926.250\|6 feet\|safe load\|(b)(1)" rules/29_CFR_1926_250.md | head -20 && echo === && grep -n "1926.703\|(b)(10)\|(e)(2)\|(e)(1)" rules/29_CFR_1926_703.md | head -20 && echo
-[  3:53] exec_end   exit 0 1:# 29 CFR 1926.250 8:§ 1926.250 General requirements for storage. 10:(2)(i) The weight of stored materials on floors within buildings and structures shall not exceed maximum safe load limits. 11:(ii) Employers shall conspicuously po
-[  5:13] usage      in=50909 cached=49920 out=10171
-[  5:13] log        cost: spent $0.029 of $2.00; tokens in 234,808 (cached 184,448), out 35,118; 313 s elapsed
-[  5:13] log        bash {"command":"mkdir -p /tmp/harness/build && cat > /tmp/harness/build/build.py <<'PYEOF'\nimport csv, json, math, os, sys\nfrom collections import defaultdict\n\nBASE='/filesystem/field_eng__constructab
-[  5:13] exec_start mkdir -p /tmp/harness/build && cat > /tmp/harness/build/build.py <<'PYEOF' import csv, json, math, os, sys from collections import defaultdict BASE='/filesystem/field_eng__constructability_4d__blind' OUT=BASE+'/output' os.makedirs(OUT, exis
-[  5:13] exec_end   exit 0 makespan 194.0 n 42 max gang 6 max crane 10.98 max shore 3596.9 max scaf 102.0 max lay 13 max core 1 sum tw 26679.0 L2 [('Z-A-N', 14.0), ('Z-A-S', 14.0), ('Z-B-N', 15.0)] max 74.0 L3 [('Z-A-N', 64.0), ('Z-A-S', 52.0), ('Z-B-N', 81.0)
-[  5:26] usage      in=61309 cached=50816 out=1279
-[  5:26] log        bash {"command":"cd /tmp/harness/build && python3 -c \"\nimport pickle, math\nfrom collections import defaultdict\nst=pickle.load(open('state.pkl','rb'))\nsched=st['sched']; design=st['design']\nimport csv
-[  5:26] exec_start cd /tmp/harness/build && python3 -c " import pickle, math from collections import defaultdict st=pickle.load(open('state.pkl','rb')) sched=st['sched']; design=st['design'] import csv BASE='/filesystem/field_eng__constructability_4d__blind' 
-[  5:26] exec_end   exit 0 0 10.98 [('L2-Z-A-N.COL', 1.5), ('L2-Z-A-N.SCAF', 0.99), ('L2-Z-A-S.COL', 3.0), ('L2-Z-A-S.SCAF', 0.99), ('L2-Z-B-N.COL', 3.0), ('L2-Z-B-N.SCAF', 1.5)] 14 9.83 [('L2-Z-B-N.SCST', 0.75), ('L2-Z-B-S.SHOR', 0.98), ('L2-Z-C-N.COL', 3.0),
-[  5:33] usage      in=63096 cached=61184 out=805
-[  5:33] log        bash {"command":"cd /tmp/harness/build && python3 - <<'EOF'\nimport re\nsrc=open('build.py').read()\nold=\"\"\"def feasible(zid,s):\n d=design[zid]\n for kind,day,amt in profile(zid,s):\n if k
-[  5:33] exec_start cd /tmp/harness/build && python3 - <<'EOF' import re src=open('build.py').read() old="""def feasible(zid,s): d=design[zid] for kind,day,amt in profile(zid,s): if kind=='gang' and gang[day]+amt>8: return False if kind=='crane' and crane[day]
-[  5:33] exec_end   exit 0 makespan 198.0 n 42 max gang 6 max crane 9.765 max shore 3596.9 max scaf 111.6 max lay 15 max core 1 sum tw 26679.0 L2 [('Z-A-N', 14.0), ('Z-A-S', 14.0), ('Z-B-N', 27.0)] max 67.0 L3 [('Z-A-N', 71.0), ('Z-A-S', 79.0), ('Z-B-N', 92.0)
-[  6:32] usage      in=64131 cached=62976 out=8201
-[  6:32] log        bash {"command":"cat > /tmp/harness/build/emit.py <<'PYEOF'\nimport csv, json, math, os, pickle\nfrom collections import defaultdict\nBASE='/filesystem/field_eng__constructability_4d__blind'\nOUT=BASE+'/ou
-[  6:32] exec_start cat > /tmp/harness/build/emit.py <<'PYEOF' import csv, json, math, os, pickle from collections import defaultdict BASE='/filesystem/field_eng__constructability_4d__blind' OUT=BASE+'/output' os.makedirs(OUT, exist_ok=True) st=pickle.load(ope
-[  6:33] exec_end   exit 0 register rows 80 method words 735 total 120 drwxr-xr-x 1 root root 4096 Dec 7 03:41 . drwxr-xr-x 1 root root 4096 Dec 7 02:47 .. -rw-r--r-- 1 root root 0 Dec 7 02:50 .keep -rw-r--r-- 1 root root 9199 Dec 7 03:41 constraint_register.c
-[  6:36] usage      in=72593 cached=64128 out=306
-[  6:36] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && rm -f submission.zip && zip -q -r submission.zip construction_sequence.csv stability_check.csv occupancy_report.csv temporary
-[  6:36] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && rm -f submission.zip && zip -q -r submission.zip construction_sequence.csv stability_check.csv occupancy_report.csv temporary_works.json constraint_register.csv method_note.md &
-[  6:36] exec_end   exit 0 Archive: submission.zip Length Date Time Name --------- ---------- ----- ---- 21870 2026-12-07 03:41 construction_sequence.csv 2550 2026-12-07 03:41 stability_check.csv 1806 2026-12-07 03:41 occupancy_report.csv 53472 2026-12-07 03:4
-[  6:36] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && head -4 construction_sequence.csv && echo === && head -3 stability_check.csv && echo === && head -3 occupancy_report.csv && e
-[  6:36] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && head -4 construction_sequence.csv && echo === && head -3 stability_check.csv && echo === && head -3 occupancy_report.csv && echo === && python3 -c " import json; d=json.load(ope
-[  6:36] exec_end   exit 0 activity_id,zone,level,activity_type,predecessors,duration_days,start_day,finish_day,crew,crane_hours,workspace_volume_cf L2-Z-A-N.COL,Z-A-N,L2,COL,,1,0,1,concrete,1.5,11803.64 L2-Z-A-N.SCAF,Z-A-N,L2,SCAF,,1,0,1,scaffold,0.99,1113.75
-[  7:22] usage      in=74395 cached=72576 out=6035
-[  7:22] log        bash {"command":"cat > /tmp/harness/build/check.py <<'PYEOF'\nimport csv, json, math, os\nfrom collections import defaultdict\nBASE='/filesystem/field_eng__constructability_4d__blind'\nOUT=BASE+'/output'\n
-[  7:22] exec_start cat > /tmp/harness/build/check.py <<'PYEOF' import csv, json, math, os from collections import defaultdict BASE='/filesystem/field_eng__constructability_4d__blind' OUT=BASE+'/output' def rd(p): with open(os.path.join(BASE,p)) as f: return l
-[  7:22] exec_end   exit 1 Traceback (most recent call last): File "/tmp/harness/build/check.py", line 33, in <module> if int(r['level'])!=0 and r['level']!=a['level']: E('level',k) ^^^^^^^^^^^^^^^ ValueError: invalid literal for int() with base 10: 'L2'
-[  7:25] usage      in=80542 cached=74368 out=108
-[  7:25] log        bash {"command":"cd /tmp/harness/build && sed -i \"s/ if int(r\\['level'\\])!=0 and r\\['level'\\]!=a\\['level'\\]: E('level',k)/ if r['level']!=a['level']: E('level',k)/\" check.py && python3 check.
-[  7:25] exec_start cd /tmp/harness/build && sed -i "s/ if int(r\['level'\])!=0 and r\['level'\]!=a\['level'\]: E('level',k)/ if r['level']!=a['level']: E('level',k)/" check.py && python3 check.py
-[  7:25] exec_end   exit 0 max gang 6 max crane 9.765 max shore 3596.85 max scaf 111.6 max lay 15 max core 1 makespan 198 ERRORS 0
-[  7:58] usage      in=80728 cached=80512 out=3695
-[  7:58] log        bash {"command":"cd /tmp/harness/build && python3 -c \"\nimport csv, math, pickle\nfrom collections import defaultdict\nBASE='/filesystem/field_eng__constructability_4d__blind'\nst=pickle.load(open('state.
-[  7:58] exec_start cd /tmp/harness/build && python3 -c " import csv, math, pickle from collections import defaultdict BASE='/filesystem/field_eng__constructability_4d__blind' st=pickle.load(open('state.pkl','rb')); design=st['design']; sched=st['sched']; twc=
-[  7:58] exec_end   exit 0 total area-days 629069.0 lower bound makespan 174.7 mean finish 101.76190476190476 mean tw 635.2142857142857 mean price 1042.2619047619048 (1760.0, 'L4-Z-G-S', 198.0, 968.0) (1739.0, 'L4-Z-G-N', 188.0, 987.0) (1592.0, 'L4-Z-B-S', 189
-[  8:16] usage      in=84773 cached=80640 out=1847
-[  8:16] log        bash {"command":"cd /tmp/harness/build && python3 - <<'EOF'\nsrc=open('build.py').read()\n# split: keep everything up to \"# ---- schedule ----\" as lib, then wrap schedule into function\ni=src.index('# --
-[  8:16] exec_start cd /tmp/harness/build && python3 - <<'EOF' src=open('build.py').read() # split: keep everything up to "# ---- schedule ----" as lib, then wrap schedule into function i=src.index('# ---- schedule ----') j=src.index('import pickle') head=src[
-[  8:17] exec_end   exit 0 File "/tmp/harness/build/build_lib.py", line 316 return sched ^^^^^^^^^^^^ SyntaxError: 'return' outside function
-[  8:29] usage      in=86692 cached=84736 out=1757
-[  8:29] log        bash {"command":"cd /tmp/harness/build && python3 - <<'EOF'\nsrc=open('build.py').read()\ni=src.index('# ---- schedule ----')\nhead=src[:i]\nhead=head.replace(\"pickle.dump(dict(design=design,sched=sched,t
-[  8:29] exec_start cd /tmp/harness/build && python3 - <<'EOF' src=open('build.py').read() i=src.index('# ---- schedule ----') head=src[:i] head=head.replace("pickle.dump(dict(design=design,sched=sched,tw_cost=tw_cost), open('/tmp/harness/build/state.pkl','wb'
-[  9:08] exec_end   exit 0 best ((196.0, 4120.0), 0) best ((195.0, 4122.0), 11) best ((192.0, 4019.0), 19) FINAL ((192.0, 4019.0), 19)
-[  9:26] usage      in=88545 cached=86656 out=2088
-[  9:26] log        cost: spent $0.053 of $2.00; tokens in 991,612 (cached 903,040), out 61,239; 567 s elapsed
-[  9:26] log        bash {"command":"cd /tmp/harness/build && python3 - <<'EOF'\nsrc=open('build_lib.py').read()\n# prefer smaller base width on cost ties\nsrc=src.replace(\"cand=(cost,-bw,sname,cost)\",\"cand=(cost,bw,sname,
-[  9:26] exec_start cd /tmp/harness/build && python3 - <<'EOF' src=open('build_lib.py').read() # prefer smaller base width on cost ties src=src.replace("cand=(cost,-bw,sname,cost)","cand=(cost,bw,sname,cost)") open('build_lib.py','w').write(src) EOF cd /tmp/ha
-[ 10:25] exec_end   exit 0 BEST ((3878.0, 199.0), 14) saved 199.0 3878.0 {'gang': 6.0, 'crane': 9.925, 'shore': 3598.95, 'scaf': 109.86, 'lay': 16.0, 'core': 1.0}
-[ 11:01] usage      in=90747 cached=88448 out=5426
-[ 11:01] log        bash {"command":"cd /tmp/harness/build && python3 - <<'EOF'\nsrc=open('emit.py').read()\nstart=src.index(\"# ---------- constraint_register.csv ----------\")\nend=src.index(\"# ---------- method_note.md --
-[ 11:01] exec_start cd /tmp/harness/build && python3 - <<'EOF' src=open('emit.py').read() start=src.index("# ---------- constraint_register.csv ----------") end=src.index("# ---------- method_note.md ----------") new = '''# ---------- constraint_register.csv -
-[ 11:02] exec_end   exit 0 patched register rows 109 method words 735 max gang 6 max crane 9.925 max shore 3598.95 max scaf 109.86 max lay 16 max core 1 makespan 199 ERRORS 0
-[ 11:07] usage      in=96264 cached=90624 out=367
-[ 11:07] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && head -12 constraint_register.csv && grep -c . constraint_register.csv && grep \"notional\\|reshore_stock\" constraint_registe
-[ 11:07] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && head -12 constraint_register.csv && grep -c . constraint_register.csv && grep "notional\|reshore_stock" constraint_register.csv && cd /filesystem/field_eng__constructability_4d_
-[ 11:07] exec_end   exit 1 requirement,document,clause,value,unit,items_bound Programme completion by the contract completion day,"TWP-09_temporary_works_procedure.md (revision C, in force)",3.3,250,days,whole programme Scaffold capacity factor (multiple of ma
-[ 11:11] usage      in=97140 cached=96256 out=365
-[ 11:11] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && grep -i \"notional\\|reshore_stock\\|Fraction of the zone\" constraint_register.csv; rm -f submission.zip && zip -q -r submis
-[ 11:11] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && grep -i "notional\|reshore_stock\|Fraction of the zone" constraint_register.csv; rm -f submission.zip && zip -q -r submission.zip construction_sequence.csv stability_check.csv o
-[ 11:11] exec_end   exit 0 Notional lateral load as a fraction of the vertical load supported,"TWP-09_temporary_works_procedure.md (revision C, in force)",6.2,0.02,of vertical load,whole programme Fraction of the zone area occupied by reshoring until full stre
-[ 11:24] usage      in=97769 cached=97024 out=1523
-[ 11:24] log        bash {"command":"cd /tmp/harness/build && python3 - <<'EOF'\nsrc=open('build_lib.py').read()\nold=\"\"\" for sname,sy in scaf_sys.items():\n bw=float(sy['base_width_ft'])\n if
-[ 11:24] exec_start cd /tmp/harness/build && python3 - <<'EOF' src=open('build_lib.py').read() old=""" for sname,sy in scaf_sys.items(): bw=float(sy['base_width_ft']) if bw*12.0 < pwidth-1e-9: continue if 4*MIL > float(sy['leg_ultimate_lb'])+1e-9: continue""" 
-[ 11:25] exec_end   exit 0 mk 199.0 sum 3878.0 {'gang': 6.0, 'crane': 9.925, 'shore': 3598.95, 'scaf': 109.86, 'lay': 16.0, 'core': 1.0} Counter({'SF-5': 24, 'SF-3': 16, 'SF-7': 2}) sum tw 27187.0 register rows 109 method words 735 max gang 6 max crane 9.925 m
-[ 11:37] usage      in=99476 cached=97664 out=1574
-[ 11:37] log        bash {"command":"cd /tmp/harness/build && sed -i \"s/ if H > 40.0 and bw < 5.0-1e-9: continue/ if H > 40.0 and abs(bw-5.0)>1e-9: continue/\" build_lib.py && python3 - <<'EOF'\nimport
-[ 11:37] exec_start cd /tmp/harness/build && sed -i "s/ if H > 40.0 and bw < 5.0-1e-9: continue/ if H > 40.0 and abs(bw-5.0)>1e-9: continue/" build_lib.py && python3 - <<'EOF' import build_lib as B, pickle, collections s,res=B.make_sched('random', 14) pickle.d
-[ 11:38] exec_end   exit 0 mk 199.0 sum 3878.0 {'gang': 6.0, 'crane': 9.925, 'shore': 3598.95, 'scaf': 109.86, 'lay': 16.0, 'core': 1.0} Counter({'SF-5': 26, 'SF-3': 16}) sum tw 27295.0 L2-Z-A-N SF-3 [13.0] 18.75 L2-Z-A-S SF-3 [13.0] 18.75 L2-Z-B-N SF-3 [13.0]
-[ 12:01] usage      in=101984 cached=99456 out=2801
-[ 12:01] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && rm -f submission.zip && zip -q -r submission.zip construction_sequence.csv stability_check.csv occupancy_report.csv temporary
-[ 12:01] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && rm -f submission.zip && zip -q -r submission.zip construction_sequence.csv stability_check.csv occupancy_report.csv temporary_works.json constraint_register.csv method_note.md &
-[ 12:01] exec_end   exit 0 --------- ------- 103153 6 files done
-[ 12:01] log        write_file {"path":"/tmp/harness/notes.md","content":"# ORIENT notes — frame extension over an occupied floor (method package)\n\n## Deliverables\nAll under `/filesystem/field_eng__constructability_4d__blind/out
-[ 12:02] write_end  /tmp/harness/notes.md (7456 B)
-[ 12:17] usage      in=104857 cached=101888 out=1702
-[ 12:17] log        bash {"command":"cd /tmp/harness/build && sed -i \"s/crane\\[day\\]+amt>10.0+1e-9/crane[day]+amt>9.5+1e-9/; s/shore\\[day\\]+amt>3600.0+1e-9/shore[day]+amt>3450.0+1e-9/; s/scaf\\[day\\]+amt>120.0+1e-9/scaf
-[ 12:17] exec_start cd /tmp/harness/build && sed -i "s/crane\[day\]+amt>10.0+1e-9/crane[day]+amt>9.5+1e-9/; s/shore\[day\]+amt>3600.0+1e-9/shore[day]+amt>3450.0+1e-9/; s/scaf\[day\]+amt>120.0+1e-9/scaf[day]+amt>100.0+1e-9/; s/lay\[day\]+amt>16:/lay[day]+amt>14
-[ 13:38] exec_end   exit 0 236: if kind=='crane' and crane[day]+amt>9.5+1e-9: return False 237: if kind=='shore' and shore[day]+amt>3450.0+1e-9: return False 238: if kind=='scaf' and scaf[day]+amt>100.0+1e-9: return False 239: if kind=='lay' and lay[day]+amt>1
-[ 13:42] usage      in=106878 cached=104832 out=360
-[ 13:42] log        bash {"command":"cd /tmp/harness/build && python3 emit.py && python3 check.py && cd /filesystem/field_eng__constructability_4d__blind/output && rm -f submission.zip && zip -q -r submission.zip construction
-[ 13:42] exec_start cd /tmp/harness/build && python3 emit.py && python3 check.py && cd /filesystem/field_eng__constructability_4d__blind/output && rm -f submission.zip && zip -q -r submission.zip construction_sequence.csv stability_check.csv occupancy_report.c
-[ 13:43] exec_end   exit 0 register rows 109 method words 735 max gang 6 max crane 9.37 max shore 3436.88 max scaf 93.0 max lay 12 max core 1 makespan 206 ERRORS 0 --------- ------- 103193 6 files 58 # Method note — 3-lift frame extension over an occupied grou
-[ 14:02] usage      in=107710 cached=106752 out=2050
-[ 14:02] log        bash {"command":"cd /tmp/harness/build && python3 - <<'EOF'\nsrc=open('emit.py').read()\nold='''## Programme\nThe programme completes on day {int(made)}'''\nnew='''## Attribution and design basis\nThe buil
-[ 14:02] exec_start cd /tmp/harness/build && python3 - <<'EOF' src=open('emit.py').read() old='''## Programme The programme completes on day {int(made)}''' new='''## Attribution and design basis The building geometry in this package — storey elevations, column
-[ 14:02] exec_end   exit 0 register rows 109 method words 833 max gang 6 max crane 9.37 max shore 3436.88 max scaf 93.0 max lay 12 max core 1 makespan 206 ERRORS 0 --------- ------- 103844 6 files 4:1 rule puts them at, at each end and at horizontal intervals 
-[ 14:08] usage      in=110282 cached=107648 out=540
-[ 14:08] log        cost: spent $0.069 of $2.00; tokens in 2,004,719 (cached 1,893,632), out 77,947; 848 s elapsed
-[ 14:08] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && python3 -c \"\nimport csv,json,zipfile\nz=zipfile.ZipFile('submission.zip'); print(z.namelist())\nseq=list(csv.DictReader(ope
-[ 14:08] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && python3 -c " import csv,json,zipfile z=zipfile.ZipFile('submission.zip'); print(z.namelist()) seq=list(csv.DictReader(open('construction_sequence.csv'))); print('seq',len(seq),'
-[ 14:08] exec_end   exit 0 ['construction_sequence.csv', 'stability_check.csv', 'occupancy_report.csv', 'temporary_works.json', 'constraint_register.csv', 'method_note.md'] seq 294 uniq 294 stab 42 occ 42 tw 42 ['designer', 'drawing_reference', 'zone_lifts'] r
-[ 14:15] usage      in=110976 cached=110208 out=751
-[ 14:15] log        step ends (done): The package is complete, self-checked, and zipped. Summary of what I read and issued: **Corpus read** (all text extracted to `/tmp/harness/sources/`, notes in `/tmp/harness/notes.md`): - **Governing document: TWP-09 revisi
-[ 14:15] read_end   /tmp/harness/notes.md (7456 B)
-[ 14:15] log        phase build: spent $0.070 of $2.00; tokens in 2,115,695 (cached 2,003,840), out 78,698; 856 s elapsed
-[ 14:16] read_end   /tmp/harness/notes.md (7456 B)
-[ 14:16] read_end   /tmp/harness/handover.md (None B) TaskError: could not read /tmp/harness/handover.md: no such file or directory
-[ 14:18] usage      in=6886 cached=0 out=162
-[ 14:18] log        bash {"command":"cat /tmp/harness/notes.md 2>/dev/null | head -100; echo \"-----\"; ls -la /filesystem/field_eng__constructability_4d__blind/"}
-[ 14:18] exec_start cat /tmp/harness/notes.md 2>/dev/null | head -100; echo "-----"; ls -la /filesystem/field_eng__constructability_4d__blind/
-[ 14:18] exec_end   exit 0 # ORIENT notes — frame extension over an occupied floor (method package) ## Deliverables All under `/filesystem/field_eng__constructability_4d__blind/output/`, packaged in `submission.zip`: 1. `construction_sequence.csv` — one row pe
-[ 14:18] log        bash {"command":"find /filesystem/field_eng__constructability_4d__blind/ -type f | head -100; echo \"----\"; ls -la /tmp/harness/ 2>/dev/null"}
-[ 14:18] exec_start find /filesystem/field_eng__constructability_4d__blind/ -type f | head -100; echo "----"; ls -la /tmp/harness/ 2>/dev/null
-[ 14:18] exec_end   exit 0 /filesystem/field_eng__constructability_4d__blind/programme/precedence_index.csv /filesystem/field_eng__constructability_4d__blind/programme/zone_work_schedule.csv /filesystem/field_eng__constructability_4d__blind/programme/activity_
-[ 14:22] usage      in=10854 cached=6784 out=259
-[ 14:22] log        bash {"command":"ls -laR /tmp/harness/build/ | head -50; echo \"----\"; cat /tmp/harness/deliverables.txt; echo \"----\"; ls -la /filesystem/field_eng__constructability_4d__blind/output/"}
-[ 14:22] exec_start ls -laR /tmp/harness/build/ | head -50; echo "----"; cat /tmp/harness/deliverables.txt; echo "----"; ls -la /filesystem/field_eng__constructability_4d__blind/output/
-[ 14:22] exec_end   exit 0 /tmp/harness/build/: total 224 drwxr-xr-x 3 root root 4096 Dec 7 03:47 . drwxr-xr-x 5 root root 4096 Dec 7 03:46 .. -rw-r--r-- 1 root root 12748 Dec 7 03:40 build.py -rw-r--r-- 1 root root 12970 Dec 7 03:47 build_lib.py -rw-r--r-- 1 
-[ 14:22] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && head -3 construction_sequence.csv && wc -l *.csv && 
-[... 377743 bytes clipped ...]
-ython3 - << 'EOF'\nimport csv,os\nB='/filesystem/field_eng__constructability_4d__blind'; O=B+'/output'\ndef rd(p):\n with open(os.path.join(B,p), newline=''
-[147:06] exec_start cd /tmp/harness/reporter && python3 - << 'EOF' import csv,os B='/filesystem/field_eng__constructability_4d__blind'; O=B+'/output' def rd(p): with open(os.path.join(B,p), newline='') as f: return list(csv.DictReader(f)) def rdo(p): with open
-[147:07] exec_end   exit 0 yard incl_both (3479.25, 178) yard half_both (3477.35, 91) yard incl_shor_half_resh (3477.35, 91) yard half_shor_incl_resh (3479.25, 178) yard to_strike_start (3468.1249999999995, 180) yard to_strike_start_incl (3479.25, 178) face in
-[147:07] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind && grep -n -i \"attribut\\|CC BY\\|livingbim\\|method note\\|word\" task.md | head -40"}
-[147:07] exec_start cd /filesystem/field_eng__constructability_4d__blind && grep -n -i "attribut\|CC BY\|livingbim\|method note\|word" task.md | head -40
-[147:07] exec_end   exit 0 51:| `method_note.md` | prose, at least **200 words** | 174:## The method note 179:applied. At least 200 words. 196:## Attribution 201:> LivingBIM Dataset: As-designed and As-built Dataset for an Academic Building 203:> DOI 10.5281/z
-[147:10] usage      in=65924 cached=63488 out=177
-[147:10] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind && sed -n '120,240p' task.md"}
-[147:10] exec_start cd /filesystem/field_eng__constructability_4d__blind && sed -n '120,240p' task.md
-[147:10] exec_end   exit 0 `guardrail_height_in`, `guardrails`, `height_ft`, `height_to_base_ratio`, `tie_levels_ft` (a list of elevations in feet), `tie_columns`, `ties`, `maximum_intended_load_lb`, `front_edge_gap_in`, `front_edge_guardrail`, `mudsill`, `bea
-[147:44] usage      in=67531 cached=65920 out=4040
-[147:44] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && python3 - << 'EOF'\nimport csv,json\nstab=list(csv.DictReader(open('stability_check.csv')))\ntw=json.load(open('temporary_wor
-[147:44] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && python3 - << 'EOF' import csv,json stab=list(csv.DictReader(open('stability_check.csv'))) tw=json.load(open('temporary_works.json')) rows=sorted(stab,key=lambda r: float(r['dema
-[147:44] exec_end   exit 0 top ratios: L2-Z-G-S 7501.9 8000.0 0.9377 bays 2 L3-Z-G-S 7501.9 8000.0 0.9377 bays 2 L4-Z-G-S 7501.9 8000.0 0.9377 bays 2 L2-Z-E-N 6830.0 8000.0 0.8538 bays 2 L2-Z-F-N 6830.0 8000.0 0.8538 bays 2 L3-Z-E-N 6830.0 8000.0 0.8538 bays 2
-[147:44] log        bash {"command":"cd /tmp/harness/reporter && python3 - << 'EOF'\n# stability demand exact diff\nimport csv,os,math\nB='/filesystem/field_eng__constructability_4d__blind'; O=B+'/output'\ndef rd(p):\n wit
-[147:44] exec_start cd /tmp/harness/reporter && python3 - << 'EOF' # stability demand exact diff import csv,os,math B='/filesystem/field_eng__constructability_4d__blind'; O=B+'/output' def rd(p): with open(os.path.join(B,p), newline='') as f: return list(csv.D
-[147:45] exec_end   exit 0 max rel diff (6.836497699686591e-06, 'L3-Z-A-S', '5792.4', 5792.439600000001)
-[147:54] usage      in=72052 cached=67456 out=1131
-[147:54] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && python3 - << 'EOF'\nimport json,re,csv\ntw=json.load(open('temporary_works.json')); ZL=tw['zone_lifts']\ntxt=open('method_not
-[147:54] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && python3 - << 'EOF' import json,re,csv tw=json.load(open('temporary_works.json')); ZL=tw['zone_lifts'] txt=open('method_note.md').read() # parse markdown table rows rows=[l for l
-[147:55] exec_end   exit 0 table rows 42 mismatches [('L2-Z-A-N', 'SP-16', 'SP-16'), ('L2-Z-A-N', 'SF-3', 'SF-3'), ('L2-Z-A-N', 'CP-W', 'CP-W'), ('L2-Z-A-S', 'SP-16', 'SP-16'), ('L2-Z-A-S', 'SF-3', 'SF-3'), ('L2-Z-A-S', 'CP-C', 'CP-C'), ('L2-Z-B-N', 'SP-16', '
-[147:55] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && python3 - << 'EOF'\nimport csv,collections,json\nseq=list(csv.DictReader(open('construction_sequence.csv')))\n# schedule tabl
-[147:55] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && python3 - << 'EOF' import csv,collections,json seq=list(csv.DictReader(open('construction_sequence.csv'))) # schedule table: start/finish per zone-lift by=collections.defaultdic
-[147:55] exec_end   exit 0 L2-Z-A-N {'COL': (35, 36), 'SCAF': (35, 36), 'SHOR': (36, 38), 'RBAR': (38, 39), 'POUR': (39, 40), 'STRK': (47, 48), 'SCST': (48, 49)} L2-Z-A-S {'COL': (34, 35), 'SCAF': (34, 35), 'SHOR': (35, 37), 'RBAR': (37, 38), 'POUR': (38, 39),
-[148:01] usage      in=75695 cached=71936 out=669
-[148:01] log        cost: spent $0.747 of $2.00; tokens in 28,985,207 (cached 27,551,744), out 748,546; 8881 s elapsed
-[148:01] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && python3 - << 'EOF'\nimport json\ntw=json.load(open('temporary_works.json')); ZL=tw['zone_lifts']\ntxt=open('method_note.md').
-[148:01] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && python3 - << 'EOF' import json tw=json.load(open('temporary_works.json')); ZL=tw['zone_lifts'] txt=open('method_note.md').read() rows=[l for l in txt.splitlines() if l.startswit
-[148:01] exec_end   exit 0 table rows 42 mismatches []
-[148:01] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && head -30 temporary_works.json && echo '...' && grep -c '\"shoring\"' temporary_works.json && python3 -c \"\nimport json;d=jso
-[148:01] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && head -30 temporary_works.json && echo '...' && grep -c '"shoring"' temporary_works.json && python3 -c " import json;d=json.load(open('temporary_works.json'));print(d['designer']
-[148:01] exec_end   exit 0 { "designer": "Construction Engineering \u2014 Temporary Works (qualified designer, TWP-09 cl.6.5)", "drawing_reference": "TWP-09-C / FW-SH-SC-L2L4 rev C", "zone_lifts": { "L2-Z-A-N": { "shoring": { "post_type": "SP-16", "spacing_ft"
-[148:06] usage      in=76742 cached=75648 out=515
-[148:06] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/rules && for f in 29_CFR_1926_450_definitions.md 29_CFR_1926_451.md 29_CFR_1926_703.md 29_CFR_1926_250.md 29_CFR_1926_34.md 29_CFR_1926
-[148:06] exec_start cd /filesystem/field_eng__constructability_4d__blind/rules && for f in 29_CFR_1926_450_definitions.md 29_CFR_1926_451.md 29_CFR_1926_703.md 29_CFR_1926_250.md 29_CFR_1926_34.md 29_CFR_1926_1408.md; do echo "=== $f ==="; grep -oE '\([a-z0-9]
-[148:06] exec_end   exit 0 === 29_CFR_1926_450_definitions.md === (extract) (independent) (s) (stirrups) (thrustouts) === 29_CFR_1926_451.md === (1) (10) (11) (12) (13) (14) (15) (16) (17) (18) (19) (2) (3) (4) (5) (5)(i) (6) (7) (8) (9) (a) (a)(1) (a)(2) (a)(
-[148:06] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/rules && head -30 29_CFR_1926_450_definitions.md; echo ---; head -40 29_CFR_1926_451.md"}
-[148:06] exec_start cd /filesystem/field_eng__constructability_4d__blind/rules && head -30 29_CFR_1926_450_definitions.md; echo ---; head -40 29_CFR_1926_451.md
-[148:07] exec_end   exit 0 # 29 CFR 1926.450 — Scope, application and definitions (extract) Public domain, 17 USC 105. The definitions subpart L uses, as printed. ''' Maximum intended load means the total load of all persons, equipment, tools, materials, trans
-[148:13] usage      in=78368 cached=76672 out=831
-[148:13] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/rules && for pat in '(a)(6)' '(b)(4)' '(b)(5)(i)' '(b)(7)' '(c)(1)(ii)' '(c)(2)' '(e)(1)' '(e)(2)(iii)' '(g)(1)' '(g)(4)(i)' '(g)(4)(ii
-[148:13] exec_start cd /filesystem/field_eng__constructability_4d__blind/rules && for pat in '(a)(6)' '(b)(4)' '(b)(5)(i)' '(b)(7)' '(c)(1)(ii)' '(c)(2)' '(e)(1)' '(e)(2)(iii)' '(g)(1)' '(g)(4)(i)' '(g)(4)(ii)'; do printf '451 %-14s ' "$pat"; grep -c -F "$pat"
-[148:14] exec_end   exit 0 451 (a)(6) 0 451 (b)(4) 0 451 (b)(5)(i) 0 451 (b)(7) 0 451 (c)(1)(ii) 0 451 (c)(2) 0 451 (e)(1) 0 451 (e)(2)(iii) 0 451 (g)(1) 4 451 (g)(4)(i) 0 451 (g)(4)(ii) 1 703 (a)(1) 4 703 (a)(2) 0 703 (b)(10) 0 703 (e)(1)(i) 0 703 (e)(2) 0 25
-[148:14] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && python3 - << 'EOF'\nimport csv\nrows=list(csv.DictReader(open('constraint_register.csv')))\nfor r in rows:\n if 'catalogue
-[148:14] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && python3 - << 'EOF' import csv rows=list(csv.DictReader(open('constraint_register.csv'))) for r in rows: if 'catalogue' in r['document'] or '450' in r['document']: print(r['docum
-[148:14] exec_end   exit 0 29_CFR_1926_450_definitions.md | (b) | Maximum intended load is the total load of all persons, equipment, too | maximum intended load - scaffold_catalogue.csv | component row SF-3 | SF-3 frame leg ultimate capacity | 6000 lb scaffold
-[148:20] usage      in=80684 cached=78336 out=668
-[148:20] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/rules && python3 - << 'EOF'\nimport re\nfiles={'451':'29_CFR_1926_451.md','703':'29_CFR_1926_703.md','250':'29_CFR_1926_250.md','34':'2
-[148:20] exec_start cd /filesystem/field_eng__constructability_4d__blind/rules && python3 - << 'EOF' import re files={'451':'29_CFR_1926_451.md','703':'29_CFR_1926_703.md','250':'29_CFR_1926_250.md','34':'29_CFR_1926_34.md','1408':'29_CFR_1926_1408.md','450':'
-[148:20] exec_end   exit 0 === 451 len 36397 found (a)(1) -> onent to a level below that required by paragraph (a)(1) of this section. (c) Criteria for supported scaffolds. (1) Supported scaf found (a)(2) -> a) Capacity. (1) Except as provided in paragraphs (a
-[148:26] usage      in=82023 cached=80640 out=640
-[148:26] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/rules && python3 - << 'EOF'\nimport re,csv\nfiles={'29_CFR_1926_451.md':'451','29_CFR_1926_703.md':'703','29_CFR_1926_250.md':'250','29
-[148:26] exec_start cd /filesystem/field_eng__constructability_4d__blind/rules && python3 - << 'EOF' import re,csv files={'29_CFR_1926_451.md':'451','29_CFR_1926_703.md':'703','29_CFR_1926_250.md':'250','29_CFR_1926_34.md':'34','29_CFR_1926_1408.md':'1408','29
-[148:26] exec_end   exit 0 NOT FOUND 29_CFR_1926_450_definitions.md (b) | Maximum intended load is the total load of all persons, equi NOT FOUND 29_CFR_1926_451.md (a)(6) | Scaffolds shall be designed by a qualified person NOT FOUND 29_CFR_1926_451.md (b)(4) |
-[148:35] usage      in=83300 cached=81920 out=996
-[148:35] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/rules && grep -nE '^\\s*\\(?[a-z0-9]+\\)' 29_CFR_1926_451.md | head -80; echo '--- search keywords ---'; for k in \"qualified person\"
-[148:35] exec_start cd /filesystem/field_eng__constructability_4d__blind/rules && grep -nE '^\s*\(?[a-z0-9]+\)' 29_CFR_1926_451.md | head -80; echo '--- search keywords ---'; for k in "qualified person" "overlap" "bearer" "height to base" "mud sill" "means of 
-[148:35] exec_end   exit 0 15:(a) Capacity. (1) Except as provided in 22:(2) Direct connections to roofs and 31:(3) Each suspension rope, including 37:(4) Each suspension rope, including 42:(minimum) times the stall load of the 45:(5) The stall load of any sca
-[148:35] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/rules && wc -l 29_CFR_1926_451.md 29_CFR_1926_703.md 29_CFR_1926_1408.md; echo '--- 703 headings'; grep -nE '^\\s*\\(?[a-z0-9]+\\)' 29_
-[148:35] exec_start cd /filesystem/field_eng__constructability_4d__blind/rules && wc -l 29_CFR_1926_451.md 29_CFR_1926_703.md 29_CFR_1926_1408.md; echo '--- 703 headings'; grep -nE '^\s*\(?[a-z0-9]+\)' 29_CFR_1926_703.md; echo '--- 703 search'; for k in "Drawi
-[148:35] exec_end   exit 0 876 29_CFR_1926_451.md 49 29_CFR_1926_703.md 88 29_CFR_1926_1408.md 1013 total --- 703 headings 9:(a) General requirements for formwork. (1) Formwork shall be designed, fabricated, erected, supported, braced and maintained so that it
-[148:56] usage      in=86929 cached=83200 out=2551
-[148:56] log        bash {"command":"cd /tmp/harness/reporter && python3 - << 'EOF'\nimport csv,os\nB='/filesystem/field_eng__constructability_4d__blind'; O=B+'/output'\ndef rd(p):\n with open(os.path.join(B,p), newline=''
-[148:56] exec_start cd /tmp/harness/reporter && python3 - << 'EOF' import csv,os B='/filesystem/field_eng__constructability_4d__blind'; O=B+'/output' def rd(p): with open(os.path.join(B,p), newline='') as f: return list(csv.DictReader(f)) def rdo(p): with open
-[148:56] exec_end   exit 0 crane half-open 9.765 173 crane inclusive 12.334999999999999 1 gang half-open 5 38 gang inclusive 9 12 cores half-open 1 36 cores inclusive 1 36
-[148:56] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && python3 - << 'EOF'\nimport csv,json,collections\nseq=list(csv.DictReader(open('construction_sequence.csv')))\ntw=json.load(op
-[148:56] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && python3 - << 'EOF' import csv,json,collections seq=list(csv.DictReader(open('construction_sequence.csv'))) tw=json.load(open('temporary_works.json'))['zone_lifts'] # per zone-li
-[148:56] exec_end   exit 0 cheapest 5 [('L2-Z-D-N', 398, 14, 454), ('L2-Z-E-N', 509, 13, 561), ('L2-Z-E-S', 490, 23, 582), ('L2-Z-C-N', 483, 26, 587), ('L2-Z-F-S', 490, 25, 590)] dearest 5 [('L3-Z-B-S', 651, 193, 1423), ('L4-Z-G-N', 808, 180, 1528), ('L4-Z-B-S
-[149:24] usage      in=89806 cached=86912 out=3332
-[149:24] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind && python3 - << 'EOF'\nimport csv,json,collections,math\ndef rd(p):\n with open(p, newline='') as f: return list(csv.DictReader(f))\
-[149:24] exec_start cd /filesystem/field_eng__constructability_4d__blind && python3 - << 'EOF' import csv,json,collections,math def rd(p): with open(p, newline='') as f: return list(csv.DictReader(f)) zws=list(rd('programme/zone_work_schedule.csv')) tw=json.lo
-[149:24] exec_end   exit 0 zone-lifts 42 total area 37955.1 total face 946.98 systems Counter({'SF-3': 24, 'SF-5': 18}) bays Counter({3: 30, 5: 6, 4: 6}) platform levels Counter({2: 28, 1: 14}) crane positions Counter({'CP-C': 21, 'CP-E': 12, 'CP-W': 9}) brace
-[149:24] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && grep -o -i \"livingbim\\|CC BY 4.0\\|10.5281/zenodo.17934615\" method_note.md | sort | uniq -c; echo '---'; head -3 occupancy
-[149:24] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && grep -o -i "livingbim\|CC BY 4.0\|10.5281/zenodo.17934615" method_note.md | sort | uniq -c; echo '---'; head -3 occupancy_report.csv; tail -3 occupancy_report.csv; echo '---'; h
-[149:24] exec_end   exit 0 1 10.5281/zenodo.17934615 2 CC BY 4.0 1 LivingBIM --- zone_lift,zone,level,occupied_from_day,occupied_to_day,shored_from_day,shored_to_day,crane_hours_total,laydown_units L2-Z-A-N,Z-A-N,L2,35,49,36,48,6.63,4 L2-Z-A-S,Z-A-S,L2,34,48,3
-[149:30] usage      in=93929 cached=89728 out=724
-[149:30] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && grep -E '^L3-Z-A-N|^L4-Z-A-N' construction_sequence.csv; echo '---'; grep -E '^L2-Z-A-N' construction_sequence.csv"}
-[149:30] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && grep -E '^L3-Z-A-N|^L4-Z-A-N' construction_sequence.csv; echo '---'; grep -E '^L2-Z-A-N' construction_sequence.csv
-[149:31] exec_end   exit 0 L3-Z-A-N.COL,Z-A-N,L3,COL,L2-Z-A-N.STRK,1,81,82,concrete,1.5,11811.74 L3-Z-A-N.SCAF,Z-A-N,L3,SCAF,L2-Z-A-N.SCST,1,81,82,scaffold,0.99,2103.95 L3-Z-A-N.SHOR,Z-A-N,L3,SHOR,L3-Z-A-N.COL;L3-Z-A-N.SCAF,2,82,84,formwork,1.35,11811.74 L3-Z-
-[149:31] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind && head -4 programme/precedence_index.csv && grep -c . programme/precedence_index.csv && python3 - << 'EOF'\nimport csv,collections\np=
-[149:31] exec_start cd /filesystem/field_eng__constructability_4d__blind && head -4 programme/precedence_index.csv && grep -c . programme/precedence_index.csv && python3 - << 'EOF' import csv,collections p=list(csv.DictReader(open('programme/precedence_index.c
-[149:31] exec_end   exit 0 predecessor,successor L2-Z-A-N.RBAR,L2-Z-A-N.POUR L2-Z-A-N.SHOR,L2-Z-A-N.RBAR L2-Z-A-N.STRK,L2-Z-A-N.SCST 309 Counter({'SHOR': 84, 'POUR': 42, 'RBAR': 42, 'SCST': 42, 'STRK': 42, 'COL': 28, 'SCAF': 28}) POUR Counter({'RBAR': 42}) RBA
-[150:03] usage      in=95801 cached=93824 out=3762
-[150:03] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind && python3 - << 'EOF'\nimport csv\nparams=list(csv.DictReader(open('rules/TWP-09_parameters.csv')))\nreg=list(csv.DictReader(open('outp
-[150:03] exec_start cd /filesystem/field_eng__constructability_4d__blind && python3 - << 'EOF' import csv params=list(csv.DictReader(open('rules/TWP-09_parameters.csv'))) reg=list(csv.DictReader(open('output/constraint_register.csv'))) miss=[] for p in params:
-[150:03] exec_end   exit 0 parameters 31 missing exact value under same clause: [] duplicates: [('rules/29_CFR_1926_451.md', '(g)(4)(ii)', 'Top edge height of the toprail shall be between 38 inches and 45 inches above the platform surface')] numeric-valued row
-[150:03] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind && python3 - << 'EOF'\nimport csv,re\nt=open('rules/TWP-09_temporary_works_procedure.md').read()\n# clause headings: bold numbers like
-[150:03] exec_start cd /filesystem/field_eng__constructability_4d__blind && python3 - << 'EOF' import csv,re t=open('rules/TWP-09_temporary_works_procedure.md').read() # clause headings: bold numbers like **1.1 or lines starting 1.1 cl=set(re.findall(r'(?m)^\s
-[150:03] exec_end   exit 0 clauses found 40 ['1.1', '1.2', '1.3', '2.1', '2.2', '2.3', '2.4', '3.1', '3.2', '3.3', '4.1', '4.2', '4.3', '4.4', '4.5', '4.6', '4.7', '4.8', '5.1', '5.2', '5.3', '5.4', '6.1', '6.2', '6.3', '6.4', '6.5', '7.1', '7.2', '7.3', '8.1'
-[150:20] usage      in=99893 cached=95744 out=1972
-[150:20] log        cost: spent $0.763 of $2.00; tokens in 29,852,682 (cached 28,394,368), out 764,537; 9021 s elapsed
-[150:20] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind && python3 - << 'EOF'\nimport csv,json\nz=list(csv.DictReader(open('model/zone_schedule.csv')))\nfor r in sorted(z,key=lambda r:-float(
-[150:20] exec_start cd /filesystem/field_eng__constructability_4d__blind && python3 - << 'EOF' import csv,json z=list(csv.DictReader(open('model/zone_schedule.csv'))) for r in sorted(z,key=lambda r:-float(r['face_length_ft'])): print(r['zone_id'],r['face_lengt
-[150:21] exec_end   exit 0 Z-B-N 30.0 Z-B-S 30.0 Z-G-N 24.03 Z-G-S 24.03 Z-C-N 21.0 Z-C-S 21.0 Z-D-N 21.0 Z-D-S 21.0 Z-E-N 21.0 Z-E-S 21.0 Z-F-N 21.0 Z-F-S 21.0 Z-A-N 19.8 Z-A-S 19.8 tie columns set {2}
-[150:34] usage      in=102019 cached=99840 out=1440
-[150:34] log        bash {"command":"cd /tmp/harness/build && cat check2.py"}
-[150:34] exec_start cd /tmp/harness/build && cat check2.py
-[150:34] exec_end   exit 0 import csv, json, math, os, pickle, sys sys.path.insert(0,'/tmp/harness/build') import sched2 as S, build_opt2 as B from collections import defaultdict BASE='/filesystem/field_eng__constructability_4d__blind'; OUT=BASE+'/output' def 
-[151:09] usage      in=105383 cached=102016 out=4161
-[151:09] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && python3 - << 'EOF'\nimport csv,json,collections\nstab=list(csv.DictReader(open('stability_check.csv')))\ntw=json.load(open('t
-[151:09] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && python3 - << 'EOF' import csv,json,collections stab=list(csv.DictReader(open('stability_check.csv'))) tw=json.load(open('temporary_works.json'))['zone_lifts'] d=[float(r['demand
-[151:09] exec_end   exit 0 demand min/max 5792.4 9511.7 h/b min/max 3.75 17.36 height min/max 18.75 52.08 tie intervals [12.5, 20.0, 26.0] top tie below tops [(2.42, (13.0, 33.0)), (5.75, (13.0,)), (6.58, (13.0, 33.0, 45.5)), (6.58, (19.5, 45.5)), (15.92, (19.
-[151:31] usage      in=109955 cached=105344 out=2636
-[151:31] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && python3 - << 'EOF'\nimport csv\nrows=list(csv.DictReader(open('constraint_register.csv')))\nfor r in rows:\n if r['clause'
-[151:31] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && python3 - << 'EOF' import csv rows=list(csv.DictReader(open('constraint_register.csv'))) for r in rows: if r['clause'].startswith('10.') or r['clause'] in ('8.4','9.2'): print(r
-[151:31] exec_end   exit 0 8.4 | Laydown area capacity [TWP-09 revision C, in force] | 16 units | whole programme 9.2 | Table A minimum approach distance for the overhead line voltage [TWP-09 revision | 10.0 ft | whole programme 10.2 | Programme cost units per
-[151:31] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && python3 - << 'EOF'\nimport csv\nrows=list(csv.DictReader(open('constraint_register.csv')))\nfor r in rows:\n if r['documen
-[151:31] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && python3 - << 'EOF' import csv rows=list(csv.DictReader(open('constraint_register.csv'))) for r in rows: if r['document'].endswith('29_CFR_1926_451.md'): print(r['clause'],'|',r[
-[151:32] exec_end   exit 0 (a)(1) | Scaffold shall be capable of supporting, without failure, its own weight an | 4 x maximum intended load (a)(6) | Scaffolds shall be designed by a qualified person | qualified person - (b)(2) | Scaffold platforms and walkways
-[151:43] usage      in=113400 cached=109952 out=1305
-[151:43] log        bash {"command":"cd /tmp/harness && mkdir -p reporter/snap && tar -xzf best/snap.tgz -C reporter/snap && for f in construction_sequence.csv stability_check.csv occupancy_report.csv temporary_works.json con
-[151:43] exec_start cd /tmp/harness && mkdir -p reporter/snap && tar -xzf best/snap.tgz -C reporter/snap && for f in construction_sequence.csv stability_check.csv occupancy_report.csv temporary_works.json constraint_register.csv method_note.md submission.zip; 
-[151:44] exec_end   exit 0 tar: Removing leading `/' from member names construction_sequence.csv edce9f4ab1ee39748371f077f6ec1296 edce9f4ab1ee39748371f077f6ec1296 SAME stability_check.csv f82c44e193e1b41f12767de0f0f3f0da f82c44e193e1b41f12767de0f0f3f0da SAME o
-[151:44] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && ls -la --time-style=full-iso; echo '---'; unzip -v submission.zip | head -20"}
-[151:44] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && ls -la --time-style=full-iso; echo '---'; unzip -v submission.zip | head -20
-[151:44] exec_end   exit 0 total 164 drwxr-xr-x 1 root root 4096 2026-12-07 05:46:06.193016189 +0000 . drwxr-xr-x 1 root root 4096 2026-12-07 02:47:10.000000000 +0000 .. -rw-r--r-- 1 root root 0 2026-12-07 02:50:04.000000000 +0000 .keep -rw-r--r-- 1 root root 
-[152:01] usage      in=115739 cached=113280 out=1965
-[152:01] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && grep -n -i \"revision c governs\\|reshor\\|constraint that governs each zone\\|margin\\|livingbim\\|cc by 4.0\\|zenodo\" meth
-[152:01] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && grep -n -i "revision c governs\|reshor\|constraint that governs each zone\|margin\|livingbim\|cc by 4.0\|zenodo" method_note.md | head -30; echo '--- headings'; grep -n '^#' met
-[152:01] exec_end   exit 0 5:Where the issued set disagrees with itself, **TWP-09 revision C governs**. Revision B 7:(4500 sf / 160 ft), gangs (10), crane shift (12 h), reshore spacing (10 ft) and 9:permission to strike only with reshoring replaces revision B'
-[152:01] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && python3 - << 'EOF'\nimport csv,collections\nseq=list(csv.DictReader(open('construction_sequence.csv')))\nby=collections.defau
-[152:01] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && python3 - << 'EOF' import csv,collections seq=list(csv.DictReader(open('construction_sequence.csv'))) by=collections.defaultdict(list) for r in seq: by[r['level']].append(r) for
-[152:01] exec_end   exit 0 L2 starts 0 finishes 88 activities 98 L3 starts 24 finishes 193 activities 98 L4 starts 126 finishes 217 activities 98 L2 zone-lift finishes 12 88 sum 618 L3 zone-lift finishes 36 193 sum 1548 L4 zone-lift finishes 139 217 sum 2427
-[152:11] usage      in=118302 cached=115712 out=1026
-[152:11] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/rules && grep -n \"1926.450\" 29_CFR_1926_450_definitions.md | head; echo '--- first 10 lines'; sed -n '1,12p' 29_CFR_1926_450_definiti
-[152:11] exec_start cd /filesystem/field_eng__constructability_4d__blind/rules && grep -n "1926.450" 29_CFR_1926_450_definitions.md | head; echo '--- first 10 lines'; sed -n '1,12p' 29_CFR_1926_450_definitions.md; echo '--- last 5'; tail -5 29_CFR_1926_450_def
-[152:11] exec_end   exit 0 1:# 29 CFR 1926.450 — Scope, application and definitions (extract) --- first 10 lines # 29 CFR 1926.450 — Scope, application and definitions (extract) Public domain, 17 USC 105. The definitions subpart L uses, as printed. ''' Maximum
-[152:34] usage      in=120449 cached=118272 out=2901
-[152:34] log        bash {"command":"cd /tmp/harness/reporter && python3 - << 'EOF'\nimport csv,os\nB='/filesystem/field_eng__constructability_4d__blind'; O=B+'/output'\ndef rd(p):\n with open(os.path.join(B,p), newline=''
-[152:34] exec_start cd /tmp/harness/reporter && python3 - << 'EOF' import csv,os B='/filesystem/field_eng__constructability_4d__blind'; O=B+'/output' def rd(p): with open(os.path.join(B,p), newline='') as f: return list(csv.DictReader(f)) def rdo(p): with open
-[152:34] exec_end   exit 0 yard workload 686001.6 sf-days; equivalent days at 3600 190.55599999999998 yard days used 1 236 face workload 13502.34 ft-days; equivalent days at 120 112.51950000000001 crane total 500.55 h; equivalent days at 10 50.055 gang activit
-[152:55] usage      in=123470 cached=120448 out=2494
-[152:55] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && for f in construction_sequence.csv stability_check.csv occupancy_report.csv constraint_register.csv; do echo \"=== $f\"; file
-[152:55] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && for f in construction_sequence.csv stability_check.csv occupancy_report.csv constraint_register.csv; do echo "=== $f"; file $f; tail -1 $f | cut -c1-100; done; echo '=== json'; 
-[152:55] exec_end   exit 0 === construction_sequence.csv construction_sequence.csv: CSV ASCII text L4-Z-G-S.SCST,Z-G-S,L4,SCST,L4-Z-G-S.STRK,1,203,204,scaffold,0.6,6257.41 === stability_check.csv stability_check.csv: CSV ASCII text ST-L4-Z-G-S,Z-G-S,L4,tempora
-[152:55] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && python3 - << 'EOF'\nimport csv,json\n# final sanity: header names exactly as required\nreq={\n 'construction_sequence.csv':['
-[152:55] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && python3 - << 'EOF' import csv,json # final sanity: header names exactly as required req={ 'construction_sequence.csv':['activity_id','zone','level','activity_type','predecessors
-[152:55] exec_end   exit 0 construction_sequence.csv header ok stability_check.csv header ok occupancy_report.csv header ok constraint_register.csv header ok json top keys ['designer', 'drawing_reference', 'zone_lifts']
-[153:00] usage      in=126312 cached=123392 out=385
-[153:00] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind/output && python3 -c \"\nimport json\nd=json.load(open('temporary_works.json'))['zone_lifts']\nm=max((v['reshore']['remove_day'],k) for
-[153:00] exec_start cd /filesystem/field_eng__constructability_4d__blind/output && python3 -c " import json d=json.load(open('temporary_works.json'))['zone_lifts'] m=max((v['reshore']['remove_day'],k) for k,v in d.items()) print('max reshore remove',m) print('
-[153:00] exec_end   exit 0 max reshore remove (236, 'L4-Z-B-S') max install (215, 'L4-Z-B-S')
-[153:00] log        bash {"command":"cd /filesystem/field_eng__constructability_4d__blind && python3 - << 'EOF'\nimport csv\n# activity list count by type and duration distribution\na=list(csv.DictReader(open('programme/activ
-[153:00] exec_start cd /filesystem/field_eng__constructability_4d__blind && python3 - << 'EOF' import csv # activity list count by type and duration distribution a=list(csv.DictReader(open('programme/activity_list.csv'))) import collections print(collections.C
-[153:00] exec_end   exit 0 Counter({('COL', '1', '3.0'): 36, ('POUR', '1', '0.5'): 24, ('SCAF', '1', '1.05'): 24, ('SCST', '1', '0.52'): 24, ('SHOR', '2', '1.43'): 12, ('RBAR', '1', '1.43'): 12, ('STRK', '1', '0.48'): 12, ('SHOR', '2', '1.37'): 12, ('RBAR', '1
-[154:03] usage      in=127395 cached=126208 out=7702
-[154:03] log        cost: spent $0.786 of $2.00; tokens in 31,015,106 (cached 29,528,832), out 790,552; 9243 s elapsed
-[154:03] log        step ends (done): # Method package — 3‑lift RC frame extension over an occupied ground floor ## 1. What was delivered All deliverables are in `/filesystem/field_eng__constructability_4d__blind/output/`: | Path | Content | |---|---| | `/file
-[154:03] log        symptoms: empty_audit x6
-[154:03] log        done: spent $0.786 of $2.00; tokens in 31,015,106 (cached 29,528,832), out 790,552; 9243 s elapsed
+[  0:02] usage      in=4611 cached=1280 out=189
+[  0:02] log        bash {"command":"cd /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind && ls -la && echo \"---\" && find . -type f | head -200 && echo \"---\" && cat /tmp/harness/notes.md 2>/dev/null; cat /tm
+[  0:02] exec_start cd /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind && ls -la && echo "---" && find . -type f | head -200 && echo "---" && cat /tmp/harness/notes.md 2>/dev/null; cat /tmp/harness/deliverables.txt 2>/dev/null
+[  0:02] exec_end   exit 1 total 60 drwxr-xr-x 11 root root 4096 Dec 7 02:47 . drwxr-xr-x 3 root root 4096 Dec 7 02:47 .. drwxr-xr-x 2 root root 4096 Dec 7 02:47 commissioning drwxr-xr-x 2 root root 4096 Dec 7 02:47 correspondence drwxr-xr-x 2 root root 4096 D
+[  0:02] log        bash {"command":"cd /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind && wc -c task.md && cat task.md | head -50"}
+[  0:02] exec_start cd /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind && wc -c task.md && cat task.md | head -50
+[  0:03] exec_end   exit 0 13530 task.md You are working in `/filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind`. The project documents are under `/filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind/` (read `task.md` there first); writ
+[  0:06] usage      in=7055 cached=4608 out=217
+[  0:06] log        bash {"command":"mkdir -p /tmp/harness/sources && cat > /tmp/harness/deliverables.txt <<'EOF'\n/filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind/output/submission.zip\nEOF\nsed -n '50,400p' /
+[  0:06] exec_start mkdir -p /tmp/harness/sources && cat > /tmp/harness/deliverables.txt <<'EOF' /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind/output/submission.zip EOF sed -n '50,400p' /filesystem/final_batch4__mechanical_task5_pcw_flush_mop
+[  0:06] exec_end   exit 0 penalised. A stage token that cannot be resolved costs the package family; and if the stage it was meant to be was one of the seven above, the circuit also loses every family that needed that stage — an unreadable token does not stan
+[  0:06] log        bash {"command":"cd /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind && ls -la specs schedules site drawings commissioning correspondence vendor_data standards | head -80; pip list 2>/dev/nu
+[  0:06] exec_start cd /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind && ls -la specs schedules site drawings commissioning correspondence vendor_data standards | head -80; pip list 2>/dev/null | head -60
+[  0:07] exec_end   exit 0 commissioning: total 412 drwxr-xr-x 2 root root 4096 Dec 7 02:47 . drwxr-xr-x 11 root root 4096 Dec 7 02:47 .. -rw-r--r-- 1 root root 5987 Dec 7 02:50 CX-01_Turnover_Milestones_RevB.xlsx -rw-r--r-- 1 root root 722 Dec 7 02:50 CX-02_H
+[  0:10] usage      in=12127 cached=7040 out=361
+[  0:10] log        bash {"command":"cd /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind && mkdir -p /tmp/harness/sources && python3 - <<'EOF'\nimport docx, os, glob\nfor f in sorted(glob.glob('specs/*.docx')+g
+[  0:10] exec_start cd /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind && mkdir -p /tmp/harness/sources && python3 - <<'EOF' import docx, os, glob for f in sorted(glob.glob('specs/*.docx')+glob.glob('site/*.docx')+glob.glob('correspondence/*.do
+[  0:11] exec_end   exit 0 correspondence/RFI-009_Response_Roof_Curb_Flashing.docx 482 correspondence/RFI-022_Response_Galvanized_Fill_Riser.docx 487 correspondence/RFI-031_Response_Discharge_Route_and_Metering.docx 950 site/SI-04_Site_Instruction_Construction
+[  0:11] log        bash {"command":"cat \"/tmp/harness/sources/23_25_16_PCW_Cleaning_Flushing_and_Passivation_Rev3.txt\""}
+[  0:11] exec_start cat "/tmp/harness/sources/23_25_16_PCW_Cleaning_Flushing_and_Passivation_Rev3.txt"
+[  0:11] exec_end   exit 0 SECTION 23 25 16 - PROCESS COOLING WATER CLEANING, FLUSHING AND PASSIVATION Tull Creek Data Hall - Issued for Construction, Rev 3, 2026-07-14 1.1 SUMMARY This Section covers pre-operational cleaning, flushing, chemical cleaning, pass
+[  0:14] usage      in=17282 cached=12032 out=261
+[  0:14] log        bash {"command":"cd /tmp/harness/sources && grep -n \"eta\" 23_25_16_PCW_Cleaning_Flushing_and_Passivation_Rev3.txt | head -20; echo ===; sed -n '/3.6 RINSE/,/3.7 DISCHARGE/p' 23_25_16_PCW_Cleaning_Flu
+[  0:14] exec_start cd /tmp/harness/sources && grep -n "eta" 23_25_16_PCW_Cleaning_Flushing_and_Passivation_Rev3.txt | head -20; echo ===; sed -n '/3.6 RINSE/,/3.7 DISCHARGE/p' 23_25_16_PCW_Cleaning_Flushing_and_Passivation_Rev3.txt
+[  0:14] exec_end   exit 0 47:Clean each circuit with the cleaning product scheduled for its metallurgy in VD-06, at the application rate stated there, referred to the SYSTEM volume of the circuit (pipework plus the hold-up of every component of the circuit, w
+[  0:14] log        bash {"command":"cd /tmp/harness/sources && for f in 01_91_13*.txt 23_21_16*.txt 22_11_23*.txt SW-01*.txt SI-04*.txt SI-05*.txt RFI-*.txt; do echo \"=========== $f\"; cat \"$f\"; done"}
+[  0:14] exec_start cd /tmp/harness/sources && for f in 01_91_13*.txt 23_21_16*.txt 22_11_23*.txt SW-01*.txt SI-04*.txt SI-05*.txt RFI-*.txt; do echo "=========== $f"; cat "$f"; done
+[  0:14] exec_end   exit 0 =========== 01_91_13_General_Commissioning_Requirements_excerpt.txt SECTION 01 91 13 - GENERAL COMMISSIONING REQUIREMENTS (EXCERPT) Tull Creek Data Hall - Issued for Construction, Rev 2, 2026-05-28 1.3 SUBMITTALS Prefunctional checkl
+[  0:17] usage      in=21152 cached=17280 out=333
+[  0:17] log        bash {"command":"cd /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind && python3 - <<'EOF'\nimport openpyxl, glob, os\nfor f in sorted(glob.glob('schedules/*.xlsx')+glob.glob('site/*.xlsx')+g
+[  0:17] exec_start cd /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind && python3 - <<'EOF' import openpyxl, glob, os for f in sorted(glob.glob('schedules/*.xlsx')+glob.glob('site/*.xlsx')+glob.glob('commissioning/*.xlsx')+glob.glob('vendor_dat
+[  0:18] exec_end   exit 0 ##### commissioning/CX-01_Turnover_Milestones_RevB.xlsx === SHEET Turnover Milestones (6x5) Milestone | Description | Day (from mobilisation) | Predecessor | Remarks TM-0 | Flush contractor mobilisation, temporary power energised | 0
+[  0:21] usage      in=26871 cached=21120 out=327
+[  0:21] log        bash {"command":"cd /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind && python3 - <<'EOF'\nimport fitz, glob, os\nfor f in sorted(glob.glob('site/*.pdf')+glob.glob('vendor_data/*.pdf')+glob.
+[  0:21] exec_start cd /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind && python3 - <<'EOF' import fitz, glob, os for f in sorted(glob.glob('site/*.pdf')+glob.glob('vendor_data/*.pdf')+glob.glob('commissioning/*.pdf')): d=fitz.open(f) out=[] fo
+[  0:22] exec_end   exit 0 warning: The `fitz` API is deprecated and will be removed in future. Use `import pymupdf` instead. ##### commissioning/TR-0412_Hydrostatic_Pressure_Chart.pdf pages 1 chars 15 ##### commissioning/TR-0413_Hydrostatic_Pressure_Chart.pdf
+[  0:30] usage      in=27991 cached=26752 out=786
+[  0:30] log        bash {"command":"cd /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind && which tesseract pdftotext ocrmypdf gs 2>/dev/null; python3 - <<'EOF'\nimport pymupdf\nfor f in ['site/SW-02_Municipal_
+[  0:30] exec_start cd /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind && which tesseract pdftotext ocrmypdf gs 2>/dev/null; python3 - <<'EOF' import pymupdf for f in ['site/SW-02_Municipal_Water_Analysis_Lab_Report.pdf','site/SW-03_Sanitary_Se
+[  0:31] exec_end   exit 0 /usr/bin/pdftotext ##### site/SW-02_Municipal_Water_Analysis_Lab_Report.pdf Rect(0.0, 0.0, 612.0, 792.0) images: 1 [{'type': 1, 'number': 0, 'bbox': (0.0, 0.0, 612.0, 792.0), 'width': 1700, 'height': 2200, 'ext': 'jpeg', 'colorspace'
+[  0:31] log        bash {"command":"cd /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind && cat /tmp/harness/sources/VD-01*.txt /tmp/harness/sources/VD-02*.txt /tmp/harness/sources/VD-05*.txt /tmp/harness/sourc
+[  0:31] exec_start cd /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind && cat /tmp/harness/sources/VD-01*.txt /tmp/harness/sources/VD-02*.txt /tmp/harness/sources/VD-05*.txt /tmp/harness/sources/VD-03*.txt
+[  0:31] exec_end   exit 0 --- page 1 --- VD-01 HYDROCLEAN FS-600 TEMPORARY FLUSHING SKID - TECHNICAL DATA HYDROCLEAN SYSTEMS - TEMPORARY FLUSHING SKID FS-600 PERFORMANCE - HEAD versus FLOW (single unit, at rated speed) Flow (gpm) Total head developed (ft w.c.
+[  0:44] usage      in=31163 cached=27904 out=1385
+[  0:44] log        bash {"command":"ls /usr/bin | grep -i -E \"tess|ocr|convert|magick|ghost\" ; python3 -c \"import pytesseract\" 2>&1|tail -1; python3 -c \"import easyocr\" 2>&1|tail -1; python3 -c \"import PIL; print(PIL.
+[  0:44] exec_start ls /usr/bin | grep -i -E "tess|ocr|convert|magick|ghost" ; python3 -c "import pytesseract" 2>&1|tail -1; python3 -c "import easyocr" 2>&1|tail -1; python3 -c "import PIL; print(PIL.__version__)"; strings /filesystem/final_batch4__mechanical
+[  0:44] exec_end   exit 0 ModuleNotFoundError: No module named 'pytesseract' ModuleNotFoundError: No module named 'easyocr' 12.3.0 /usr/bin/bash: line 1: strings: command not found
+[  0:44] log        bash {"command":"cd /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind && python3 - <<'EOF'\nimport ezdxf, glob, os\nfor f in sorted(glob.glob('drawings/*.dxf')):\n doc=ezdxf.readfile(f)\n
+[  0:44] exec_start cd /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind && python3 - <<'EOF' import ezdxf, glob, os for f in sorted(glob.glob('drawings/*.dxf')): doc=ezdxf.readfile(f) msp=doc.modelspace() out=[] for e in msp: t=e.dxftype() if t 
+[  0:45] exec_end   exit 0 ##### drawings/C-101_Site_Logistics_and_Laydown_RevB.dxf 21 ##### drawings/E-701_Temporary_Power_Single_Line_RevB.dxf 18 ##### drawings/M-ISO-201_PCW_Isometric_RevC.dxf 14 ##### drawings/M-ISO-202_PCW_Isometric_RevC.dxf 14 ##### draw
+[  0:48] usage      in=34463 cached=31104 out=145
+[  0:48] log        bash {"command":"cd /tmp/harness/sources && for f in DXF_M-PID-101*.txt DXF_M-PID-102*.txt DXF_M-PID-104*.txt DXF_E-701*.txt; do echo \"======== $f\"; cat $f; done"}
+[  0:48] exec_start cd /tmp/harness/sources && for f in DXF_M-PID-101*.txt DXF_M-PID-102*.txt DXF_M-PID-104*.txt DXF_E-701*.txt; do echo "======== $f"; cat $f; done
+[  0:48] exec_end   exit 0 ======== DXF_M-PID-101_Pcw_Primary_Loop_And_Fan-Wall_Branch_RevC.txt LWPOLYLINE [(np.float64(20.0), np.float64(-40.0)), (np.float64(320.0), np.float64(-40.0))] TEXT: TO/FROM PCW PRIMARY DISTRIBUTION (SEE M-PID-101) LWPOLYLINE [(np.fl
+[  0:52] usage      in=40451 cached=34432 out=425
+[  0:52] log        cost: spent $0.009 of $2.00; tokens in 223,166 (cached 183,552), out 4,429; 52 s elapsed
+[  0:52] log        bash {"command":"cd /tmp/harness/sources && cat DXF_M-PID-103_Pcw_Cdu_Distribution_RevC.txt | grep -E \"TEXT|CIRCLE\" "}
+[  0:52] exec_start cd /tmp/harness/sources && cat DXF_M-PID-103_Pcw_Cdu_Distribution_RevC.txt | grep -E "TEXT|CIRCLE"
+[  0:52] exec_end   exit 0 TEXT: TO/FROM PCW PRIMARY DISTRIBUTION (SEE M-PID-101) TEXT: 6"-PCW-4021-CS TEXT: 6"-PCW-4022-CS TEXT: 4"-PCW-4023-CS (x2) TEXT: 3"-PCW-4024-CU (x4) TEXT: CDU-301 TEXT: CP-311 TEXT: PCW CDU DISTRIBUTION NORTH CIRCLE: TEXT: TI-C4-01 C
+[  0:52] log        bash {"command":"cd /tmp/harness/sources && for f in DXF_M-ISO-201*.txt DXF_M-ISO-202*.txt DXF_M-ISO-203*.txt DXF_M-ISO-204*.txt DXF_C-101*.txt; do echo \"=== $f\"; cat $f; done"}
+[  0:52] exec_start cd /tmp/harness/sources && for f in DXF_M-ISO-201*.txt DXF_M-ISO-202*.txt DXF_M-ISO-203*.txt DXF_M-ISO-204*.txt DXF_C-101*.txt; do echo "=== $f"; cat $f; done
+[  0:52] exec_end   exit 0 === DXF_M-ISO-201_PCW_Isometric_RevC.txt LWPOLYLINE [(np.float64(0.0), np.float64(0.0)), (np.float64(40.0), np.float64(0.0)), (np.float64(60.0), np.float64(15.6)), (np.float64(110.0), np.float64(15.6))] TEXT: C1 PCW PRIMARY HEADER AN
+[  0:58] usage      in=44133 cached=40448 out=647
+[  0:58] log        bash {"command":"cd /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind && python3 - <<'EOF'\nimport pymupdf, os\nfor f in ['standards/UFC_3-230-13_Industrial_Water_Treatment_Operation_and_Main
+[  0:58] exec_start cd /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind && python3 - <<'EOF' import pymupdf, os for f in ['standards/UFC_3-230-13_Industrial_Water_Treatment_Operation_and_Maintenance_2023.pdf','standards/DOE-HDBK-1012-3-92_Fluid_
+[  0:59] exec_end   exit 0 UFC_3-230-13_Industrial_Water_Treatment_Operation_and_Maintenance_2023 276 524326 DOE-HDBK-1012-3-92_Fluid_Flow_Volume_3 82 107091 UFC_3-240-13FN_Industrial_Water_Treatment_2005_CANCELLED 262 593099 1105:Summary of Foulant Control Me
+[  1:03] usage      in=45207 cached=44032 out=261
+[  1:03] log        bash {"command":"cd /tmp/harness/sources && sed -n '6855,6935p' UFC_3-230-13*.txt; echo \"=====DISPERSANT\"; sed -n '8255,8300p' UFC_3-230-13*.txt"}
+[  1:03] exec_start cd /tmp/harness/sources && sed -n '6855,6935p' UFC_3-230-13*.txt; echo "=====DISPERSANT"; sed -n '8255,8300p' UFC_3-230-13*.txt
+[  1:03] exec_end   exit 0 hardness < 500 ppm, and silica < 100 ppm. Silica 1. Maintain water chemistry with silica < 150 ppm. 2. Solubilize with silica-specific polymer. --- page 144 --- UFC 3-230-13 1 March 2023 122 5-3.6 Cooling Water Fouling. The term “fou
+[  1:03] log        bash {"command":"cd /tmp/harness/sources && grep -n -i -E \"passivat|molybdate|polysilicate|nitrite|azole|tolyltriazole|bacteria|rinse\" UFC_3-230-13*.txt | head -80"}
+[  1:03] exec_start cd /tmp/harness/sources && grep -n -i -E "passivat|molybdate|polysilicate|nitrite|azole|tolyltriazole|bacteria|rinse" UFC_3-230-13*.txt | head -80
+[  1:03] exec_end   exit 0 415:Bacteria.............................................................................................. 123 423:Bacterial Control. ............................................................................... 129 808:BORAX (SEE 
+[  1:07] usage      in=48358 cached=45184 out=285
+[  1:07] log        bash {"command":"cd /tmp/harness/sources && sed -n '7500,7535p' UFC_3-230-13*.txt; echo \"======7850-8060\"; sed -n '7860,8060p' UFC_3-230-13*.txt"}
+[  1:07] exec_start cd /tmp/harness/sources && sed -n '7500,7535p' UFC_3-230-13*.txt; echo "======7850-8060"; sed -n '7860,8060p' UFC_3-230-13*.txt
+[  1:07] exec_end   exit 0 more effective biocides for algae is terbutylazine, a triazine product (see Table 5-7). 5-4.6 Bacterial Control. Accepted industry practice for bacterial control is the use of oxidizing and non-oxidizing biocides that are specific fo
+[  1:07] log        bash {"command":"cd /tmp/harness/sources && grep -n -i -E \"closed (loop|system|circuit)|closed-loop|closed chilled|chilled water|hot water|glycol\" UFC_3-230-13*.txt | head -60"}
+[  1:07] exec_start cd /tmp/harness/sources && grep -n -i -E "closed (loop|system|circuit)|closed-loop|closed chilled|chilled water|hot water|glycol" UFC_3-230-13*.txt | head -60
+[  1:07] exec_end   exit 0 472:Hot Water Heating Systems. .............................................................. 149 474:Closed Chilled Water Systems, Brine Systems, and Glycol Systems.151 482:Combined Hot and Chilled Water Systems. ...................
+[  1:10] usage      in=51909 cached=48256 out=198
+[  1:10] log        bash {"command":"cd /tmp/harness/sources && sed -n '8589,8990p' UFC_3-230-13*.txt"}
+[  1:10] exec_start cd /tmp/harness/sources && sed -n '8589,8990p' UFC_3-230-13*.txt
+[  1:10] exec_end   exit 0 Closed Chilled Water Systems, Brine Systems, and Glycol Systems. Closed chilled water systems, brine systems, and glycol systems supply cold or chilled water for cooling processes and air conditioning. They are water systems designed
+[  1:14] usage      in=57345 cached=51840 out=347
+[  1:14] log        bash {"command":"cd /tmp/harness/sources && grep -n -i -E \"rinse|circulat|passivat|film.form|preoperational|pre-operational|clean\" UFC_3-230-13*.txt | sed -n '1,120p'"}
+[  1:14] exec_start cd /tmp/harness/sources && grep -n -i -E "rinse|circulat|passivat|film.form|preoperational|pre-operational|clean" UFC_3-230-13*.txt | sed -n '1,120p'
+[  1:15] exec_end   exit 0 377:Open Recirculating Cooling Water Systems. ....................................... 97 532:CIRCULATING WATER SYSTEMS. ..................................................... 170 638:CHAPTER 10 CHEMICAL CLEANING OF WATER SYSTEMS .....
+[  1:19] usage      in=59935 cached=57344 out=348
+[  1:19] log        bash {"command":"cd /tmp/harness/sources && sed -n '8320,8480p' UFC_3-230-13*.txt"}
+[  1:19] exec_start cd /tmp/harness/sources && sed -n '8320,8480p' UFC_3-230-13*.txt
+[  1:19] exec_end   exit 0 heat exchange equipment. For a new cooling tower system, it is important to make sure that the equipment that contacts the cooling water is clean and properly protected from initial corrosion. Also, disinfection is needed to eliminat
+[  1:49] usage      in=62056 cached=59904 out=3258
+[  1:49] log        bash {"command":"cd /tmp/harness && mkdir -p img && python3 - <<'EOF'\nimport pymupdf, numpy as np\nfrom PIL import Image\nimport io\nfor tag,f in [('SW02','/filesystem/final_batch4__mechanical_task5_pcw_f
+[  1:49] exec_start cd /tmp/harness && mkdir -p img && python3 - <<'EOF' import pymupdf, numpy as np from PIL import Image import io for tag,f in [('SW02','/filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind/site/SW-02_Municipal_Water_Analysis_Lab_
+[  1:50] exec_end   exit 0 SW02 (1700, 2200) 235.80909385026737 104501 bands 29 [(90, 103), (113, 145), (161, 191), (225, 252), (264, 295), (322, 351), (363, 393), (403, 436), (443, 466), (501, 524), (541, 569), (581, 611), (621, 651), (660, 690), (700, 730), 
+[  2:01] usage      in=66035 cached=61952 out=967
+[  2:01] log        bash {"command":"cd /tmp/harness && python3 - <<'EOF'\nimport numpy as np\nfrom PIL import Image\na=np.array(Image.open('/tmp/harness/img/SW02.png'))<128\ndef show(b, w=250, rs=2):\n r0,r1=b\n band=a
+[  2:01] exec_start cd /tmp/harness && python3 - <<'EOF' import numpy as np from PIL import Image a=np.array(Image.open('/tmp/harness/img/SW02.png'))<128 def show(b, w=250, rs=2): r0,r1=b band=a[r0:r1] cols=np.where(band.any(axis=0))[0] c0,c1=cols.min(),cols.m
+[  2:02] exec_end   exit 0 --- band rows 90-103 cols 107-1608 #####################################################################################################################################################################################.................
+[  2:13] usage      in=68491 cached=65920 out=1293
+[  2:13] log        bash {"command":"cd /tmp/harness && cat > ocr.py <<'EOF'\nimport numpy as np, sys\nfrom PIL import Image\n\ndef load(tag):\n return np.array(Image.open(f'/tmp/harness/img/{tag}.png'))<128\n\ndef bands(a
+[  2:13] exec_start cd /tmp/harness && cat > ocr.py <<'EOF' import numpy as np, sys from PIL import Image def load(tag): return np.array(Image.open(f'/tmp/harness/img/{tag}.png'))<128 def bands(a, minink=3): rows=a.sum(axis=1); out=[]; inb=False for i,v in enu
+[  2:14] exec_end   exit 0 nclusters 236 #0: ................ ##.............. ###............. ####............ ..###........... ...####......... .....###........ ......###....... .......###...... ........###..... .........####... ...........###.. ...........
+[  2:23] usage      in=70376 cached=68480 out=840
+[  2:23] log        cost: spent $0.020 of $2.00; tokens in 797,011 (cached 726,912), out 12,873; 143 s elapsed
+[  2:23] log        bash {"command":"ls /usr/share/fonts/truetype/*/ 2>/dev/null | head -40; python3 -c \"\nimport matplotlib, glob, os\np=os.path.join(os.path.dirname(matplotlib.__file__),'mpl-data','fonts','ttf')\nprint(sor
+[  2:23] exec_start ls /usr/share/fonts/truetype/*/ 2>/dev/null | head -40; python3 -c " import matplotlib, glob, os p=os.path.join(os.path.dirname(matplotlib.__file__),'mpl-data','fonts','ttf') print(sorted(os.listdir(p)))"
+[  2:24] exec_end   exit 0 DejaVuSans-Bold.ttf DejaVuSans.ttf DejaVuSansMono-Bold.ttf DejaVuSansMono-BoldOblique.ttf DejaVuSansMono-Oblique.ttf DejaVuSansMono.ttf DejaVuSerif-Bold.ttf DejaVuSerif.ttf ['DejaVuSans-Bold.ttf', 'DejaVuSans-BoldOblique.ttf', 'DejaV
+[  2:34] usage      in=71760 cached=70272 out=1314
+[  2:34] log        bash {"command":"cd /tmp/harness && cat > ocr2.py <<'EOF'\nimport numpy as np, sys, json\nfrom PIL import Image\n\ndef load(tag):\n return np.array(Image.open(f'/tmp/harness/img/{tag}.png'))<128\n\ndef
+[  2:34] exec_start cd /tmp/harness && cat > ocr2.py <<'EOF' import numpy as np, sys, json from PIL import Image def load(tag): return np.array(Image.open(f'/tmp/harness/img/{tag}.png'))<128 def bands(a): rows=a.sum(axis=1); out=[]; inb=False for i,v in enumer
+[  2:35] exec_end   exit 0 nclusters 59 #0 n=61: ............ ............ ............ ............ ............ ............ ............ ............ ............ ............ ............ ............ #1 n=2: ............ ####....#### ####....#### #####...
+[  2:38] usage      in=73383 cached=71680 out=227
+[  2:38] log        bash {"command":"cd /tmp/harness && python3 ocr2.py SW02 0.18 > SW02_ocr.txt 2>&1; sed -n '1,400p' SW02_ocr.txt"}
+[  2:38] exec_start cd /tmp/harness && python3 ocr2.py SW02 0.18 > SW02_ocr.txt 2>&1; sed -n '1,400p' SW02_ocr.txt
+[  2:39] exec_end   exit 0 nclusters 59 #0 n=61: ............ ............ ............ ............ ............ ............ ............ ............ ............ ............ ............ ............ #1 n=2: ............ ####....#### ####....#### #####...
+[  2:54] usage      in=75083 cached=73344 out=1914
+[  2:54] log        bash {"command":"cd /tmp/harness && cat > hocr.py <<'EOF'\nimport numpy as np, sys, json\nfrom PIL import Image\nimport pymupdf\nfrom reportlab.pdfgen import canvas\nfrom reportlab.lib.pagesizes import let
+[  2:54] exec_start cd /tmp/harness && cat > hocr.py <<'EOF' import numpy as np, sys, json from PIL import Image import pymupdf from reportlab.pdfgen import canvas from reportlab.lib.pagesizes import letter import io CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh
+[  2:55] exec_end   exit 0 0 I 1 j jjjjjWj hWjjjh WjWjTjjWj jWjjjWWjjjjA V 2 jj jWjj jjWWj jj WjQjhAjA 3 jjjjjjTj Yjjjh TjTjTjjTj jTjjjVjjjjA 4 AjjjQijVjj jQ TjAicAiA Kjj AjVAAAIIA 5 NjjjjjE WFjj Njjji AAjA jAjjQ NjjjjWj NjjjjWjjjj 6 AWTKjjY eFDjjjHAj AFeejc A
+[  3:12] usage      in=77608 cached=75008 out=1907
+[  3:12] log        bash {"command":"cd /tmp/harness && cat > hocr2.py <<'EOF'\nimport numpy as np, sys\nfrom PIL import Image, ImageFont, ImageDraw\n\nCH=\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:;()
+[  3:12] exec_start cd /tmp/harness && cat > hocr2.py <<'EOF' import numpy as np, sys from PIL import Image, ImageFont, ImageDraw CH="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:;()/%+-=<>$#'\"&*_" FD='/usr/local/lib/python3.12/site-packag
+[  3:13] exec_end   exit 0 0 : 1 M E R ' o 'A " vA ' ' EY A "A '_ ' cA ' 'A . o .ATo . ' E s - 2 c E .T ' F ' cAT E o F A " A LYs ' s 3 M E R ' o 'AN =L L EY ANAL_' cA' LA. o R=o R ' E s 4 CeHifi c a te of An a I ys i s N o . 2 6- 1 1 844 0 5 C I i e nt : Tu I
+[  3:27] usage      in=80271 cached=77568 out=1444
+[  3:27] log        bash {"command":"cd /tmp/harness && python3 hocr2.py SW03b 30"}
+[  3:27] exec_start cd /tmp/harness && python3 hocr2.py SW03b 30
+[  3:28] exec_end   exit 0 0 : 1 T U ' ' c a E E . . E c ' o " A ' w=E a . E c LA" =' o " A UT" o . '_ - 2 o ' s c "A . c E A "T" o . ' zAT ' o " . Ev ' s ' o " . 3 TU '' c .E E . .E c ' o "A' wATE a .E c 'A"=' o " AuT" o .'_ 4 I n d u stri a I Wa steWate r D 
+[  3:28] log        bash {"command":"cd /tmp/harness && python3 - <<'EOF'\nimport pymupdf, io\nfrom PIL import Image\nfor tag,f in [('TR0412','TR-0412_Hydrostatic_Pressure_Chart.pdf'),('TR0415','TR-0415_Hydrostatic_Pressure_C
+[  3:28] exec_start cd /tmp/harness && python3 - <<'EOF' import pymupdf, io from PIL import Image for tag,f in [('TR0412','TR-0412_Hydrostatic_Pressure_Chart.pdf'),('TR0415','TR-0415_Hydrostatic_Pressure_Chart.pdf')]: d=pymupdf.open('/filesystem/final_batch4__
+[  3:30] exec_end   exit 0 TR0412 (1700, 2200) TR0415 (1700, 2200) 0 : 1 P . E s s o . E . E c o . o E . c "A .T T .- o 4 1 z 2 P . E s s U .E . E c o . o E . c "A.T T.-o4 1 2 3 C i rc u it I i m its : Ti -C 1 - 0 1 / Ti -c 1 _ 0 2 4 Test d ate : 2 0 2 6_ 0 6-
+[  3:35] usage      in=82956 cached=80256 out=511
+[  3:35] log        bash {"command":"cd /tmp/harness && python3 hocr2.py SW03 30"}
+[  3:35] exec_start cd /tmp/harness && python3 hocr2.py SW03 30
+[  3:36] exec_end   exit 0 0 : 1 T " ' ' c . E E . . E c ' o " A ' w= E . . E c 'A " = ' o " A oT " o . 'TY - 2 o ' s c " A .c E A UT " o . ' z= ' o " 3 Tu L L c .E 6 X .E c ' o NAL w=E . RE c 'A"=' o " AuT" o a'_ 4 I n d u st ri a I W a stew ate r D i s c h a
+[  3:36] log        bash {"command":"cd /tmp/harness && python3 - <<'EOF'\nimport pymupdf, io\nfrom PIL import Image\nfor tag,f in [('TR0413','TR-0413_Hydrostatic_Pressure_Chart.pdf'),('TR0419','TR-0419_Hydrostatic_Pressure_C
+[  3:36] exec_start cd /tmp/harness && python3 - <<'EOF' import pymupdf, io from PIL import Image for tag,f in [('TR0413','TR-0413_Hydrostatic_Pressure_Chart.pdf'),('TR0419','TR-0419_Hydrostatic_Pressure_Chart.pdf')]: d=pymupdf.open('/filesystem/final_batch4__
+[  3:38] exec_end   exit 0 0 : 1 P . E s s o . E . E c o . o E . c "A .T T .- o 4 1 s 2 P . E s s U .E . E c o . o E . c "A.T T.-o4 1 s 3 C i rc u it I i m its : Ti -C 2 - 0 1 / Ti -c 2 _ 0 2 4 Test d ate : 2 0 2 6_ 0 6- 2 3 5 Test m ed i u m : w ate r 6 P res
+[  4:30] usage      in=85019 cached=82944 out=6302
+[  4:30] log        bash {"command":"cd /tmp/harness && python3 - <<'EOF'\nimport math, json\nG=32.174\n# M-601 lines\nL={\n1041:(11.938,1830,1,260,0.00015),1042:(11.938,1620,1,220,0.00015),1043:(6.065,480,4,210,0.00015),1044
+[  4:30] exec_start cd /tmp/harness && python3 - <<'EOF' import math, json G=32.174 # M-601 lines L={ 1041:(11.938,1830,1,260,0.00015),1042:(11.938,1620,1,220,0.00015),1043:(6.065,480,4,210,0.00015),1044:(6.065,440,4,190,0.00015), 2011:(7.981,900,1,240,0.00015
+[  4:30] exec_end   exit 0 C1 {'Vf': 32983.4, 'Vs': 32983.4, 'lift': 26, 'q328': 1181.4, 'gov328': 1043, 'qmin': 720.4, 'govmin': 1043, 'vproj': 2.0} C2 {'Vf': 5596.0, 'Vs': 7946.0, 'lift': 22, 'q328': 511.4, 'gov328': 2011, 'qmin': 623.7, 'govmin': 2011, 'vpr
+[  4:58] usage      in=91925 cached=84992 out=3087
+[  4:58] log        bash {"command":"cd /tmp/harness && cat > hyd.py <<'EOF'\nimport math, json\nG=32.174; NU=1.08e-5; RHO=62.30\ndef area(d): return math.pi/4*(d/12)**2\ndef colebrook(Re,e,D):\n if Re<2000: return 64/Re\n
+[  4:58] exec_start cd /tmp/harness && cat > hyd.py <<'EOF' import math, json G=32.174; NU=1.08e-5; RHO=62.30 def area(d): return math.pi/4*(d/12)**2 def colebrook(Re,e,D): if Re<2000: return 64/Re f=0.02 for _ in range(60): f=1/(-2*math.log10(e/D/3.7+2.51/(Re
+[  4:58] exec_end   exit 0 C1 ['FS1200'] {'skids': ['FS1200'], 'avail': 119.6, 'req': 90.9, 'ok': True, 'margin': 0.24, 'kw': 75} C1 ['FS600'] {'skids': ['FS600'], 'avail': -1, 'req': 266.6, 'ok': False, 'margin': None, 'kw': 30} C1 ['FS600', 'FS600'] {'skids'
+[  5:28] usage      in=96201 cached=91904 out=3364
+[  5:28] log        bash {"command":"cd /tmp/harness && for t in SW02 SW03 SW03b TR0412 TR0413 TR0415 TR0419; do :; done\npython3 - <<'EOF'\nimport subprocess\nm={'SW02':'SW-02_Municipal_Water_Analysis_Lab_Report','SW03':'SW-
+[  5:28] exec_start cd /tmp/harness && for t in SW02 SW03 SW03b TR0412 TR0413 TR0415 TR0419; do :; done python3 - <<'EOF' import subprocess m={'SW02':'SW-02_Municipal_Water_Analysis_Lab_Report','SW03':'SW-03_Sanitary_Sewer_Discharge_Authorization','SW03b':'SW-
+[  5:34] exec_end   exit 0 SW-02_Municipal_Water_Analysis_Lab_Report ok SW-03_Sanitary_Sewer_Discharge_Authorization ok SW-03_Sanitary_Sewer_Discharge_Authorization_RevB ok TR-0412_Hydrostatic_Pressure_Chart ok TR-0413_Hydrostatic_Pressure_Chart ok TR-0415_Hyd
+[  7:01] usage      in=99706 cached=96128 out=10569
+[  7:01] log        cost: spent $0.046 of $2.00; tokens in 1,630,923 (cached 1,531,008), out 43,512; 422 s elapsed
+[  7:01] log        write_file {"path":"/tmp/harness/notes.md","content":"# ORIENT notes — Tull Creek PCW cleaning/flushing/passivation turnover package\n\nTask root: `/filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind
+[  7:02] write_end  /tmp/harness/notes.md (31087 B)
+[  7:15] usage      in=110321 cached=99584 out=1558
+[  7:15] log        bash {"command":"cd /tmp/harness && python3 - <<'EOF'\nexec(open('hyd.py').read().split('res={}')[0])\ndef req_head2(c,Q,skids,branch=False):\n lines,comps,lift,vp=circ[c]; h=lift\n for ln in lines:\
+[  7:15] exec_start cd /tmp/harness && python3 - <<'EOF' exec(open('hyd.py').read().split('res={}')[0]) def req_head2(c,Q,skids,branch=False): lines,comps,lift,vp=circ[c]; h=lift for ln in lines: d,Lg,k,ld,e=L[ln] if k==1: Ltot=Lg+ld*d/12 v,Re,f,hl=friction(Q,
+[  7:15] exec_end   exit 0 C1 Q= 1181.4 skids=['FS1200'] avail= 119.6 req_literal= 84.7 req_with_branches= 90.9 margin_lit=0.292 margin_cons=0.240 kw=75 C2 Q= 623.7 skids=['FS1200'] avail= 185.7 req_literal= 46.9 req_with_branches= 62.1 margin_lit=0.747 margin
+[  7:27] usage      in=112575 cached=110208 out=1504
+[  7:27] log        bash {"command":"cd /tmp/harness && python3 - <<'EOF'\np='/tmp/harness/notes.md'\ns=open(p).read()\nold=\"\"\"| cir | skids | Q gpm | Q/skid | head avail | head req | margin | kW |\n|---|---|---|---|---|--
+[  7:27] exec_start cd /tmp/harness && python3 - <<'EOF' p='/tmp/harness/notes.md' s=open(p).read() old="""| c
+[... 490162 bytes clipped ...]
+v,json,math,collections D='/tmp/harness/verify/sub/' sch=list(csv.DictReader(open(D+'schedule.csv'))) # water per day (pro-rata) day=collections.defaultdict(float) for a in sch: s,f=float(a['
+[162:02] exec_end   exit 0 day draw alloc trucked exceed92k? 0 24172.9 62000 0 1 24273.2 62000 0 2 45396.6 31000 14396.6 3 32149.1 31000 1149.1 4 77752.5 62000 15752.5 5 78049.5 62000 16049.5 6 12727.4 0 12727.4 7 86016.9 62000 24016.9 8 86422.5 62000 24422.5 
+[162:10] usage      in=95781 cached=92800 out=765
+[162:10] log        bash {"command":"cd /tmp/harness/verify/sub && python3 -c \"\nimport json\nd=json.load(open('resources.json'))\nprint(list(d.keys()))\nprint(json.dumps(d['chemical_orders'],indent=0)[:2000])\nprint('COST',
+[162:10] exec_start cd /tmp/harness/verify/sub && python3 -c " import json d=json.load(open('resources.json')) print(list(d.keys())) print(json.dumps(d['chemical_orders'],indent=0)[:2000]) print('COST',json.dumps(d['cost'],indent=1)[:2000]) print('POWER',json.
+[162:11] exec_end   exit 0 ['skid_assignment', 'skid_days', 'water_profile', 'water_summary', 'discharge_profile', 'discharge_summary', 'power_check', 'chemical_orders', 'cost', 'schedule_summary'] [ { "product_id": "CL-100", "packages": 24, "lead_days": 10, "
+[162:17] usage      in=98673 cached=95744 out=492
+[162:17] log        cost: spent $1.100 of $2.00; tokens in 52,070,990 (cached 49,824,896), out 1,022,805; 9737 s elapsed
+[162:17] log        bash {"command":"cd /tmp/harness/verify/sub && sed -n '200,240p' MOP.md"}
+[162:17] exec_start cd /tmp/harness/verify/sub && sed -n '200,240p' MOP.md
+[162:17] exec_end   exit 0 ### 2.11 Governing constraint and margin per circuit The five candidate constraints are evaluated for every circuit and each is expressed in every form the specification permits. The flushing duty is (head available - head required)/
+[162:35] usage      in=100760 cached=98560 out=1799
+[162:35] log        bash {"command":"cd /tmp/harness/verify/sub && python3 -c \"\nimport csv,re,math\nbad=['TBD','TBA','to be determined','to be advised','NaN','Inf','XXX','<fill in>']\nfiles=['flush_plan.csv','chemistry_plan
+[162:35] exec_start cd /tmp/harness/verify/sub && python3 -c " import csv,re,math bad=['TBD','TBA','to be determined','to be advised','NaN','Inf','XXX','<fill in>'] files=['flush_plan.csv','chemistry_plan.csv','acceptance_matrix.csv','schedule.csv'] num={'flus
+[162:35] exec_end   exit 0 flush_plan.csv 52 cols ok 13 of 13 chemistry_plan.csv 40 cols ok 5 of 5 acceptance_matrix.csv 72 cols ok 1 of 1 schedule.csv 100 cols ok 2 of 2 flush_plan.csv stages {'INITIAL_FLUSH', 'HYDRO', 'HOLD', 'PASSIVATE', 'DRAIN_RINSE', 'FIN
+[162:37] usage      in=102798 cached=100736 out=140
+[162:37] log        bash {"command":"cd /tmp/harness/sources && cat 23_21_16*.txt; echo \"=== SW-02\"; cat SW-02_Municipal_Water_Analysis_Lab_Report.txt; echo \"=== CX-02?\"; ls | grep -i cx"}
+[162:37] exec_start cd /tmp/harness/sources && cat 23_21_16*.txt; echo "=== SW-02"; cat SW-02_Municipal_Water_Analysis_Lab_Report.txt; echo "=== CX-02?"; ls | grep -i cx
+[162:37] exec_end   exit 0 SECTION 23 21 16 - HYDRONIC PIPING (EXCERPT) Tull Creek Data Hall - Issued for Construction, Rev 3, 2026-07-14 2.1 PIPE MATERIALS Carbon steel: ASTM A53 Grade B, Schedule 40, seamless, for sizes 2 in. and larger. Galvanized steel: AS
+[162:40] usage      in=104169 cached=102784 out=277
+[162:40] log        bash {"command":"ls -la /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind/commissioning/ /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind/site/; python3 -c \"\nimport openpyxl\
+[162:40] exec_start ls -la /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind/commissioning/ /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind/site/; python3 -c " import openpyxl wb=openpyxl.load_workbook('/filesystem/final_batch4__m
+[162:41] exec_end   exit 1 /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind/commissioning/: total 416 drwxr-xr-x 2 root root 4096 Dec 7 02:47 . drwxr-xr-x 1 root root 4096 Dec 7 02:47 .. -rw-r--r-- 1 root root 5987 Dec 7 02:50 CX-01_Turnover_Mil
+[162:43] usage      in=105387 cached=104064 out=100
+[162:43] log        bash {"command":"cat /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind/commissioning/CX-02_Hydrostatic_Test_Record_partial.csv; echo ===; cd /tmp/harness/sources && cat TR-0412*.txt | head -3
+[162:43] exec_start cat /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind/commissioning/CX-02_Hydrostatic_Test_Record_partial.csv; echo ===; cd /tmp/harness/sources && cat TR-0412*.txt | head -30
+[162:43] exec_end   exit 0 circuit_tie_in,test_date,test_medium,test_pressure_psig,hold_minutes,result,witness,chart_record TI-C1-01 / TI-C1-02,2026-06-22,water,127.5,120,PASS,"R. Aldana, CxA",TR-0412 TI-C2-01 / TI-C2-02,2026-06-23,water,127.5,120,PASS,"R. Ald
+[162:48] usage      in=106163 cached=105344 out=477
+[162:48] log        bash {"command":"cd /tmp/harness/verify/sub && grep -n \"^#\\|^##\\|^###\" MOP.md | head -60; echo ===; grep -n -i \"hazcom\\|1910.1200\\|SDS\\|safety data\" MOP.md | head -20"}
+[162:48] exec_start cd /tmp/harness/verify/sub && grep -n "^#\|^##\|^###" MOP.md | head -60; echo ===; grep -n -i "hazcom\|1910.1200\|SDS\|safety data" MOP.md | head -20
+[162:49] exec_end   exit 0 1:# METHOD OF PROCEDURE - PCW CLEANING, FLUSHING AND PASSIVATION 10:## 1. Scope and documents 36:## 2. Design basis 38:### 2.1 Circuit definition and volumes 53:### 2.2 Hydraulics 87:### 2.3 Flushing velocity and initial flush 91:###
+[163:03] usage      in=107328 cached=106112 out=1517
+[163:03] log        bash {"command":"cd /tmp/harness/verify/sub && python3 -c \"\nimport csv,collections\nr=list(csv.DictReader(open('flush_plan.csv')))\nprint(collections.Counter((x['circuit_id'],x['protection']) for x in r)
+[163:03] exec_start cd /tmp/harness/verify/sub && python3 -c " import csv,collections r=list(csv.DictReader(open('flush_plan.csv'))) print(collections.Counter((x['circuit_id'],x['protection']) for x in r)) print(collections.Counter(x['turnover_method'] for x i
+[163:04] exec_end   exit 0 Counter({('C1', 'NO BYPASS; 40 mesh (380 um) skid strainer fitted'): 5, ('C2', 'BYPASS HX-201A; 40 mesh (380 um) skid strainer fitted'): 5, ('C3', 'BYPASS HX-201B; 40 mesh (380 um) skid strainer fitted'): 5, ('C4', 'BYPASS CDU-301, C
+[163:12] usage      in=110399 cached=107264 out=716
+[163:12] log        bash {"command":"sed -n '/Table 6-3/,+25p' /tmp/harness/sources/UFC_3-230-13*.txt | head -40; echo ===; grep -n \"6-2.2.2\\|6-2.2.3\\|6-2.2.4\" -A18 /tmp/harness/sources/UFC_3-230-13*.txt | sed -n '1,80p'"
+[163:12] exec_start sed -n '/Table 6-3/,+25p' /tmp/harness/sources/UFC_3-230-13*.txt | head -40; echo ===; grep -n "6-2.2.2\|6-2.2.3\|6-2.2.4" -A18 /tmp/harness/sources/UFC_3-230-13*.txt | sed -n '1,80p'
+[163:12] exec_end   exit 0 Table 6-3 Microbiological Control Guidelines for Closed Water Systems ...... 155 Table 7-1 Recommended Water Sample Frequency and Testing Requirements for Cooling Tower Systems ........................................................
+[163:17] usage      in=112523 cached=110336 out=347
+[163:17] log        bash {"command":"cd /tmp/harness/verify/sub && grep -n -i \"soften\\|SV-2\\|hardness\" MOP.md | head -20; echo ===; sed -n '238,262p' MOP.md"}
+[163:17] exec_start cd /tmp/harness/verify/sub && grep -n -i "soften\|SV-2\|hardness" MOP.md | head -20; echo ===; sed -n '238,262p' MOP.md
+[163:17] exec_end   exit 0 248:9. **Makeup hardness 288 ppm as CaCO3.** UFC 3-230-13 cl.6-2.1 and the programme paragraphs require softening above 250 ppm. SW-02 shows the construction meter supply is not softened. The softened outlet SV-2 on C-101 is used for
+[163:46] usage      in=115223 cached=112512 out=2983
+[163:46] log        bash {"command":"cd /tmp/harness/verify/sub && sed -n '185,200p' MOP.md; echo ===; python3 -c \"\nimport json\nd=json.load(open('resources.json'))\nprint(json.dumps(d['skid_days'],indent=0)[:600])\nprint(j
+[163:46] exec_start cd /tmp/harness/verify/sub && sed -n '185,200p' MOP.md; echo ===; python3 -c " import json d=json.load(open('resources.json')) print(json.dumps(d['skid_days'],indent=0)[:600]) print(json.dumps(d['schedule_summary'],indent=0)[:800]) print(js
+[163:46] exec_end   exit 0 ### 2.10 Cost The plan is priced on the basis of 23 25 16 cl.3.10: | Item | Basis | USD | |---|---|---| | Skid rental | one day rate per unit per calendar day held, apportioned by hours (cl.3.10 a) | 10,120.00 | | Commissioning crew 
+[164:24] usage      in=119112 cached=115200 out=4046
+[164:24] log        cost: spent $1.114 of $2.00; tokens in 53,154,852 (cached 50,887,808), out 1,035,207; 9864 s elapsed
+[164:24] log        bash {"command":"cd /tmp/harness/verify/sub && grep -o \"false\" resources.json | wc -l; grep -n '\"ok\": false' resources.json | head; echo ===; sed -n '53,90p' MOP.md"}
+[164:24] exec_start cd /tmp/harness/verify/sub && grep -o "false" resources.json | wc -l; grep -n '"ok": false' resources.json | head; echo ===; sed -n '53,90p' MOP.md
+[164:24] exec_end   exit 0 1 815: "ok": false, === ### 2.2 Hydraulics All hydraulic quantities are computed with the relations of DOE-HDBK-1012/3-92 using the project conventions of 23 25 16 cl.3.2: rho = 62.30 lbm/ft3, nu = 1.08e-5 ft2/s; Velocity v = Q_leg/A
+[164:34] usage      in=124632 cached=119040 out=1074
+[164:34] log        bash {"command":"cd /tmp/harness/verify/sub && python3 -c \"\nimport csv,collections\nr=list(csv.DictReader(open('schedule.csv')))\ntot=sum(float(x['finish_h'])-float(x['start_h']) for x in r if x['crew_id
+[164:34] exec_start cd /tmp/harness/verify/sub && python3 -c " import csv,collections r=list(csv.DictReader(open('schedule.csv'))) tot=sum(float(x['finish_h'])-float(x['start_h']) for x in r if x['crew_id']!='NONE') print('attended h total',round(tot,2)) byc=c
+[164:34] exec_end   exit 0 attended h total 228.94 Counter({'CREW-1': 178.1043, 'CREW-2': 50.8341}) lower bound crew shifts (ceil(tot/12)) 20.0 CREW-2 span 50.8 busy 50.8 idle 0.0 CREW-1 span 584.4 busy 178.1 idle 406.3
+[164:48] usage      in=125831 cached=124544 out=1448
+[164:48] log        bash {"command":"cd /tmp/harness/verify/sub && sed -n '158,172p' MOP.md"}
+[164:48] exec_start cd /tmp/harness/verify/sub && sed -n '158,172p' MOP.md
+[164:49] exec_end   exit 0 ### 2.7 Discharge All effluent is routed to the metered manhole MH-14 under discharge authorisation SW-03 Rev B, or removed by vacuum tanker at $168.00 per 1,000 gallons (RFI-031). The spent cleaning solution of C4, C5, C6 and C7 car
+[165:10] usage      in=128194 cached=125824 out=2767
+[165:10] log        bash {"command":"cat > /tmp/harness/verify/hard.py <<'EOF'\n# Independent recomputation of the HARD quantities from the source documents + submitted plan\nimport csv,math,json,collections\nD='/tmp/harness/
+[165:10] exec_start cat > /tmp/harness/verify/hard.py <<'EOF' # Independent recomputation of the HARD quantities from the source documents + submitted plan import csv,math,json,collections D='/tmp/harness/verify/sub/' exec(open('/tmp/harness/verify/v1.py').rea
+[165:10] exec_end   exit 0 Traceback (most recent call last): File "/tmp/harness/verify/hard.py", line 20, in <module> h,_=req_head(c,Q,sk); a=avail(sk,Q) ^^^^^^^^ NameError: name 'req_head' is not defined
+[165:13] usage      in=131062 cached=128128 out=219
+[165:13] log        bash {"command":"cd /tmp/harness/verify && sed -i \"s|exec(open('/tmp/harness/verify/v1.py').read().split('# volumes')\\[0\\])|exec(open('/tmp/harness/verify/v1.py').read().split(\\\"print('circ Vf\\\")[0]
+[165:13] exec_start cd /tmp/harness/verify && sed -i "s|exec(open('/tmp/harness/verify/v1.py').read().split('# volumes')\[0\])|exec(open('/tmp/harness/verify/v1.py').read().split(\"print('circ Vf\")[0])|" hard.py && python3 hard.py 2>&1 | tail -40
+[165:13] exec_end   exit 0 Traceback (most recent call last): File "/tmp/harness/verify/hard.py", line 20, in <module> h,_=req_head(c,Q,sk); a=avail(sk,Q) ^^^^^^^^ NameError: name 'req_head' is not defined
+[165:15] usage      in=131382 cached=130944 out=70
+[165:15] log        bash {"command":"cd /tmp/harness/verify && grep -n \"^print('circ Vf\\|^def req_head\\|^# volumes\" v1.py | head"}
+[165:15] exec_start cd /tmp/harness/verify && grep -n "^print('circ Vf\|^def req_head\|^# volumes" v1.py | head
+[165:15] exec_end   exit 0 73:# volumes 80:print('circ Vf Vs Qreq gov') 88:def req_head(c,Q,skid):
+[165:18] usage      in=131514 cached=131328 out=248
+[165:18] log        bash {"command":"cd /tmp/harness/verify && python3 - <<'EOF'\np='/tmp/harness/verify/hard.py'\ns=open(p).read()\nimport re\ns=re.sub(r\"exec\\(open\\('/tmp/harness/verify/v1.py'\\).*?\\)\\n\", \"exec(open(
+[165:18] exec_start cd /tmp/harness/verify && python3 - <<'EOF' p='/tmp/harness/verify/hard.py' s=open(p).read() import re s=re.sub(r"exec\(open\('/tmp/harness/verify/v1.py'\).*?\)\n", "exec(open('/tmp/harness/verify/v1.py').read())\n", s, count=1) open(p,'w')
+[165:18] exec_end   exit 0 Traceback (most recent call last): File "/tmp/harness/verify/hard.py", line 20, in <module> h,_=req_head(c,Q,sk); a=avail(sk,Q) ^^^^^^^^ NameError: name 'req_head' is not defined
+[165:20] usage      in=131863 cached=131456 out=51
+[165:20] log        bash {"command":"cd /tmp/harness/verify && head -6 hard.py"}
+[165:20] exec_start cd /tmp/harness/verify && head -6 hard.py
+[165:20] exec_end   exit 0 # Independent recomputation of the HARD quantities from the source documents + submitted plan import csv,math,json,collections D='/tmp/harness/verify/sub/' exec(open('/tmp/harness/verify/v1.py').read().split("print('circ Vf")[0]) # l
+[165:22] usage      in=132062 cached=131840 out=154
+[165:22] log        bash {"command":"cd /tmp/harness/verify && python3 - <<'EOF'\np='hard.py'\nL=open(p).read().split('\\n')\nL[3]=\"exec(open('/tmp/harness/verify/v1.py').read())\"\nopen(p,'w').write('\\n'.join(L))\nEOF\npyt
+[165:22] exec_start cd /tmp/harness/verify && python3 - <<'EOF' p='hard.py' L=open(p).read().split('\n') L[3]="exec(open('/tmp/harness/verify/v1.py').read())" open(p,'w').write('\n'.join(L)) EOF python3 /tmp/harness/verify/hard.py 2>&1 | tail -32
+[165:22] exec_end   exit 0 C4 Q 360.19 req1200 70.99 avail 200.79 | req600 98.92 avail6 154.1721108302406 [('static', 48), ('4021', 9.491), ('4022', 8.7), ('hose', 0.832), ('strainer', 3.964)] C5 Q 476.14 req1200 81.3 avail 194.61 | req600 129.87 avail6 134.89
+[165:34] usage      in=133401 cached=131968 out=1169
+[165:34] log        bash {"command":"cd /tmp/harness/verify/sub && sed -n '/^R-058/,/^R-069/p' constraint_register.csv | cut -c1-180"}
+[165:34] exec_start cd /tmp/harness/verify/sub && sed -n '/^R-058/,/^R-069/p' constraint_register.csv | cut -c1-180
+[165:34] exec_end   exit 0 R-058,RFI-031,Response,"Volume that cannot be sewered is removed by vacuum tanker at $168.00 per 1,000 gallons; tanker standing at yard pad only",$168.00/1000 gal,C4-C8 chemical cl R-058a,VD-06 Rev B,"Quotation Rev B, Lead Time colum
+[166:29] usage      in=135362 cached=133376 out=6448
+[166:29] log        cost: spent $1.128 of $2.00; tokens in 54,460,155 (cached 52,176,256), out 1,048,855; 9990 s elapsed
+[166:29] log        step ends (done): ## Issues 1. **`resources.json` power_check declares its own HARD failure for C7 — contradicts the plan.** In `resources.json` (power_check entry for C7, line 815 of the pretty-print) the record is `{"tie_in":"ROOF","panel
+[166:29] exec_start for p in /tmp/harness/verify/hard.py /tmp/harness/verify/hard.py /tmp/harness/verify/hard.py /tmp/harness/verify/hard.py /tmp/harness/verify/hard.py /tmp/harness/verify/hard.py /tmp/harness/verify/hard.py /tmp/harness/verify/hard.py /tmp/ha
+[166:30] exec_end   exit 1
+[166:30] exec_start test -s /tmp/harness/deliverables.txt || { echo NO_LIST; exit; }; while IFS= read -r p || [ -n "$p" ]; do case "$p" in '') ;; /*) [ -s "$p" ] || echo "$p";; *) echo "$p";; esac; done < /tmp/harness/deliverables.txt
+[166:30] exec_end   exit 0
+[166:30] log        hard checks: 0 broken or unregistered, 0 audit gaps
+[166:30] log        final check: verifier FAIL
+[166:30] log        === final check verifier report (1/1) === ## Issues 1. **`resources.json` power_check declares its own HARD failure for C7 — contradicts the plan.** In `resources.json` (power_check entry for C7, line 815 of the pretty-print) the record is 
+[166:30] exec_start tar -xzf /tmp/harness/best/snap.tgz -P && echo OK
+[166:30] exec_end   exit 0 OK
+[166:30] log        restored best snapshot: OK
+[166:30] exec_start test -s /tmp/harness/deliverables.txt || { echo NO_LIST; exit; }; while IFS= read -r p || [ -n "$p" ]; do case "$p" in '') ;; /*) [ -s "$p" ] || echo "$p";; *) echo "$p";; esac; done < /tmp/harness/deliverables.txt
+[166:30] exec_end   exit 0
+[166:30] read_end   /tmp/harness/notes.md (45957 B)
+[166:30] log        === notes (1/3) === # ORIENT notes — Tull Creek PCW cleaning/flushing/passivation turnover package Task root: `/filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind` Deliverable: `output/submission.zip` (7 member files, see below)
+[166:30] log        === notes (2/3) === rry minimum flushing velocity and governing segment; strainer mesh (40 mesh ≈ 380 µm) and removal at TM-4; chemical cleaning circulation time; rinse results (clarity, SS, conductivity, pH) vs makeup; passivation residual
+[166:30] log        === notes (3/3) === R-006 lists the per-circuit literal and branch-inclusive required heads; R-080 states the computed programme average rate $9.1623/1,000 gal with its metered/trucked split; R-085 gives the per-circuit stage durations; R-1
+[166:30] read_end   /tmp/harness/handover.md (None B) TaskError: could not read /tmp/harness/handover.md: no such file or directory
+[166:30] log        === handover (1/1) === (empty)
+[166:30] exec_start cat /tmp/harness/deliverables.txt; echo; echo '--- sizes (missing = not on disk)'; while IFS= read -r p || [ -n "$p" ]; do [ -z "$p" ] && continue; ls -l "$p" 2>/dev/null || echo "missing $p"; done < /tmp/harness/deliverables.txt; echo '---
+[166:30] exec_end   exit 0 /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind/output/submission.zip --- sizes (missing = not on disk) -rw-r--r-- 1 root root 31568 Dec 7 05:54 /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind/output/s
+[166:30] log        === deliverables and scratch files (1/1) === /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind/output/submission.zip --- sizes (missing = not on disk) -rw-r--r-- 1 root root 31568 Dec 7 05:54 /filesystem/final_batch4__mechanic
+[166:30] log        phase report: spent $1.128 of $2.00; tokens in 54,460,155 (cached 52,176,256), out 1,048,855; 9991 s elapsed
+[166:31] read_end   /tmp/harness/notes.md (45957 B)
+[166:31] read_end   /tmp/harness/handover.md (None B) TaskError: could not read /tmp/harness/handover.md: no such file or directory
+[166:35] usage      in=19870 cached=0 out=200
+[166:35] log        bash {"command":"cat /tmp/harness/notes.md 2>/dev/null | head -100; echo ===; cat /tmp/harness/deliverables.txt 2>/dev/null; echo ===; ls -la /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind
+[166:35] exec_start cat /tmp/harness/notes.md 2>/dev/null | head -100; echo ===; cat /tmp/harness/deliverables.txt 2>/dev/null; echo ===; ls -la /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind/
+[166:35] exec_end   exit 0 # ORIENT notes — Tull Creek PCW cleaning/flushing/passivation turnover package Task root: `/filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind` Deliverable: `output/submission.zip` (7 member files, see below). All extract
+[166:35] log        bash {"command":"ls -la /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind/output/ 2>/dev/null; echo ===; ls -la /tmp/harness/ /tmp/harness/build 2>/dev/null"}
+[166:35] exec_start ls -la /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind/output/ 2>/dev/null; echo ===; ls -la /tmp/harness/ /tmp/harness/build 2>/dev/null
+[166:35] exec_end   exit 0 total 44 drwxr-xr-x 1 root root 4096 Dec 7 06:21 . drwxr-xr-x 1 root root 4096 Dec 7 02:47 .. -rw-r--r-- 1 root root 0 Dec 7 02:50 .keep -rw-r--r-- 1 root root 31568 Dec 7 05:54 submission.zip === /tmp/harness/: total 144 drwxr-xr-x 
+[166:38] usage      in=25476 cached=19840 out=231
+[166:38] log        bash {"command":"cd /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind/output && unzip -l submission.zip && mkdir -p /tmp/harness/rep && rm -rf /tmp/harness/rep/* && unzip -o -q submission.zip
+[166:38] exec_start cd /filesystem/final_batch4__mechanical_task5_pcw_flush_mop__blind/output && unzip -l submission.zip && mkdir -p /tmp/harness/rep && rm -rf /tmp/harness/rep/* && unzip -o -q submission.zip -d /tmp/harness/rep && ls -la /tmp/harness/rep && w
+[166:38] exec_end   exit 0 Archive: submission.zip Length Date Time Name --------- ---------- ----- ---- 11004 2026-12-07 05:54 flush_plan.csv 8515 2026-12-07 05:54 chemistry_plan.csv 15045 2026-12-07 05:54 acceptance_matrix.csv 7010 2026-12-07 05:54 schedule.
+[166:38] log        bash {"command":"sed -n '100,400p' /tmp/harness/notes.md"}
+[166:38] exec_start sed -n '100,400p' /tmp/harness/notes.md
+[166:38] exec_end   exit 0 R16 Cleaning circulation time. §3.4 + UFC 3-230-13 §5-7.3.2.2(b): "Dose and circulate (for 24 hours)" → **≥24 h contact time in OCCUPIED hours** (idle gaps do not count). HARD. R17 Bypass protected components. §3.4 + M-602: fit tempo
+[166:47] usage      in=32735 cached=25472 out=914
+[166:47] log        bash {"command":"cd /tmp/harness/rep && python3 - <<'EOF'\nimport json\nr=json.load(open('resources.json'))\nprint(list(r.keys()))\nprint(json.dumps(r.get('cost'),indent=1)[:2000])\nEOF\necho ===; head -3
+[166:47] exec_start cd /tmp/harness/rep && python3 - <<'EOF' import json r=json.load(open('resources.json')) print(list(r.keys())) print(json.dumps(r.get('cost'),indent=1)[:2000]) EOF echo ===; head -3 /tmp/harness/rep/flush_plan.csv; echo ...; cut -d, -f1-2 /
+[166:47] exec_end   exit 0 ['skid_assignment', 'skid_days', 'water_profile', 'water_summary', 'discharge_profile', 'discharge_summary', 'power_check', 'chemical_orders', 'cost', 'schedule_summary'] { "skid_rental_usd": 10550.0, "crew_usd": 20500.0, "water_usd"
+[166:47] log        bash {"command":"ls -la /tmp/harness/cur /tmp/harness/best /tmp/harness/cur2 /tmp/harness/verify 2>/dev/null | head -60; echo ===; tail -40 /tmp/harness/build/final_build6.log 2>/dev/null; echo ===; ls -la
+[166:47] exec_start ls -la /tmp/harness/cur /tmp/harness/best /tmp/harness/cur2 /tmp/harness/verify 2>/dev/null | head -60; echo ===; tail -40 /tmp/harness/build/final_build6.log 2>/dev/null; echo ===; ls -la /tmp/harness/build/cand | head
+[166:47] exec_end   exit 0 /tmp/harness/best: total 40 drwxr-xr-x 2 root root 4096 Dec 7 06:01 . drwxr-xr-x 10 root root 4096 Dec 7 06:21 .. -rw-r--r-- 1 root root 31396 Dec 7 06:01 snap.tgz /tmp/harness/cur: total 140 drwxr-xr-x 2 root root 4096 Dec 7 06:12 .
+[166:57] usage      in=36032 cached=32640 out=1073
+[166:57] log        bash {"command":"cd /tmp/harness/cur && python3 - <<'EOF'\nimport json\nr=json.load(open('resources.json'))\nprint(json.dumps(r.get('cost'),indent=1)[:1200])\nEOF\necho ===; wc -l /tmp/harness/cur/*.csv; e
+[166:57] exec_start cd /tmp/harness/cur && python3 - <<'EOF' import json r=json.load(open('resources.json')) print(json.dumps(r.get('cost'),indent=1)[:1200]) EOF echo ===; wc -l /tmp/harness/cur/*.csv; echo ===; for f in flush_plan.csv chemistry_plan.csv accep
+[166:57] exec_end   exit 0 { "skid_rental_usd": 10120.0, "crew_usd": 18860.0, "water_usd": 5563.88, "effluent_sewer_usd": 4445.51, "effluent_tanker_usd": 8370.44, "effluent_usd": 12815.95, "chemicals_usd": 7201.0, "chemicals_by_product": { "CL-100": 2688.0, "P
+[166:57] log        bash {"command":"ls -la /tmp/harness/verify/sub; echo ===; head -50 /tmp/harness/verify/v1.py; echo ===; head -30 /tmp/harness/verify/hard.py"}
+[166:57] exec_start ls -la /tmp/harness/verify/sub; echo ===; head -50 /tmp/harness/verify/v1.py; echo ===; head -30 /tmp/harness/verify/hard.py
+[166:57] exec_end   exit 0 total 140 drwxr-xr-x 2 root root 4096 Dec 7 06:13 . drwxr-xr-x 3 root root 4096 Dec 7 06:20 .. -rw-r--r-- 1 root root 38640 Dec 7 06:13 MOP.md -rw-r--r-- 1 root root 14882 Dec 7 06:13 acceptance_matrix.csv -rw-r--r-- 1 root root 8515
+[167:13] usage      in=39808 cached=35968 out=1915
+[167:13] log        bash {"command":"cd /tmp/harness/rep && python3 - <<'EOF'\nimport csv,json,collections,re\nfp=list(csv.DictReader(open('flush_plan.csv')))\nch=list(csv.DictReader(open('chemistry_plan.csv')))\nac=list(csv.
+[167:13] exec_start cd /tmp/harness/rep && python3 - <<'EOF' import csv,json,collections,re fp=list(csv.DictReader(open('flush_plan.csv'))) ch=list(csv.DictReader(open('chemistry_plan.csv'))) ac=list(csv.DictReader(open('acceptance_matrix.csv'))) sc=list(csv.D
+[167:13] exec_end   exit 0 rows 52 40 80 100 134 flush cols ['circuit_id', 'stage', 'skid_id', 'skids_parallel', 'flow_gpm', 'governing_segment', 'governing_id_in', 'velocity_fps', 'reynolds', 'required_head_ft', 'skid_head_avail_ft', 'duration_h', 'circuit_vo
+[167:13] log        bash {"command":"cd /tmp/harness/rep && grep -n \"GOVERNING CONSTRAINT\" MOP.md; echo ===; python3 - <<'EOF'\nimport csv,json,collections\nsc=list(csv.DictReader(open('/tmp/harness/rep/schedule.csv')))\npr
+[167:13] exec_start cd /tmp/harness/rep && grep -n "GOVERNING CONSTRAINT" MOP.md; echo ===; python3 - <<'EOF' import csv,json,collections sc=list(csv.DictReader(open('/tmp/harness/rep/schedule.csv'))) print('sched cols',list(sc[0].keys())) print('activities',l
+[167:13] exec_end   exit 0 229:GOVERNING CONSTRAINT C1: rinse endpoint (margin 0.0198) 230:GOVERNING CONSTRAINT C2: rinse endpoint (margin 0.0198) 231:GOVERNING CONSTRAINT C3: rinse endpoint (margin 0.0198) 232:GOVERNING CONSTRAINT C4: rinse endpoint (margin 0
+[167:28] usage      in=48288 cached=39680 out=1750
+[167:28] log        bash {"command":"cd /tmp/harness/rep && python3 - <<'EOF'\nimport csv,json,collections,re,math\nNUM=['flow_gpm','velocity_fps','reynolds','required_head_ft','skid_head_avail_ft','duration_h','circuit_volum
+[167:28] exec_start cd /tmp/harness/rep && python3 - <<'EOF' import csv,json,collections,re,math NUM=['flow_gpm','velocity_fps','reynolds','required_head_ft','skid_head_avail_ft','duration_h','circuit_volume_gal','system_volume_gal','passes','water_volume_gal'
+[167:28] exec_end   exit 0 placeholder flush_plan.csv 0 placeholder chemistry_plan.csv 0 placeholder acceptance_matrix.csv 0 placeholder schedule.csv 0 stages Counter({'INITIAL_FLUSH': 8, 'CHEM_CLEAN': 8, 'DRAIN_RINSE': 8, 'PASSIVATE': 8, 'HOLD': 8, 'FINAL_FIL
+[167:28] log        bash {"command":"cd /tmp/harness/rep && sed -n '1,80p' MOP.md; echo ......; grep -n '^#' MOP.md | head -60"}
+[167:28] exec_start cd /tmp/harness/rep && sed -n '1,80p' MOP.md; echo ......; grep -n '^#' MOP.md | head -60
+[167:29] exec_end   exit 0 # METHOD OF PROCEDURE - PCW CLEANING, FLUSHING AND PASSIVATION **Project:** Tull Creek Data Hall - Process Cooling Water (PCW) loop **Document:** Turnover package, issued for construction, Rev 0 **Governing specification:** Section 2
+[167:42] usage      in=53588 cached=48256 out=1442
+[167:42] log        bash {"command":"cd /tmp/harness/rep && sed -n '201,340p' MOP.md"}
+[167:42] exec_start cd /tmp/harness/rep && sed -n '201,340p' MOP.md
+[167:42] exec_end   exit 0 ### 2.11 Governing constraint and margin per circuit The five candidate constraints are evaluated for every circuit and each is expressed in every form the specification permits. The flushing duty is (head available - head required)/
+[167:42] log        bash {"command":"cd /tmp/harness/rep && python3 - <<'EOF'\nimport json\nr=json.load(open('resources.json'))\nfor k in ['skid_assignment','water_profile','discharge_profile','power_check','chemical_orders']
+[167:42] exec_start cd /tmp/harness/rep && python3 - <<'EOF' import json r=json.load(open('resources.json')) for k in ['skid_assignment','water_profile','discharge_profile','power_check','chemical_orders']: print('=====',k) print(json.dumps(r[k],indent=1)[:220
+[167:43] exec_end   exit 0 ===== skid_assignment { "C1": { "HYDRO": "NONE", "INITIAL_FLUSH": "FS-1200-A", "CHEM_CLEAN": "FS-1200-A", "DRAIN_RINSE": "FS-1200-A", "PASSIVATE": "FS-1200-A", "HOLD": "NONE", "FINAL_FILL": "FS-1200-A" }, "C2": { "HYDRO": "NONE", "IN
+[167:50] usage      in=67195 cached=53504 out=723
+[167:50] log        bash {"command":"cd /tmp/harness/verify && timeout 120 python3 hard.py 2>&1 | tail -40; echo \"=== NOW ZIP VERSION ===\"; sed \"s#D='/tmp/harness/verify/sub/'#D='/tmp/harness/rep/'#\" hard.py > /tmp/harnes
+[167:50] exec_start cd /tmp/harness/verify && timeout 120 python3 hard.py 2>&1 | tail -40; echo "=== NOW ZIP VERSION ==="; sed "s#D='/tmp/harness/verify/sub/'#D='/tmp/harness/rep/'#" hard.py > /tmp/harness/verify/hard_rep.py && timeout 120 python3 /tmp/harness
+[167:50] exec_end   exit 0 --- per-circuit head at Qreq on FS-1200 (and FS-600) --- C1 Q 1181.42 req1200 88.25 avail 119.6 | req600 384.44 avail6 None [('static', 26), ('1041', 5.906), ('1042', 5.2), ('PMP-101', 0.0), ('BT-101', 0.0), ('hose', 8.496), ('strain
+[168:19] usage      in=70808 cached=67072 out=3726
+[168:19] log        bash {"command":"cd /tmp/harness/rep && python3 - <<'EOF'\nimport csv\nac=list(csv.DictReader(open('acceptance_matrix.csv')))\nseen=set()\nfor r in ac:\n k=(r['gate'],r['parameter'])\n if k in seen:
+[168:19] exec_start cd /tmp/harness/rep && python3 - <<'EOF' import csv ac=list(csv.DictReader(open('acceptance_matrix.csv'))) seen=set() for r in ac: k=(r['gate'],r['parameter']) if k in seen: continue seen.add(k) print(k, r['threshold_op'], r['threshold_valu
+[168:19] exec_end   exit 0 ('RINSE', 'conductivity') <= 676.5 uS/cm | UFC 3-230-13 cl.5-7.3.2.2(e) (conductivity +/-10% of makeup); SW-02 (615 uS/cm) | Portable conductivity meter, sample while circulating | TI-C1-01 / MER-1 sample port ('RINSE', 'pH lower lim
 ```
