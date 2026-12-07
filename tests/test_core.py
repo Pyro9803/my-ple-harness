@@ -33,8 +33,14 @@ def test_local_models_are_free(monkeypatch):
   assert is_local_url("http://172.17.0.1:8080/v1")
   assert not is_local_url("host.docker.internal:4000")  # paid Vertex proxy
   assert not is_local_url("https://llm.example.org/v1")
-  assert cost_usd("openai-compatible/llama3.2:3b", 1_000_000, 500_000, 0) == 0.0
+  assert cost_usd("openai-compatible/llama3.2:3b", 1_000_000, 500_000, 0, local=True) == 0.0
   assert cost_usd("openai-compatible/gemma-4-26b", 1_000_000, 500_000, 0, local=True) == 0.0
+  with monkeypatch.context() as m:  # a metered name:tag model is priced, so its money cap fires
+    m.setenv("OPENAI_BASE_URL", "http://172.17.0.1:11435/v1")
+    m.setenv("MODEL_METERED", "1")
+    metered = Budget("openai-compatible/qwen3:32b", deadline=1000.0, cap_usd=1.0)
+    metered.add(1_000_000, 0, 0)
+    assert metered.spent == 1.25 and metered.money_hard()
   monkeypatch.setenv("OPENAI_BASE_URL", "http://host.docker.internal:11434/v1")
   b = Budget("openai-compatible/custom-gguf", deadline=1000.0, cap_usd=1.0)
   b.add(2_000_000, 500_000, 0)

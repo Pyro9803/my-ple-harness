@@ -139,7 +139,8 @@ Things that span files:
   limit applies there. `tests/test_submission.py` fails while a local-model setting (`STOP_ON_SYMPTOMS`,
   `REASONING_EFFORT`, `MAX_OUTPUT_TOKENS`, `HANDOVER_TOKENS`, `CALL_TIMEOUT_SEC`, `TIME_LIMIT_SEC`) is in `env:` and
   `model_api` is not a free `openai-compatible/` one.
-- **Metered.** A model behind a local URL counts as free. `MODEL_METERED=1` (submission.yaml `env:` only, like
+- **Metered.** A model behind a local URL counts as free; its name never does (a `name:tag` model is priced like any
+  other). `MODEL_METERED=1` (submission.yaml `env:` only, like
   `COST_CAP_USD`) prices it anyway, for a metered remote model behind a local proxy. `Budget` and the dashboard both
   read it from there. `scripts/opencode_go_proxy.py` is such a proxy (dev only): it adds the `x-opencode-session`
   header OpenCode Go needs, reads `OPENCODE_API_KEY`, and binds the docker bridge, `172.17.0.1:11435`.

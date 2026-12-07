@@ -14,10 +14,9 @@ PRICES = {
     "gemma-4-26b": (0.15, 0.015, 0.60),
     "gpt-oss-120b": (0.09, 0.09, 0.36),
     "deepseek-v4.1-flash": (0.15, 0.003, 0.60),
-    "qwen3": (0.0, 0.0, 0.0),  # served on this machine by scripts/local_model.sh
-    "granite4": (0.0, 0.0, 0.0),  # same
 }
-FALLBACK_PRICE = (1.25, 0.3125, 10.00)  # unknown model: assume a pro-tier price
+# unknown model: assume a pro-tier price. Locality, not the name, makes a model free (`local=`).
+FALLBACK_PRICE = (1.25, 0.3125, 10.00)
 LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "host.docker.internal"})
 
 
@@ -55,8 +54,6 @@ def price_of(model, local=False):
   for key, price in PRICES.items():
     if name.startswith(key):
       return price
-  if ":" in name:  # Ollama-style local tag (e.g. llama3.2:3b, qwen2.5:1.5b-instruct)
-    return (0.0, 0.0, 0.0)
   return FALLBACK_PRICE
 
 
