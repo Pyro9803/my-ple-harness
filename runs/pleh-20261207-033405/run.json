@@ -1,0 +1,71 @@
+{
+  "run": "pleh-20261207-033405",
+  "date": "2026-12-07T06:25:31Z",
+  "label": "deepseek-flash 3-domain checks",
+  "git_sha": "8bcda31",
+  "git_dirty": true,
+  "model": "openai-compatible/deepseek-v4.1-flash",
+  "model_base_url": "http://172.17.0.1:11435/v1",
+  "env": {
+    "COST_CAP_USD": "2",
+    "MODEL_METERED": "1",
+    "TIME_LIMIT_SEC": "10800",
+    "STOP_ON_SYMPTOMS": "1"
+  },
+  "mean_score": 0.342047,
+  "cost_usd": 3.2148,
+  "trials": [
+    {
+      "task": "frame-extension-method",
+      "score": 0.3785,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": null,
+      "minutes": 154.1,
+      "cost_usd": 0.7859,
+      "tokens": {
+        "input": 31015106,
+        "cache": 29528832,
+        "output": 790552
+      },
+      "symptoms": [
+        "empty_audit"
+      ],
+      "digest": "frame-extension-method.md"
+    },
+    {
+      "task": "mv-conveyance-study",
+      "score": 0.238295,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 159.4,
+      "cost_usd": 1.2731,
+      "tokens": {
+        "input": 75071766,
+        "cache": 72378752,
+        "output": 1086763
+      },
+      "symptoms": [
+        "empty_audit"
+      ],
+      "digest": "mv-conveyance-study.md"
+    },
+    {
+      "task": "cooling-water-flush-plan",
+      "score": 0.409347,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 170.0,
+      "cost_usd": 1.1558,
+      "tokens": {
+        "input": 54930887,
+        "cache": 52569472,
+        "output": 1073194
+      },
+      "symptoms": [],
+      "digest": "cooling-water-flush-plan.md"
+    }
+  ]
+}

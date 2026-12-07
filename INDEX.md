@@ -4,6 +4,9 @@ One row per trial, newest run first. See README.md for what each file holds.
 
 | run | date | label | sha | model | task | score | cost | min | status | digest |
 |---|---|---|---|---|---|---|---|---|---|---|
+| pleh-20261207-033405 | 2026-12-07 | deepseek-flash 3-domain checks | 8bcda31 | openai-compatible/deepseek-v4.1-flash | frame-extension-method | 0.379 | $0.79 | 154 | ok; empty_audit | [digest](runs/pleh-20261207-033405/frame-extension-method.md) |
+| pleh-20261207-033405 | 2026-12-07 | deepseek-flash 3-domain checks | 8bcda31 | openai-compatible/deepseek-v4.1-flash | mv-conveyance-study | 0.238 | $1.27 | 159 | ok; empty_audit | [digest](runs/pleh-20261207-033405/mv-conveyance-study.md) |
+| pleh-20261207-033405 | 2026-12-07 | deepseek-flash 3-domain checks | 8bcda31 | openai-compatible/deepseek-v4.1-flash | cooling-water-flush-plan | 0.409 | $1.16 | 170 | ok | [digest](runs/pleh-20261207-033405/cooling-water-flush-plan.md) |
 | pleh-20261206-133139 | 2026-12-06 | deepseek-flash-metered | c4692cc | openai-compatible/deepseek-v4.1-flash | seismic-diaphragm-shear | 0.271 | $0.95 | 169 | ok; bad_deliverables_list | [digest](runs/pleh-20261206-133139/seismic-diaphragm-shear.md) |
 | pleh-20261206-132824 | 2026-12-06 | deepseek-flash-first | 991fa7b | openai-compatible/deepseek-v4.1-flash | seismic-diaphragm-shear | 0.000 | $0.01 | 2 | evaluator: CancelledError | [digest](runs/pleh-20261206-132824/seismic-diaphragm-shear.md) |
 | pleh-20261206-121721 | 2026-12-06 | qwen35-9b-first | 991fa7b | openai-compatible/qwen3.5:9b-np | seismic-diaphragm-shear | 0.000 | $0.00 | 68 | ok; bad_deliverables_list, context_full, nothing_built, reply_cut | [digest](runs/pleh-20261206-121721/seismic-diaphragm-shear.md) |
