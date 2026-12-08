@@ -99,6 +99,9 @@ grade whole output directories.
 - `/tmp/harness/hard.txt` (`prompts.HARD_FILE`): the authoritative HARD list, one `R<n> | quantity | limit with
   units` line per HARD requirement. ORIENT writes it with the Requirements matrix; a builder that finds another HARD
   requirement adds it to both. Free-form notes kept losing the HARD flag (no `HARD` word, HARD on a continuation line).
+  A wrap-up allows no tool call, so an orient cut short with no `R<n>` line there gets one more turn in the same
+  conversation (`prompts.HARD_LIST`, at most `HARD_LIST_LEN` of the time) that only writes it: three audits of
+  `pleh-20261208-072547` ran with an empty list, the HARD flags sitting under `## Grading` with the task's own ids.
 - `/tmp/harness/bin/`: the harness's helper scripts (`pleh/helpers/`), copied in at the start. `normative.py` lists
   every sentence in the documents that requires, limits or forbids something, with document, page and clause, short
   documents first (orient reads it into the Requirements matrix, the verifier into its own list); it misses

@@ -115,7 +115,54 @@ def test_orient_out_of_time_leaves_its_last_reply_as_the_notes(monkeypatch):
   monkeypatch.setattr(symptoms, "STOP", True)
   asyncio.run(orchestrator.solve(s))
   assert "R1 drift <= 0.55 in" in s.files[orchestrator.prompts.NOTES]
-  assert "R1 drift <= 0.55 in" in seen[1]  # the builder got it
+  assert seen[1] == orchestrator.prompts.HARD_LIST  # no HARD file either: a turn to write it
+  assert "R1 drift <= 0.55 in" in seen[2]  # the builder got it
+
+
+def orient_then(monkeypatch, reason, hard_file):
+  """Runs a task whose orient ends with `reason` and leaves `hard_file`: the (first message, last message, until)
+  of every model conversation, the session and the run."""
+  notes = "## Grading\n- E-01 HARD: every quantity exact\n## Requirements matrix\nHard constraints are in hard.txt."
+
+  class Files(FakeSession):
+    async def read_file(self, path):
+      return {orchestrator.prompts.NOTES: notes, orchestrator.prompts.HARD_FILE: hard_file}.get(path, "").encode()
+
+  s = Files()
+  r = orchestrator.Run(s)
+  r.b.clock = lambda: s.now
+  r.b.start, r.b.total = 0.0, s.deadline
+  seen = []
+
+  async def fake_run(ctx, msgs, until, **kw):
+    seen.append((msgs[0]["content"].split("Your role: ")[1].split(".")[0], msgs[-1]["content"], until))
+    s.now += 600 if len(seen) == 1 else 60
+    return "summary", reason if len(seen) == 1 else "done"
+
+  monkeypatch.setattr(orchestrator, "Run", lambda session: r)
+  monkeypatch.setattr(orchestrator.agent, "run", fake_run)
+  monkeypatch.setattr(symptoms, "STOP", True)  # nothing gets built: the task stops after the first build
+  asyncio.run(orchestrator.solve(s))
+  return seen, s, r
+
+
+def test_orient_cut_short_with_no_hard_list_gets_a_turn_to_write_it(monkeypatch):
+  # pleh-20261208-072547: orient wrapped up at 1107 s with the HARD flags under ## Grading and no hard.txt; three
+  # audits then ran with an empty HARD list
+  seen, s, r = orient_then(monkeypatch, "wrap_up", "")
+  assert [role for role, _, _ in seen] == ["ORIENT", "ORIENT", "BUILDER"]
+  _, ask, until = seen[1]
+  assert ask == orchestrator.prompts.HARD_LIST and orchestrator.prompts.HARD_FILE in ask
+  # a short turn of its own, which may use tools: it ends well before the first build's bound
+  left = s.deadline - 600
+  assert until == left - r.b.at(orchestrator.HARD_LIST_LEN) > r.b.at(orchestrator.BUILD_UNTIL)
+  assert any("no R<n> line" in t for t in s.logs)
+
+
+def test_orient_with_a_hard_list_or_ended_on_its_own_gets_no_such_turn(monkeypatch):
+  for reason, hard_file in (("wrap_up", "R1 | drift | 0.55 in\n"), ("done", "")):
+    seen, _, _ = orient_then(monkeypatch, reason, hard_file)
+    assert [role for role, _, _ in seen] == ["ORIENT", "BUILDER"]
 
 
 def test_a_full_context_with_nothing_to_cut_hands_over_or_wraps_up(monkeypatch):

@@ -58,6 +58,14 @@ verification example with its expected numbers.
    ## Status - empty for now.
 Reply with a short summary."""
 
+HARD_LIST = """Your time for reading is up, and """ + HARD_FILE + """ has no R<n> line yet: without it the audits \
+have no HARD list to check. You may call tools again for this one job. Do no more reading. From what you already \
+read and the notes (## Grading and ## Requirements), write """ + HARD_FILE + """ now: one line for every \
+requirement whose violation is a safety or feasibility failure, or that the task calls hard, in exactly this \
+form: R<n> | <quantity> | <limit with units>. If ## Requirements in the notes has no numbered matrix yet, add the \
+same requirements there as R1, R2, ... with their source clause and the word HARD, editing that section only. If \
+no requirement is HARD, write nothing. Then reply with one line."""
+
 BUILD = COMMON + """
 
 Your role: BUILDER. The notes (""" + NOTES + """) are in your first message: work from that copy instead of \
