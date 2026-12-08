@@ -120,25 +120,26 @@ def reported_issues(report):
   reported against 15.9 kip re-derived). Every line is judged; one that restates the same reported value replaces the earlier one. No such heading is a gap, and
   so is a line whose difference says the value was not computed; a heading with no line (nothing reported) is not.
   """
-  rows, gaps, level, under, seen = {}, [], 0, "", False
+  rows, gaps, level, under, seen = {}, [], 0, [], False
   for line in (report or "").splitlines():
     if m := re.match(r"\s*(#+)\s*(.*)", line):
       if len(m.group(1)) > level > 0:  # a deeper heading (### Scenario S05) stays inside the section
-        under = m.group(2).strip().lower()
+        under = [h for h in under if h[0] < len(m.group(1))] + [(len(m.group(1)), m.group(2).strip().lower())]
       else:
         level = len(m.group(1)) if re.match(r"Reported values", m.group(2), re.I) else 0
-        under, seen = "", seen or level > 0
+        under, seen = [], seen or level > 0
       continue
     cells = [c.strip() for c in line.strip().strip("|").split("|")]
     if level and len(cells) >= 5:
       # only the same reported value restated (the follow-up reply) replaces a line: one line per scenario with
       # the same quantity and place must not hide another
-      rows[(under, *(c.lower() for c in cells[:3]))] = cells + [""]  # a tolerance left blank
+      rows[(tuple(under), *(c.lower() for c in cells[:3]))] = cells + [""]  # a tolerance left blank
   broken = []
   for quantity, where, reported, own, diff, tolerance in (c[:6] for c in rows.values()):
     low = diff.lower()
     d, t = _NUMBER.search(diff.replace(",", "")), _NUMBER.search(tolerance.replace(",", ""))
-    if re.search(r"(\bnot?\b|n't|\bunable\b).*?\b(re-?)?(comput|check|calculat|verif|deriv|compar|availab|determin)", low):
+    if re.search(r"(\bnot\b|n't\b|\bunable\b)\W+(\w+\W+){0,3}?(re-?)?(comput|check|calculat|verif|deriv|compar|availab|determin)"
+                 r"|\bno\s+(own\s+)?(value|result)\b", low):
       gaps.append(f"{quantity} in {where}: no value of your own to compare with the reported {reported}")
     elif re.search(r"\b(differs?|mismatch|not|inf\w*|undefined)\b", low) or (
         d and not low.startswith(("match", "same")) and float(d.group()) > (float(t.group()) if t else DEFAULT_TOLERANCE_PCT)):

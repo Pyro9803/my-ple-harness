@@ -302,6 +302,8 @@ def test_reported_values_under_a_subheading_and_repeated_lines_are_all_judged():
   assert len(verdict.reported_issues(f"## Reported values\n{off}{fine}")[1]) == 1
   assert verdict.reported_issues(f"## Reported values\n{fine}## Issues\n{off}") == ([], [])
   assert len(verdict.reported_issues(f"## Reported values\n### Reported values S05\n{off}### Reported values S06\n{fine}")[1]) == 1
+  nested = f"## Reported values\n### S05\n#### Forces\n{off}### S06\n#### Forces\n{off.replace('28.9', '0.9')}"
+  assert len(verdict.reported_issues(nested)[1]) == 1
   # a follow-up reply that restates the same reported value replaces the line; a partial one keeps the earlier lines
   again = off.replace("28.9", "2.9").replace("15.9", "11.6")
   assert verdict.reported_issues(f"## Reported values\n{off}\n(After)\n## Reported values\n{again}") == ([], [])
@@ -314,3 +316,5 @@ def test_a_reported_value_the_verifier_did_not_compute_is_a_gap():
   for cell in ("could not be computed", "unable to verify", "no value available", "wasn't recomputed"):
     assert verdict.reported_issues(f"## Reported values\nq | f | 1 | - | {cell} | 5\n")[1] == [], cell
   assert verdict.reported_issues("## Reported values\nq | f | 1 | 2 | not equal | 5\n")[1]
+  done = "## Reported values\nq | f | 1 | 1 | 0% (no difference compared with recomputation) | 5\n"
+  assert verdict.reported_issues(done) == ([], [])
