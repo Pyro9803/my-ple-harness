@@ -25,6 +25,7 @@ from urllib.parse import parse_qs, quote, urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from pleh.budget import cost_usd, is_local_url  # noqa: E402
+import trace_events  # noqa: E402  (scripts/, next to this file)
 
 LIVE = re.compile(
     r"(?:cost|done): spent \$([\d.]+)(?: of \$([\d.]+))?;"
@@ -974,6 +975,60 @@ def deliverables(trial: Path):
   return out
 
 
+def trace_phases(events):
+  """A trial's trace events (pleh/events.py) as one row per phase: start, length, model calls, and what happened.
+
+  Each row also lists its events as {t, kind, text} lines, for the /trial page. No events (a run from before the
+  trace): no rows."""
+  rows = []
+  for e in events:
+    name = e.get("event")
+    if name == "phase_start" or not rows:
+      rows.append({"phase": e.get("phase"), "t": e.get("t"), "seconds": None, "calls": 0, "call_seconds": 0.0,
+                   "output_tokens": 0, "failed_calls": 0, "notes": [], "lines": []})
+    r, note, kind = rows[-1], None, "note"
+    if name == "call":
+      r["calls"] += 1
+      r["call_seconds"] = round(r["call_seconds"] + (e.get("seconds") or 0), 1)
+      r["output_tokens"] += e.get("output_tokens") or 0
+      said = " ".join(str(e.get("text") or "").split())
+      tools = ", ".join(e.get("tools") or [])
+      if said or tools:
+        r["lines"].append({"t": e.get("t"), "kind": "call", "text": (f"[{tools}] " if tools else "") + said})
+      continue
+    if name == "call_failed":
+      r["failed_calls"] += 1
+      note, kind = f"model call failed after {e.get('seconds')} s: {e.get('error')}", "bad"
+    elif name == "audit_start":
+      note = (f"audit covers {len(e.get('hard_ids') or [])} HARD ids and {len(e.get('deliverables') or {})}"
+              " deliverables")
+    elif name == "audit":
+      cut = f", cut short ({e['cut_short']})" if e.get("cut_short") else ""
+      note = (f"audit {e.get('verdict')} (the verifier said {e.get('said')}): {len(e.get('broken') or [])} broken,"
+              f" {len(e.get('gaps') or [])} gaps{cut}")
+      kind = "good" if e.get("verdict") == "PASS" else "bad"
+    elif name == "snapshot":
+      note, kind = ("snapshot kept", "good") if e.get("ok") else ("snapshot failed", "bad")
+    elif name == "restore":
+      note = "restored the best snapshot"
+    elif name == "symptom":
+      note, kind = f"SYMPTOM {e.get('code')}: {e.get('detail')}", "bad"
+    elif name == "step_end" and e.get("reason") != "done":
+      note = f"step ended: {e.get('reason')}"
+    elif name == "orient_end":
+      note = f"orient left {e.get('notes_chars')} characters of notes and {e.get('hard_ids')} HARD ids"
+    elif name == "run_end":
+      note = f"run ended: ${e.get('spent')}, {e.get('calls')} model calls"
+    if note:
+      r["notes"].append(note)
+      r["lines"].append({"t": e.get("t"), "kind": kind, "text": note})
+  end = events[-1].get("t") if events else None
+  for r, nxt in zip(rows, rows[1:] + [{"t": end}]):
+    if r["t"] is not None and nxt["t"] is not None:
+      r["seconds"] = round(nxt["t"] - r["t"], 1)
+  return rows
+
+
 def trial_diagnostics(runs: Path, rel: str):
   """Full diagnostic payload for /trial and /api/trial."""
   trial = inside(runs, rel)
@@ -1001,8 +1056,10 @@ def trial_diagnostics(runs: Path, rel: str):
       diag_links.append({"label": f"verifier/{fname}", "url": f"/diag_file?t={quote(v_rel)}&kind={kind}"})
   clean_row = {k: v for k, v in row.items() if not k.startswith("_")}
   clean_row["verifier"] = v_detail
+  events = trace_events.events(log.read_text(encoding="utf-8", errors="replace")) if log and log.is_file() else []
   return {
       "trial": clean_row,
+      "trace": trace_phases(events),
       "verifier_reports": reports,
       "diag_links": diag_links,
   }

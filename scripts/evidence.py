@@ -187,7 +187,8 @@ def trial(run_dir, model, local, t):
          "", f"verifier/test-stdout.txt (last {len(tail.encode())} of {len(raw)} bytes):", "", fence(tail)]
 
   control = [ln[:LINE] for ln in log.splitlines()
-             if ln.startswith("harness: ") and not TOOL_LINE.match(ln) and not SECTION.match(ln)]
+             if ln.startswith("harness: ") and not TOOL_LINE.match(ln) and not SECTION.match(ln)
+             and not ln.startswith("harness: EVENT ")]  # the trace (scripts/trace_events.py reads it), one per model call
   md += ["", "## Timeline", "", fence(clip("\n".join(timeline(control)) or "(no harness log)", BUDGET["timeline"]))]
 
   secs = sections(log)

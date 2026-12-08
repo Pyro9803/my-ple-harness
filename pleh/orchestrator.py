@@ -63,8 +63,10 @@ class Run:
 
   async def phase(self, name):
     """Logs the start of a step; symptoms carry its name."""
-    self.ctx.symptom.phase = name
+    self.ctx.symptom.phase = self.ctx.event.phase = name
     await self.s.log(f"phase {name}: {self.b.summary()}")
+    await self.ctx.event("phase_start", spent=round(self.b.spent, 4), calls=self.b.calls, **self.b.tokens,
+                         left=None if self.b.left() is None else round(self.b.left()))
 
   async def built(self):
     """Whether at least one listed deliverable is on disk and no longer the file the task supplied."""
@@ -249,6 +251,11 @@ class Run:
                 f"## Template check (conform.py, run by the harness; report every real MISMATCH as an issue)\n"
                 f"{conform.strip() or '(no output)'}")}]
     before = await self.sums()  # the verifier is read-only: a file it fixed by hand would not survive a rebuild
+    home = f"{prompts.HOME}/"
+    # what this audit looks at: the HARD ids it must cover, and which version of each deliverable (by checksum)
+    await self.ctx.event("audit_start", hard_ids=sorted(verdict.hard_ids("", hard_list), key=int),
+                         hard_file=clip(await self.read(prompts.HARD_FILE), 4000),
+                         deliverables={p: d[:12] for p, d in before.items() if not p.startswith(home)})
     hidden = f"{prompts.NOTES}.audit"
     await self.sh(f"mv -f {prompts.NOTES} {hidden} 2>/dev/null; true")
     try:
@@ -270,6 +277,7 @@ class Run:
       await self.ctx.symptom("verifier_edited", " ".join(changed))
     if reason in ("wrap_up", "broke"):  # an audit cut short never passes
       why = "ran out of time" if reason == "wrap_up" else "stopped on a model error"
+      await self.ctx.event("audit", verdict="FAIL", said=verdict.parse(text), cut_short=reason)
       return "FAIL", (text or "(the verifier gave no report)") + (
           f"\n(The verifier {why} before finishing; any PASS above is treated as FAIL: the audit is incomplete.)")
     gone = await self.missing()  # a weak verifier once passed five missing files
@@ -278,6 +286,8 @@ class Run:
     await self.s.log(f"hard checks: {len(broken)} broken or unregistered, {len(gaps)} audit gaps")
     last = verdict.parse(text) if not found else "FAIL"
     self.rank = (bool(gone), len(broken) + len(gaps), last != "PASS")
+    await self.ctx.event("audit", verdict=last, said=verdict.parse(text), broken=broken, gaps=gaps,
+                         missing=gone.splitlines(), rank=self.rank, edited=changed)
     if not found:
       return last, text
     return "FAIL", text + "\n(The harness found these; any PASS above counts as FAIL.)\n" + "\n".join(found)
@@ -291,6 +301,7 @@ class Run:
           await s.write_file(f"{prompts.BIN}/{name}", f.read())
     await self.tb.connect_mcp()
     await s.log(f"model {agent.MODEL}, effort {agent.EFFORT}, cap {b.cap}")
+    await self.ctx.event("run_start", model=agent.MODEL, effort=agent.EFFORT, cap=b.cap, total=b.total)
 
     # orient
     await self.phase("orient")
@@ -311,6 +322,8 @@ class Run:
       await s.log(f"orient ended ({reason}) with no R<n> line in {prompts.HARD_FILE}: a turn to write it")
       msgs.append({"role": "user", "content": prompts.HARD_LIST})
       await agent.run(self.ctx, msgs, until)
+    await self.ctx.event("orient_end", reason=reason, notes_chars=len(await self.read(prompts.NOTES)),
+                         hard_ids=len(verdict.hard_ids("", await self.read(prompts.HARD_FILE))))
     await self.mark_start()
 
     # build
@@ -344,8 +357,11 @@ class Run:
     async def keep_if_best():
       nonlocal best
       # never a version with a deliverable missing: a supplied stub tars fine and would overwrite a later real file
-      if self.rank is not None and not self.rank[0] and (best is None or self.rank <= best) and await self.snapshot():
-        best = self.rank
+      if self.rank is not None and not self.rank[0] and (best is None or self.rank <= best):
+        kept = await self.snapshot()
+        await self.ctx.event("snapshot", ok=kept, rank=self.rank, best_before=best)
+        if kept:
+          best = self.rank
 
     for n in range(MAX_ROUNDS):
       if not self.verify_room(self.step_until(VERIFY_LEN)):
@@ -382,6 +398,7 @@ class Run:
     # unaudited work (no time or money left for the final check) never beats an audited version
     # not `!= best`: a better round whose snapshot failed must not be swapped for the older tarball
     if best is not None and (dirty or self.rank is None or self.rank > best):
+      await self.ctx.event("restore", best=best, last=self.rank, unaudited_work=dirty)
       await self.restore()
 
     # a missing deliverable scores zero: spend the time and money kept back to write what exists
@@ -399,6 +416,8 @@ class Run:
       await agent.run(self.ctx, msgs, self.report_until() / 3, final=True)
     await s.log(f"symptoms: {self.ctx.symptom.summary()}")
     await s.log(f"done: {b.summary()}")
+    await self.ctx.event("run_end", spent=round(b.spent, 4), calls=b.calls, **b.tokens,
+                         symptoms=dict(self.ctx.symptom.seen), final_chars=len(s.final_message or ""))
     return s.final_message
 
 
@@ -410,6 +429,8 @@ async def solve(session):
     return await run.solve()
   except Stop as stop:  # dev only (STOP_ON_SYMPTOMS=1): what is on disk is still graded
     await live.log(f"stopped early on symptom {stop}; symptoms: {run.ctx.symptom.summary()}")
+    await run.ctx.event("run_end", stopped_on=str(stop), spent=round(run.b.spent, 4), calls=run.b.calls,
+                        **run.b.tokens, symptoms=dict(run.ctx.symptom.seen))
     await run.trace()
     return f"Stopped early by the harness (dev mode) on symptom {stop}."
   except BaseException:

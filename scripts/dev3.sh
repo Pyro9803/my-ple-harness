@@ -45,5 +45,7 @@ if os.path.isdir(out):
     json.dump(meta, f, indent=2)
 PY
 python3 "$here/scripts/summarize.py" "$out" "$label" | tee -a "$here/EXPERIMENTS.md"
+# the trace of every trial (pleh/events.py), as agent/events.jsonl; a trial that logged no event is said loudly
+python3 "$here/scripts/trace_events.py" --require "$out" || echo "trace_events.py: this round has a trial with no trace events" >&2
 # per-run evidence on the orphan `evidence` branch (scripts/evidence.py); a failure here must not fail the round
 PLE_DIR="$ple" python3 "$here/scripts/evidence.py" --push "$out" || echo "evidence.py failed; rerun: scripts/evidence.py --push $out" >&2
