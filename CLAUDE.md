@@ -27,6 +27,7 @@ cd ../ple && set -a && . ./local.env && set +a && uv run python -m kit check ../
 # heat-rejection-life-cycle-cost); one attempt, no export to artifacts/; appends rows to EXPERIMENTS.md
 scripts/dev3.sh "<label>"          # TASKS=id,id overrides the set; PLE_DIR overrides ../ple
 python3 scripts/summarize.py ../ple/runs/<run> <label>   # re-summarise an existing run
+python3 scripts/calibrate.py [../ple/runs]   # every trial's audits against its grader: was a verifier PASS right?
 scripts/view_all.sh [port]         # one Harbor viewer (default :8090) over every run, via symlinks in ../ple/runs/_all
 python3 scripts/dashboard.py       # :8091 table of every trial, newest first: status, last phase, score, cost
                                    # (live calls from the egress proxy log; live spend and tokens from
