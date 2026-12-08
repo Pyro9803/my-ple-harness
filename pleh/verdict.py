@@ -117,25 +117,28 @@ def reported_issues(report):
   A line is <quantity> | <where> | <reported> | <own value> | <difference %> | <tolerance %>. A number the
   deliverables report that differs from the verifier's own by more than the tolerance is broken, like a HARD limit:
   graders failed hard families on reported values the audit had passed (pleh-20261208-012349: collector force 11.3
-  reported against 15.9 kip re-derived). Every line of the last such section is judged. No such heading is a gap, and
+  reported against 15.9 kip re-derived). Every line is judged; one that restates the same reported value replaces the earlier one. No such heading is a gap, and
   so is a line whose difference says the value was not computed; a heading with no line (nothing reported) is not.
   """
-  rows, gaps, level, seen = [], [], 0, False
+  rows, gaps, level, under, seen = {}, [], 0, "", False
   for line in (report or "").splitlines():
     if m := re.match(r"\s*(#+)\s*(.*)", line):
-      if re.match(r"Reported values", m.group(2), re.I):
-        rows, gaps, level, seen = [], [], len(m.group(1)), True  # a section written again replaces the earlier one
-      elif len(m.group(1)) <= level:  # a deeper heading (### Scenario S05) stays inside the section
-        level = 0
+      if len(m.group(1)) > level > 0:  # a deeper heading (### Scenario S05) stays inside the section
+        under = m.group(2).strip().lower()
+      else:
+        level = len(m.group(1)) if re.match(r"Reported values", m.group(2), re.I) else 0
+        under, seen = "", seen or level > 0
       continue
     cells = [c.strip() for c in line.strip().strip("|").split("|")]
     if level and len(cells) >= 5:
-      rows.append(cells + [""])  # a tolerance left blank
+      # only the same reported value restated (the follow-up reply) replaces a line: one line per scenario with
+      # the same quantity and place must not hide another
+      rows[(under, *(c.lower() for c in cells[:3]))] = cells + [""]  # a tolerance left blank
   broken = []
-  for quantity, where, reported, own, diff, tolerance in (c[:6] for c in rows):
+  for quantity, where, reported, own, diff, tolerance in (c[:6] for c in rows.values()):
     low = diff.lower()
     d, t = _NUMBER.search(diff.replace(",", "")), _NUMBER.search(tolerance.replace(",", ""))
-    if re.search(r"\bnot\s+(re)?(comput|check|calculat|verif|deriv|compar|available)", low):
+    if re.search(r"(\bnot?\b|n't|\bunable\b).*?\b(re-?)?(comput|check|calculat|verif|deriv|compar|availab|determin)", low):
       gaps.append(f"{quantity} in {where}: no value of your own to compare with the reported {reported}")
     elif re.search(r"\b(differs?|mismatch|not|inf\w*|undefined)\b", low) or (
         d and not low.startswith(("match", "same")) and float(d.group()) > (float(t.group()) if t else DEFAULT_TOLERANCE_PCT)):

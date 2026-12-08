@@ -301,10 +301,16 @@ def test_reported_values_under_a_subheading_and_repeated_lines_are_all_judged():
   assert len(verdict.reported_issues(f"## Reported values\n### Scenario S05\n{off}### Scenario S06\n{fine}")[1]) == 1
   assert len(verdict.reported_issues(f"## Reported values\n{off}{fine}")[1]) == 1
   assert verdict.reported_issues(f"## Reported values\n{fine}## Issues\n{off}") == ([], [])
-  # the follow-up reply states the section again: it replaces the first
-  assert verdict.reported_issues(f"## Reported values\n{off}\n(After)\n## Reported values\n{fine}") == ([], [])
+  assert len(verdict.reported_issues(f"## Reported values\n### Reported values S05\n{off}### Reported values S06\n{fine}")[1]) == 1
+  # a follow-up reply that restates the same reported value replaces the line; a partial one keeps the earlier lines
+  again = off.replace("28.9", "2.9").replace("15.9", "11.6")
+  assert verdict.reported_issues(f"## Reported values\n{off}\n(After)\n## Reported values\n{again}") == ([], [])
+  assert len(verdict.reported_issues(f"## Reported values\n{off}\n(After)\n## Reported values\n{fine}")[1]) == 1
 
 
 def test_a_reported_value_the_verifier_did_not_compute_is_a_gap():
   gaps, broken = verdict.reported_issues("## Reported values\nuplift | Zones!H3 | 74.2 psf | - | not computed | 5\n")
   assert broken == [] and gaps == ["uplift in Zones!H3: no value of your own to compare with the reported 74.2 psf"]
+  for cell in ("could not be computed", "unable to verify", "no value available", "wasn't recomputed"):
+    assert verdict.reported_issues(f"## Reported values\nq | f | 1 | - | {cell} | 5\n")[1] == [], cell
+  assert verdict.reported_issues("## Reported values\nq | f | 1 | 2 | not equal | 5\n")[1]

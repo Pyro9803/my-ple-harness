@@ -187,7 +187,8 @@ Things that span files:
   subheading or label line such as `Hard ones:` flags the R items under it; `## Status` never counts). The verifier
   gets the ids under `## HARD requirements the audit must cover`. An incomplete audit first gets one `AUDIT_GAPS` follow-up in the same
   conversation. A `## Reported values` line (`quantity | where | reported | own value | difference % |
-  tolerance %`, read by `verdict.reported_issues`; every line of the last such section, subheadings included) whose difference is above its tolerance (the task's, 5% when
+  tolerance %`, read by `verdict.reported_issues`; every line, subheadings included; a line that restates the same reported
+  value replaces the earlier one) whose difference is above its tolerance (the task's, 5% when
   it states none) also overrides a PASS and counts as a broken HARD limit in the snapshot rank: both graders of
   `pleh-20261208-012349` failed hard families on reported values that a PASS round had not compared. v2's verifier passed a limit it never recomputed (wind: 0.549 in reported, 0.594 graded). The
   verifier is read-only: `Run.verify` compares sha256 sums of the listed deliverables and `build/` before and after
