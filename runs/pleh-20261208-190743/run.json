@@ -1,0 +1,35 @@
+{
+  "run": "pleh-20261208-190743",
+  "date": "2026-12-08T17:46:22Z",
+  "label": "deepseek-flash 02d58cf (PR #32) fix_until + 0.95 margin + k-of-N, device-takeoff, 6 h, effort medium, no cap",
+  "git_sha": "02d58cf",
+  "git_dirty": true,
+  "model": "openai-compatible/deepseek-v4.1-flash",
+  "model_base_url": "http://172.17.0.1:11434/v1",
+  "env": {
+    "REASONING_EFFORT": "medium",
+    "MODEL_METERED": "1",
+    "STOP_ON_SYMPTOMS": "1"
+  },
+  "mean_score": 0.208696,
+  "cost_usd": 1.7036,
+  "trials": [
+    {
+      "task": "data-hall-device-takeoff",
+      "score": 0.208696,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "OK",
+      "minutes": 337.0,
+      "cost_usd": 1.7036,
+      "tokens": {
+        "input": 79886649,
+        "cache": 73523456,
+        "output": 880900
+      },
+      "symptoms": [],
+      "digest": "data-hall-device-takeoff.md",
+      "notes": "data-hall-device-takeoff.notes.md"
+    }
+  ]
+}
