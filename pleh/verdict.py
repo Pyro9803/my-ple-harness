@@ -117,23 +117,42 @@ def reported_issues(report):
   A line is <quantity> | <where> | <reported> | <own value> | <difference %> | <tolerance %>. A number the
   deliverables report that differs from the verifier's own by more than the tolerance is broken, like a HARD limit:
   graders failed hard families on reported values the audit had passed (pleh-20261208-012349: collector force 11.3
-  reported against 15.9 kip re-derived). No such heading is a gap; a heading with no line (nothing reported) is not.
+  reported against 15.9 kip re-derived). Every line is judged; one that restates the same reported value replaces the earlier one. No such heading is a gap, and
+  so is a line whose difference starts with neither a number nor match or differs; a heading with no line (nothing reported) is not.
   """
-  rows, inside, seen = {}, False, False
+  rows, gaps, level, under, seen = {}, [], 0, [], False
   for line in (report or "").splitlines():
-    if line.lstrip().startswith("#"):
-      inside = bool(re.match(r"^\s*#+\s*Reported values", line, re.I))
-      seen = seen or inside
+    if m := re.match(r"\s*(#+)\s*(.*)", line):
+      if len(m.group(1)) > level > 0:  # a deeper heading (### Scenario S05) stays inside the section
+        under = [h for h in under if h[0] < len(m.group(1))] + [(len(m.group(1)), m.group(2).strip().lower())]
+      else:
+        level = len(m.group(1)) if re.match(r"Reported values", m.group(2), re.I) else 0
+        under, seen = [], seen or level > 0
       continue
-    cells = [c.strip() for c in line.strip().strip("|").split("|")]
-    if inside and len(cells) >= 5:  # a later line for the same quantity and place replaces the earlier one
-      rows[(cells[0], cells[1])] = cells + [""]  # a tolerance left blank
+    cells = [c.strip(" \t*_`") for c in line.strip().strip("|").split("|")]
+    if level and len(cells) >= 5:
+      # only the same reported value restated (the follow-up reply) replaces a line: one line per scenario with
+      # the same quantity and place must not hide another
+      rows[(tuple(under), *(c.lower() for c in cells[:3]))] = cells + [""]  # a tolerance left blank
   broken = []
   for quantity, where, reported, own, diff, tolerance in (c[:6] for c in rows.values()):
-    low = diff.lower()
-    d, t = _NUMBER.search(diff.replace(",", "")), _NUMBER.search(tolerance.replace(",", ""))
-    if re.search(r"\b(differs?|mismatch|not|inf\w*|undefined)\b", low) or (
-        d and not low.startswith(("match", "same")) and float(d.group()) > (float(t.group()) if t else DEFAULT_TOLERANCE_PCT)):
+    low = diff.lower().lstrip("~≈<>=+-± ")
+    d, t = re.match(_NUMBER, low.replace(",", "")), _NUMBER.search(tolerance.replace(",", ""))
+    if low.startswith("difference") or not re.search(r"[^\s:-]", quantity + where + reported):
+      continue  # the header of a table, or its |---| line
+    # only how the cell starts counts, as the prompt asks: a number, match, or differs. Guessing at free wording
+    # passed "unable to compare within tolerance" and "differs (own value is 0)"
+    if d:
+      off = float(d.group()) > (float(t.group()) if t else DEFAULT_TOLERANCE_PCT)
+    elif re.match(r"(exact(ly)?\s+)?(match|same|identical|equal)", low):
+      off = False
+    elif re.match(r"differ|mismatch|(does\s+)?not\s+(match|equal|the same|within)|no\s+match|inf|undefined|outside|exceed", low):
+      off = True
+    else:
+      gaps.append(f"{quantity} in {where}: the difference from your own value must start with a number in %, or"
+                  f" with match or differs, not '{diff}'")
+      continue
+    if off:
       broken.append(f"{quantity} in {where}: reported {reported}, recomputed {own} (difference {diff}, tolerance"
                     f" {tolerance or 'not given'})")
-  return ([] if seen else ["no ## Reported values section"]), broken
+  return gaps + ([] if seen else ["no ## Reported values section"]), broken
