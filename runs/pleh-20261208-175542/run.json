@@ -1,0 +1,38 @@
+{
+  "run": "pleh-20261208-175542",
+  "date": "2026-12-08T11:17:55Z",
+  "label": "deepseek-flash fb6e04a+trace-live, 1 h limit, heat-rejection alone, effort medium, no cap",
+  "git_sha": "fb6e04a",
+  "git_dirty": true,
+  "model": "openai-compatible/deepseek-v4.1-flash",
+  "model_base_url": "http://172.17.0.1:11434/v1",
+  "env": {
+    "REASONING_EFFORT": "medium",
+    "MODEL_METERED": "1",
+    "TIME_LIMIT_SEC": "3600",
+    "STOP_ON_SYMPTOMS": "1"
+  },
+  "mean_score": 0.0,
+  "cost_usd": 0.1613,
+  "trials": [
+    {
+      "task": "heat-rejection-life-cycle-cost",
+      "score": 0.0,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ERR_NO_SUBMISSION",
+      "minutes": 20.5,
+      "cost_usd": 0.1613,
+      "tokens": {
+        "input": 7815730,
+        "cache": 7202816,
+        "output": 79655
+      },
+      "symptoms": [
+        "nothing_built"
+      ],
+      "digest": "heat-rejection-life-cycle-cost.md",
+      "notes": "heat-rejection-life-cycle-cost.notes.md"
+    }
+  ]
+}
