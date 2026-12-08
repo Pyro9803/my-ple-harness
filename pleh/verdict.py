@@ -67,13 +67,20 @@ def hard_ids(notes, hard_list=""):
   return ids
 
 
-def _over(use):
-  """Whether a utilization cell shows a broken limit: a number above 1 (100%), or 'not met'."""
-  use = use.lower()
-  if "not met" in use:
+# a HARD limit used past this is broken: a grader's re-analysis differs by a few percent (pleh-20261208-145929: zone
+# shear at 0.988 and 0.998 audited met, graded 505 > 474 plf; deflection 3.00 in audited met, graded 4.11 > 4.00 in)
+HARD_MARGIN = 0.95
+_SET = re.compile(r"\b(?:each|every|all)\b", re.I)
+_MEMBERS = re.compile(r"\b\d+\s*(?:of|/)\s*\d+\b", re.I)
+
+
+def _use(cell):
+  """The utilization a cell shows: a float, True for 'not met', None for 'met' or no number."""
+  cell = cell.lower()
+  if "not met" in cell:
     return True
-  m = re.search(r"\d+(?:\.\d+)?", use)
-  return bool(m) and float(m.group()) / (100 if "%" in use else 1) > 1.0
+  m = re.search(r"\d+(?:\.\d+)?", cell)
+  return float(m.group()) / (100 if "%" in cell else 1) if m else None
 
 
 def hard_issues(report, notes, hard_list=""):
@@ -96,8 +103,16 @@ def hard_issues(report, notes, hard_list=""):
       gaps.append(f"R{n}: {len(cells)} of the 7 fields")
       continue
     _, quantity, value, limit, use, registered, script = cells[:7]
-    if _over(use):
+    u = _use(use)
+    if u is True or (u is not None and u > 1.0):
       broken.append(f"R{n} {quantity}: {value} against the limit {limit} (utilization {use})")
+    elif u is not None and u > HARD_MARGIN:
+      broken.append(f"R{n} {quantity}: {value} against the limit {limit} (utilization {use}, above the"
+                    f" {HARD_MARGIN} margin a re-analysis can erase)")
+    # a total passed a set requirement member by member (pleh-20261208-145929: '10 struts, 169.5 ft' met, while one
+    # opening had no strut)
+    if _SET.search(quantity) and not _MEMBERS.search(value):
+      gaps.append(f"R{n}: {quantity} applies to each member: check every one and give 'k of N' in the value")
     if re.match(r"(?:no|not)\b", registered, re.I):  # 'none' and 'n/a' are not a missing row
       broken.append(f"R{n} {quantity}: missing from the register")
     if script.startswith("/"):

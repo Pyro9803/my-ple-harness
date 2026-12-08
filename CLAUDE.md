@@ -151,7 +151,10 @@ Things that span files:
 - **Time.** `Budget.at(share)` turns a share of the total time into a seconds-left threshold. `orchestrator.step_until`
   caps each verify step at 10% and each fix/optimize step at 12% of the total, never past `STOP_WORK` (10%).
   `time_for` refuses a step that would get under `MIN_STEP_SEC`; `verify_room` refuses a verify that would get under
-  half a verify step, because a verify cut short always counts as FAIL.
+  half a verify step, because a verify cut short always counts as FAIL. A fix or optimize step ends by
+  `fix_until`, with a full verify step and the report still ahead, and does not start when that leaves it under
+  `MIN_STEP_SEC`: unaudited work is never handed in (pleh-20261208-145929 began fix 7 with 1754 s left; its final
+  check got 561 s, was cut short, and the fix was discarded).
 - **Stalls.** Each model call gives up after `CALL_TIMEOUT_SEC` (600 s, 1200 s at max effort) and `agent.run` retries
   it after a `model call timed out after <n> s; again` line (in a wrap-up it returns instead); v2 lost 30-90 min per task to calls that hung 30 min with no byte.
 - **Effort.** `Ctx.effort` starts at `EFFORT`. A reply cut at the output cap with no text and no tool call (it spent
@@ -192,9 +195,12 @@ Things that span files:
 - **Verdict.** Only an explicit last `VERDICT: PASS|FAIL` line counts (`pleh/verdict.py`). An empty or unclear
   report is FAIL. The harness then overrides a PASS to FAIL when a
   deliverable is missing, or when the verifier's `## HARD checks` lines (`R<n> | quantity | value | limit |
-  utilization | registered | script`) show a utilization above 1, an unregistered requirement (`registered` starts with the word `no` or `not`;
+  utilization | registered | script`) show a utilization above 1 or above `verdict.HARD_MARGIN` (0.95: a grader's
+  re-analysis differs by a few percent, and builders are told to keep that margin), an unregistered requirement (`registered` starts with the word `no` or `not`;
   `none` and `n/a` pass), or an incomplete
-  audit: a HARD id with no line, no `## Reported values` section, or no fresh script of the verifier's own under `verify/` (one that
+  audit: a HARD id with no line, a requirement on each member of a set (`each`, `every` or `all` in its quantity)
+  whose value gives no `k of N` count (a total passed "a strut across each opening" with one opening bare), no
+  `## Reported values` section, or no fresh script of the verifier's own under `verify/` (one that
   reads `build/` does not count). The HARD ids come from `hard.txt`; with no `R<n>` line there,
   `verdict.hard_ids` falls back to the notes' Requirements section (any heading level, subheadings included; `hard`
   in any case, not `non-hard`, `not hard` or `soft`; a continuation line counts for the R item above it; a hard

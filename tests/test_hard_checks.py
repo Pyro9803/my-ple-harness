@@ -336,3 +336,25 @@ def test_reported_differences_are_judged_by_number_then_by_word():
   assert judged("28.9", "Quantity") == "off"  # a real line whose quantity is named Quantity
   assert verdict.reported_issues("## Reported values\n| **Quantity** | **Where** | **Reported** | **Own** |"
                                  " **Difference %** | **Tolerance %** |\n|---|---|---|---|---|---|\n") == ([], [])
+
+
+def test_a_utilization_inside_the_margin_is_broken_and_a_fixed_value_is_not():
+  def row(use):
+    return f"## HARD checks\nR1 | zone shear | 842 plf | 852 plf | {use} | n/a | /tmp/harness/verify/a.py\n"
+
+  _, broken, _ = verdict.hard_issues(row("0.988"), "")
+  assert broken == ["R1 zone shear: 842 plf against the limit 852 plf (utilization 0.988, above the 0.95 margin a"
+                    " re-analysis can erase)"]
+  assert verdict.hard_issues(row("0.93"), "")[1] == []
+  assert verdict.hard_issues(row("met"), "")[1] == []
+  assert len(verdict.hard_issues(row("97%"), "")[1]) == 1
+
+
+def test_a_requirement_on_each_member_needs_a_member_count():
+  def gaps(value):
+    report = f"## HARD checks\nR1 | drag strut across each opening | {value} | spans opening | met | n/a | /tmp/harness/verify/a.py\n"
+    return verdict.hard_issues(report, "")[0]
+
+  assert gaps("10 struts, 169.5 ft") == [
+      "R1: drag strut across each opening applies to each member: check every one and give 'k of N' in the value"]
+  assert gaps("6 of 7 openings spanned; EY-1 none") == [] and gaps("7/7 spanned") == []
