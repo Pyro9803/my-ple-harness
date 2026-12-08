@@ -313,8 +313,10 @@ def test_reported_values_under_a_subheading_and_repeated_lines_are_all_judged():
 def test_a_reported_value_the_verifier_did_not_compute_is_a_gap():
   gaps, broken = verdict.reported_issues("## Reported values\nuplift | Zones!H3 | 74.2 psf | - | not computed | 5\n")
   assert broken == [] and gaps == ["uplift in Zones!H3: no value of your own to compare with the reported 74.2 psf"]
-  for cell in ("could not be computed", "unable to verify", "no value available", "wasn't recomputed"):
-    assert verdict.reported_issues(f"## Reported values\nq | f | 1 | - | {cell} | 5\n")[1] == [], cell
+  for cell in ("could not be computed", "unable to verify", "no value available", "wasn't recomputed",
+               "couldn't extract enough data to compute", "-", "n/a", "?"):
+    assert verdict.reported_issues(f"## Reported values\nq | f | 1 | - | {cell} | 5\n") == (
+        ["q in f: no value of your own to compare with the reported 1"], []), cell
   assert verdict.reported_issues("## Reported values\nq | f | 1 | 2 | not equal | 5\n")[1]
   done = "## Reported values\nq | f | 1 | 1 | 0% (no difference compared with recomputation) | 5\n"
   assert verdict.reported_issues(done) == ([], [])
