@@ -4,6 +4,7 @@ One row per trial, newest run first. See README.md for what each file holds.
 
 | run | date | label | sha | model | task | score | cost | min | status | digest |
 |---|---|---|---|---|---|---|---|---|---|---|
+| pleh-20261208-145929 | 2026-12-08 | deepseek-flash fb6e04a trace events, seismic, effort medium, no cap | fb6e04a | openai-compatible/deepseek-v4.1-flash | seismic-diaphragm-shear | 0.245 | $1.02 | 174 | ok; model_error_loop | [digest](runs/pleh-20261208-145929/seismic-diaphragm-shear.md) |
 | pleh-20261208-154220 | 2026-12-08 | deepseek-flash fb6e04a+trace-live, 1 h limit, heat-rejection, effort medium, no cap | fb6e04a | openai-compatible/deepseek-v4.1-flash | heat-rejection-life-cycle-cost | 0.000 | $0.12 | 22 | ok; model_error_loop, nothing_built | [digest](runs/pleh-20261208-154220/heat-rejection-life-cycle-cost.md) |
 | pleh-20261208-113517 | 2026-12-08 | deepseek-flash 30f46bf orient HARD-list turn + reported values + snapshot notes, seismic, effort medium, no cap | 30f46bf | openai-compatible/deepseek-v4.1-flash | seismic-diaphragm-shear | 0.271 | $0.77 | 164 | ok | [digest](runs/pleh-20261208-113517/seismic-diaphragm-shear.md) |
 | pleh-20261208-074708 | 2026-12-08 | hy4-flash 683af5c reported values + snapshot notes, device-takeoff, effort medium, no cap | 683af5c | openai-compatible/hy4-flash | data-hall-device-takeoff | 0.191 | $0.52 | 178 | ok | [digest](runs/pleh-20261208-074708/data-hall-device-takeoff.md) |
