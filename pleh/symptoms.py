@@ -34,13 +34,15 @@ class Stop(Exception):
 
 class Symptoms:
 
-  def __init__(self, log):
-    self.log, self.seen, self.phase = log, Counter(), "start"
+  def __init__(self, log, event=None):
+    self.log, self.event, self.seen, self.phase = log, event, Counter(), "start"
 
   async def __call__(self, code, detail=""):
     self.seen[code] += 1
     if self.seen[code] <= 3:  # the summary line counts the rest
       await self.log(f"SYMPTOM {code} [{self.phase}]: {' '.join(detail.split())[:300]}")
+    if self.event:
+      await self.event("symptom", code=code, detail=" ".join(detail.split())[:300])
     if CODES[code][0] and STOP:
       raise Stop(code)
 

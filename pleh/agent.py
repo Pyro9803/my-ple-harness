@@ -5,9 +5,11 @@ import contextlib
 import json
 import os
 import re
+import time
 
 import openai
 
+from .events import Events, clip
 from .prompts import HANDOVER_FILE
 from .symptoms import Symptoms
 
@@ -112,7 +114,8 @@ class Ctx:
 
   def __init__(self, session, budget, toolbox):
     self.session, self.budget, self.toolbox = session, budget, toolbox
-    self.symptom = Symptoms(session.log)
+    self.event = Events(session, budget)  # the trace: see pleh/events.py
+    self.symptom = Symptoms(session.log, self.event)
     self.effort = EFFORT  # lowered for the rest of the task by a reply lost to reasoning
 
 
@@ -160,15 +163,19 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
                max_completion_tokens=MAX_OUTPUT_TOKENS)
     if ctx.effort.lower() not in ("none", "off"):
       req["reasoning_effort"] = ctx.effort
+    began = time.monotonic()
     try:
       reply = await asyncio.wait_for(client().chat.completions.create(**req), timeout)
     except asyncio.TimeoutError:
+      await ctx.event("call_failed", seconds=round(time.monotonic() - began, 1), error="timed out", wrap_up=wrap_up)
       if wrap_up:
         return head, reason
       await s.log(f"model call timed out after {timeout:.0f} s; again")
       continue
     except openai.APIError as exc:
       status = getattr(exc, "status_code", None)
+      await ctx.event("call_failed", seconds=round(time.monotonic() - began, 1), status=status,
+                      error=str(exc)[:300], wrap_up=wrap_up)
       if status in (400, 413, 422) and CONTEXT_FULL.search(str(exc)):
         if shorten(messages):
           await s.log("context full: cut old tool results")
@@ -177,6 +184,7 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
         # a fresh conversation from the notes helps only once this one has grown past them, else it loops
         out = "handover" if handover and any(m["role"] == "tool" for m in messages) else "wrap_up"
         await s.log(f"step ends ({out}): context full, nothing left to cut")
+        await ctx.event("step_end", reason=out, why="context full")
         return head, out
       if status == 400 and prune_images(messages, 0, "[image not shown: this model takes no images]"):
         ctx.toolbox.images = False
@@ -225,12 +233,20 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
       s.final_message = text
     # sent back as returned: Gemini refuses a tool call without its thought signature
     turn = message.model_dump(exclude_none=True)
+    usage = reply.usage
+    await ctx.event(
+        "call", seconds=round(time.monotonic() - began, 1), prompt_tokens=prompt_tokens,
+        output_tokens=usage.completion_tokens if usage else None,
+        cached_tokens=(getattr(getattr(usage, "prompt_tokens_details", None), "cached_tokens", 0) or 0) if usage
+        else None, finish=reply.choices[0].finish_reason, wrap_up=wrap_up, effort=ctx.effort,
+        tools=[c["function"]["name"] for c in turn.get("tool_calls", [])], text=clip(message.content))
     if wrap_up or not message.tool_calls:
       turn.pop("tool_calls", None)
       if message.content:
         messages.append(turn)
       if wrap_up or (message.content and not cut) or nudges == MAX_NUDGES:
         await s.log(f"step ends ({reason}): {' '.join(text.split())[:400] or '(no text)'}")
+        await ctx.event("step_end", reason=reason, chars=len(text))
         if m := GAVE_UP.search(text):
           await ctx.symptom("gave_up", text[max(0, m.start() - 80):m.end() + 120])
         return text, reason
