@@ -4,6 +4,7 @@ One row per trial, newest run first. See README.md for what each file holds.
 
 | run | date | label | sha | model | task | score | cost | min | status | digest |
 |---|---|---|---|---|---|---|---|---|---|---|
+| pleh-20261208-113517 | 2026-12-08 | deepseek-flash 30f46bf orient HARD-list turn + reported values + snapshot notes, seismic, effort medium, no cap | 30f46bf | openai-compatible/deepseek-v4.1-flash | seismic-diaphragm-shear | 0.271 | $0.77 | 164 | ok | [digest](runs/pleh-20261208-113517/seismic-diaphragm-shear.md) |
 | pleh-20261208-074708 | 2026-12-08 | hy4-flash 683af5c reported values + snapshot notes, device-takeoff, effort medium, no cap | 683af5c | openai-compatible/hy4-flash | data-hall-device-takeoff | 0.191 | $0.52 | 178 | ok | [digest](runs/pleh-20261208-074708/data-hall-device-takeoff.md) |
 | pleh-20261208-072547 | 2026-12-08 | deepseek-flash b412cc5 reported values + snapshot notes, device-takeoff, effort medium, no cap | 683af5c | openai-compatible/deepseek-v4.1-flash | data-hall-device-takeoff | 0.191 | $0.77 | 167 | ok; empty_audit | [digest](runs/pleh-20261208-072547/data-hall-device-takeoff.md) |
 | pleh-20261208-012349 | 2026-12-07 | deepseek-flash 604489a blind verifier + CAD tables + helpers, 2 code-graded tasks, effort medium, no cap | 604489a | openai-compatible/deepseek-v4.1-flash | roof-deck-design | 0.114 | $0.95 | 170 | ok | [digest](runs/pleh-20261208-012349/roof-deck-design.md) |

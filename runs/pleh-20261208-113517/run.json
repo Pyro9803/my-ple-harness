@@ -1,0 +1,36 @@
+{
+  "run": "pleh-20261208-113517",
+  "date": "2026-12-08T07:20:43Z",
+  "label": "deepseek-flash 30f46bf orient HARD-list turn + reported values + snapshot notes, seismic, effort medium, no cap",
+  "git_sha": "30f46bf",
+  "git_dirty": true,
+  "model": "openai-compatible/deepseek-v4.1-flash",
+  "model_base_url": "http://172.17.0.1:11434/v1",
+  "env": {
+    "REASONING_EFFORT": "medium",
+    "MODEL_METERED": "1",
+    "TIME_LIMIT_SEC": "10800",
+    "STOP_ON_SYMPTOMS": "1"
+  },
+  "mean_score": 0.270588,
+  "cost_usd": 0.7695,
+  "trials": [
+    {
+      "task": "seismic-diaphragm-shear",
+      "score": 0.270588,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 163.6,
+      "cost_usd": 0.7695,
+      "tokens": {
+        "input": 32373928,
+        "cache": 30851200,
+        "output": 747539
+      },
+      "symptoms": [],
+      "digest": "seismic-diaphragm-shear.md",
+      "notes": "seismic-diaphragm-shear.notes.md"
+    }
+  ]
+}
