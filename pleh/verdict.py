@@ -117,23 +117,28 @@ def reported_issues(report):
   A line is <quantity> | <where> | <reported> | <own value> | <difference %> | <tolerance %>. A number the
   deliverables report that differs from the verifier's own by more than the tolerance is broken, like a HARD limit:
   graders failed hard families on reported values the audit had passed (pleh-20261208-012349: collector force 11.3
-  reported against 15.9 kip re-derived). No such heading is a gap; a heading with no line (nothing reported) is not.
+  reported against 15.9 kip re-derived). Every line of the last such section is judged. No such heading is a gap, and
+  so is a line whose difference says the value was not computed; a heading with no line (nothing reported) is not.
   """
-  rows, inside, seen = {}, False, False
+  rows, gaps, level, seen = [], [], 0, False
   for line in (report or "").splitlines():
-    if line.lstrip().startswith("#"):
-      inside = bool(re.match(r"^\s*#+\s*Reported values", line, re.I))
-      seen = seen or inside
+    if m := re.match(r"\s*(#+)\s*(.*)", line):
+      if re.match(r"Reported values", m.group(2), re.I):
+        rows, gaps, level, seen = [], [], len(m.group(1)), True  # a section written again replaces the earlier one
+      elif len(m.group(1)) <= level:  # a deeper heading (### Scenario S05) stays inside the section
+        level = 0
       continue
     cells = [c.strip() for c in line.strip().strip("|").split("|")]
-    if inside and len(cells) >= 5:  # a later line for the same quantity and place replaces the earlier one
-      rows[(cells[0], cells[1])] = cells + [""]  # a tolerance left blank
+    if level and len(cells) >= 5:
+      rows.append(cells + [""])  # a tolerance left blank
   broken = []
-  for quantity, where, reported, own, diff, tolerance in (c[:6] for c in rows.values()):
+  for quantity, where, reported, own, diff, tolerance in (c[:6] for c in rows):
     low = diff.lower()
     d, t = _NUMBER.search(diff.replace(",", "")), _NUMBER.search(tolerance.replace(",", ""))
-    if re.search(r"\b(differs?|mismatch|not|inf\w*|undefined)\b", low) or (
+    if re.search(r"\bnot\s+(re)?(comput|check|calculat|verif|deriv|compar|available)", low):
+      gaps.append(f"{quantity} in {where}: no value of your own to compare with the reported {reported}")
+    elif re.search(r"\b(differs?|mismatch|not|inf\w*|undefined)\b", low) or (
         d and not low.startswith(("match", "same")) and float(d.group()) > (float(t.group()) if t else DEFAULT_TOLERANCE_PCT)):
       broken.append(f"{quantity} in {where}: reported {reported}, recomputed {own} (difference {diff}, tolerance"
                     f" {tolerance or 'not given'})")
-  return ([] if seen else ["no ## Reported values section"]), broken
+  return gaps + ([] if seen else ["no ## Reported values section"]), broken

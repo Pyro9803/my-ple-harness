@@ -293,3 +293,18 @@ def test_reported_differences_in_other_spellings_are_read():
 
   assert off("1e2%") and off("1,200 %") and off("undefined") and off("inf") and off("8", "")
   assert not off("1e-2%") and not off("4", "") and not off("match")
+
+
+def test_reported_values_under_a_subheading_and_repeated_lines_are_all_judged():
+  off = "collector | Diaphragm!F | 11.3 | 15.9 | 28.9 | 7.5\n"
+  fine = "collector | Diaphragm!F | 22.8 | 23.0 | 0.9 | 7.5\n"
+  assert len(verdict.reported_issues(f"## Reported values\n### Scenario S05\n{off}### Scenario S06\n{fine}")[1]) == 1
+  assert len(verdict.reported_issues(f"## Reported values\n{off}{fine}")[1]) == 1
+  assert verdict.reported_issues(f"## Reported values\n{fine}## Issues\n{off}") == ([], [])
+  # the follow-up reply states the section again: it replaces the first
+  assert verdict.reported_issues(f"## Reported values\n{off}\n(After)\n## Reported values\n{fine}") == ([], [])
+
+
+def test_a_reported_value_the_verifier_did_not_compute_is_a_gap():
+  gaps, broken = verdict.reported_issues("## Reported values\nuplift | Zones!H3 | 74.2 psf | - | not computed | 5\n")
+  assert broken == [] and gaps == ["uplift in Zones!H3: no value of your own to compare with the reported 74.2 psf"]
