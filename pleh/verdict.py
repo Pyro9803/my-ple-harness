@@ -129,23 +129,31 @@ def reported_issues(report):
         level = len(m.group(1)) if re.match(r"Reported values", m.group(2), re.I) else 0
         under, seen = [], seen or level > 0
       continue
-    cells = [c.strip() for c in line.strip().strip("|").split("|")]
+    cells = [c.strip(" \t*_`") for c in line.strip().strip("|").split("|")]
     if level and len(cells) >= 5:
       # only the same reported value restated (the follow-up reply) replaces a line: one line per scenario with
       # the same quantity and place must not hide another
       rows[(tuple(under), *(c.lower() for c in cells[:3]))] = cells + [""]  # a tolerance left blank
   broken = []
   for quantity, where, reported, own, diff, tolerance in (c[:6] for c in rows.values()):
-    low, fine = diff.lower(), diff.lower().startswith(("match", "same"))
+    low = diff.lower()
     d, t = _NUMBER.search(diff.replace(",", "")), _NUMBER.search(tolerance.replace(",", ""))
-    if quantity.lower() == "quantity" or not re.search(r"[^\s:-]", quantity + where + reported):
+    if low.startswith("difference") and not d or not re.search(r"[^\s:-]", quantity + where + reported):
       continue  # the header of a table, or its |---| line
-    if re.search(r"(\bnot\b|n't\b|\bunable\b).*?\b(re-?)?(comput|check|calculat|verif|deriv|compar|availab|determin)"
-                 r"|\bno\s+(own\s+)?(value|result)\b", low) or not (d or fine or re.search(r"\b(differs?|mismatch|not|inf\w*|undefined)\b", low)):
-      # a difference that states neither a number nor match or differs was not judged by anyone
+    agrees = re.search(r"\b(match|same|equal|identical|agree|within|tolerance)", low)
+    if low.startswith(("match", "same")):
+      off = False
+    elif d:
+      off = float(d.group()) > (float(t.group()) if t else DEFAULT_TOLERANCE_PCT)
+    elif re.search(r"\b(differs?|different|mismatch|inf\w*|undefined)\b", low) or (
+        agrees and re.search(r"\b(not?|doesn't|don't|isn't)\b", low[:agrees.start()])):
+      off = True
+    elif agrees:
+      off = False
+    else:  # a difference that states neither a number nor match or differs was not judged by anyone
       gaps.append(f"{quantity} in {where}: no value of your own to compare with the reported {reported}")
-    elif re.search(r"\b(differs?|mismatch|not|inf\w*|undefined)\b", low) or (
-        d and not fine and float(d.group()) > (float(t.group()) if t else DEFAULT_TOLERANCE_PCT)):
+      continue
+    if off:
       broken.append(f"{quantity} in {where}: reported {reported}, recomputed {own} (difference {diff}, tolerance"
                     f" {tolerance or 'not given'})")
   return gaps + ([] if seen else ["no ## Reported values section"]), broken

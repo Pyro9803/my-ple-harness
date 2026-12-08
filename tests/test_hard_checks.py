@@ -320,3 +320,18 @@ def test_a_reported_value_the_verifier_did_not_compute_is_a_gap():
   assert verdict.reported_issues("## Reported values\nq | f | 1 | 2 | not equal | 5\n")[1]
   done = "## Reported values\nq | f | 1 | 1 | 0% (no difference compared with recomputation) | 5\n"
   assert verdict.reported_issues(done) == ([], [])
+
+
+def test_reported_differences_are_judged_by_number_then_by_word():
+  def judged(diff, quantity="q"):
+    gaps, broken = verdict.reported_issues(f"## Reported values\n| {quantity} | f | 1 | 2 | {diff} | 5 |\n")
+    return "gap" if gaps else "off" if broken else "fine"
+
+  for cell in ("**match**", "exact match", "match (0.0 %)", "identical", "0% (no difference compared with recomputation)"):
+    assert judged(cell) == "fine", cell
+  for cell in ("28.9% - not within the stated tolerance when independently recomputed", "does not match",
+               "not within tolerance", "not equal", "differs", "**mismatch**"):
+    assert judged(cell) == "off", cell
+  assert judged("28.9", "Quantity") == "off"  # a real line whose quantity is named Quantity
+  assert verdict.reported_issues("## Reported values\n| **Quantity** | **Where** | **Reported** | **Own** |"
+                                 " **Difference %** | **Tolerance %** |\n|---|---|---|---|---|---|\n") == ([], [])
