@@ -118,7 +118,7 @@ def reported_issues(report):
   deliverables report that differs from the verifier's own by more than the tolerance is broken, like a HARD limit:
   graders failed hard families on reported values the audit had passed (pleh-20261208-012349: collector force 11.3
   reported against 15.9 kip re-derived). Every line is judged; one that restates the same reported value replaces the earlier one. No such heading is a gap, and
-  so is a line whose difference says the value was not computed; a heading with no line (nothing reported) is not.
+  so is a line whose difference starts with neither a number nor match or differs; a heading with no line (nothing reported) is not.
   """
   rows, gaps, level, under, seen = {}, [], 0, [], False
   for line in (report or "").splitlines():
@@ -136,22 +136,21 @@ def reported_issues(report):
       rows[(tuple(under), *(c.lower() for c in cells[:3]))] = cells + [""]  # a tolerance left blank
   broken = []
   for quantity, where, reported, own, diff, tolerance in (c[:6] for c in rows.values()):
-    low = diff.lower()
-    d, t = _NUMBER.search(diff.replace(",", "")), _NUMBER.search(tolerance.replace(",", ""))
-    if low.startswith("difference") and not d or not re.search(r"[^\s:-]", quantity + where + reported):
+    low = diff.lower().lstrip("~≈<>=+-± ")
+    d, t = re.match(_NUMBER, low.replace(",", "")), _NUMBER.search(tolerance.replace(",", ""))
+    if low.startswith("difference") or not re.search(r"[^\s:-]", quantity + where + reported):
       continue  # the header of a table, or its |---| line
-    agrees = re.search(r"\b(match|same|equal|identical|agree|within|tolerance)", low)
-    if low.startswith(("match", "same")):
-      off = False
-    elif d:
+    # only how the cell starts counts, as the prompt asks: a number, match, or differs. Guessing at free wording
+    # passed "unable to compare within tolerance" and "differs (own value is 0)"
+    if d:
       off = float(d.group()) > (float(t.group()) if t else DEFAULT_TOLERANCE_PCT)
-    elif re.search(r"\b(differs?|different|mismatch|inf\w*|undefined)\b", low) or (
-        agrees and re.search(r"\b(not?|doesn't|don't|isn't)\b", low[:agrees.start()])):
-      off = True
-    elif agrees:
+    elif re.match(r"(exact(ly)?\s+)?(match|same|identical|equal)", low):
       off = False
-    else:  # a difference that states neither a number nor match or differs was not judged by anyone
-      gaps.append(f"{quantity} in {where}: no value of your own to compare with the reported {reported}")
+    elif re.match(r"differ|mismatch|(does\s+)?not\s+(match|equal|the same|within)|no\s+match|inf|undefined|outside|exceed", low):
+      off = True
+    else:
+      gaps.append(f"{quantity} in {where}: the difference from your own value must start with a number in %, or"
+                  f" with match or differs, not '{diff}'")
       continue
     if off:
       broken.append(f"{quantity} in {where}: reported {reported}, recomputed {own} (difference {diff}, tolerance"
