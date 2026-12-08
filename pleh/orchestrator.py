@@ -207,7 +207,7 @@ class Run:
     return text, reason
 
   async def hard_check(self, report, notes, hard_list):
-    """The verifier's ## HARD checks lines, with its scripts checked on disk: (gaps, broken)."""
+    """The verifier's ## HARD checks and ## Reported values lines, with its scripts checked on disk: (gaps, broken)."""
     gaps, broken, scripts = verdict.hard_issues(report, notes, hard_list)
     if scripts:  # its own and fresh (verify/ is wiped before each audit), not the builder's code
       _, out = await self.sh(
@@ -215,7 +215,8 @@ class Run:
           f" *) echo \"$p: not under {prompts.HOME}/verify/\"; continue;; esac; [ -s \"$p\" ] || echo \"$p: missing\";"
           f" grep -qs '{prompts.HOME}/build' \"$p\" && echo \"$p: uses the builder's files\"; done")
       gaps += out.strip().splitlines()
-    return gaps, broken
+    more_gaps, off = verdict.reported_issues(report)
+    return gaps + more_gaps, broken + [f"reported value off: {x}" for x in off]
 
   async def sums(self):
     """{path: sha256} of the listed deliverables and the files under build/, from one exec."""

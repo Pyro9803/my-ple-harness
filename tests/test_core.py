@@ -140,7 +140,7 @@ def run_flow(verdicts, monkeypatch, step_sec=600, after_optimize=None):
       s.now = after_optimize(s)
     if role == "INDEPENDENT VERIFIER":
       v = next(seq, "PASS")
-      return v if "\n" in v else f"report\nVERDICT: {v}", "done"
+      return v if "\n" in v else f"report\n## Reported values\nVERDICT: {v}", "done"
     if final:
       s.final_message = role
     return role, "done"
