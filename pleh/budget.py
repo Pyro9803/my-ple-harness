@@ -14,6 +14,7 @@ PRICES = {
     "gemma-4-26b": (0.15, 0.015, 0.60),
     "gpt-oss-120b": (0.09, 0.09, 0.36),
     "deepseek-v4.1-flash": (0.15, 0.003, 0.60),
+    "glm-5.3": (1.40, 0.26, 4.40),  # OpenCode Go list price
 }
 # unknown model: assume a pro-tier price. Locality, not the name, makes a model free (`local=`).
 FALLBACK_PRICE = (1.25, 0.3125, 10.00)
