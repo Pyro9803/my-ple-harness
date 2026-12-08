@@ -15,6 +15,7 @@ from .tools import Toolbox, clip
 
 # shares of the total time: a phase wraps up when this share is left
 ORIENT_UNTIL = 0.90
+HARD_LIST_LEN = 0.03  # share of the total: the turn that only writes the HARD list after an orient cut short
 # the first build ends by ~1.2 h of 6 h, or once it has spent this share of a money cap: then a missing deliverable
 # gets a build step of its own (4 of 4 first builds in v2/v3 ended with none on disk, one after spending 80% of $2)
 BUILD_UNTIL, BUILD_SPEND = 0.80, 0.35
@@ -295,12 +296,21 @@ class Run:
     await self.phase("orient")
     msgs = [{"role": "system", "content": self.system(prompts.ORIENT)},
             {"role": "user", "content": s.instruction}]
-    text, _ = await agent.run(self.ctx, msgs, b.at(ORIENT_UNTIL))
+    text, reason = await agent.run(self.ctx, msgs, b.at(ORIENT_UNTIL))
     if not (await self.read(prompts.NOTES)).strip():
       await self.ctx.symptom("no_notes", f"{prompts.NOTES} is missing or empty after orient")
       if text.strip():  # a wrap-up allows no tool call: its reply is all that is left of the reading
         with contextlib.suppress(taskbridge.TaskError):
           await s.write_file(prompts.NOTES, f"# Notes (orient ran out of time; this is its last reply)\n\n{text}")
+    # a wrap-up allows no tool call, so an orient cut short before it wrote the HARD list could not write it then
+    # (pleh-20261208-072547: three audits ran with an empty list). It has read the documents: the same conversation
+    # writes the list in a short turn of its own
+    left = b.left()
+    until = max(b.at(BUILD_UNTIL), 0.0 if left is None else left - b.at(HARD_LIST_LEN))
+    if reason == "wrap_up" and not verdict.hard_ids("", await self.read(prompts.HARD_FILE)) and self.time_for(until):
+      await s.log(f"orient ended ({reason}) with no R<n> line in {prompts.HARD_FILE}: a turn to write it")
+      msgs.append({"role": "user", "content": prompts.HARD_LIST})
+      await agent.run(self.ctx, msgs, until)
     await self.mark_start()
 
     # build
