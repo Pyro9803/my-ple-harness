@@ -244,3 +244,35 @@ def test_a_killed_run_with_no_live_container_shows_stopped_not_running(tmp_path,
   monkeypatch.setattr(dashboard, "docker_out", lambda args, timeout=10: "")
   row = dashboard.scan(tmp_path, exp_path=tmp_path / "EXPERIMENTS.md")[0]
   assert row["status"] == "stopped" and row["outcome"] == "STOPPED"
+
+
+def test_the_trial_page_gets_its_trace_as_one_row_per_phase():
+  events = [
+      {"event": "run_start", "t": 0, "phase": "start"},
+      {"event": "phase_start", "t": 1, "phase": "orient"},
+      {"event": "call", "t": 30, "phase": "orient", "seconds": 20.5, "output_tokens": 300, "tools": ["bash"],
+       "text": "Reading the\ncriteria manual."},
+      {"event": "call_failed", "t": 60, "phase": "orient", "seconds": 600, "error": "timed out"},
+      {"event": "step_end", "t": 90, "phase": "orient", "reason": "wrap_up"},
+      {"event": "orient_end", "t": 91, "phase": "orient", "reason": "wrap_up", "notes_chars": 5000, "hard_ids": 0},
+      {"event": "phase_start", "t": 100, "phase": "verify 1"},
+      {"event": "audit_start", "t": 101, "phase": "verify 1", "hard_ids": ["1", "2"], "deliverables": {"/a": "x"}},
+      {"event": "symptom", "t": 102, "phase": "verify 1", "code": "empty_audit", "detail": "no R<n> line"},
+      {"event": "call", "t": 150, "phase": "verify 1", "seconds": 40, "output_tokens": 900, "tools": [], "text": ""},
+      {"event": "audit", "t": 200, "phase": "verify 1", "verdict": "FAIL", "said": "PASS", "broken": ["R1"],
+       "gaps": []},
+      {"event": "snapshot", "t": 201, "phase": "verify 1", "ok": True},
+      {"event": "run_end", "t": 260, "phase": "verify 1", "spent": 0.5, "calls": 2},
+  ]
+  start, orient, audit = dashboard.trace_phases(events)
+  assert (start["phase"], start["seconds"], start["calls"]) == ("start", 1, 0)
+  assert (orient["t"], orient["seconds"], orient["calls"], orient["failed_calls"]) == (1, 99, 1, 1)
+  assert (orient["call_seconds"], orient["output_tokens"]) == (20.5, 300)
+  assert orient["lines"][0] == {"t": 30, "kind": "call", "text": "[bash] Reading the criteria manual."}
+  assert orient["notes"] == ["model call failed after 600 s: timed out", "step ended: wrap_up",
+                             "orient left 5000 characters of notes and 0 HARD ids"]
+  assert audit["seconds"] == 160 and audit["calls"] == 1 and len(audit["lines"]) == 5  # a silent call is no line
+  assert audit["notes"][:3] == ["audit covers 2 HARD ids and 1 deliverables", "SYMPTOM empty_audit: no R<n> line",
+                                "audit FAIL (the verifier said PASS): 1 broken, 0 gaps"]
+  assert [x["kind"] for x in audit["lines"]] == ["note", "bad", "bad", "good", "note"]
+  assert dashboard.trace_phases([]) == []

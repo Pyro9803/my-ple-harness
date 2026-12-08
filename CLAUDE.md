@@ -28,6 +28,8 @@ cd ../ple && set -a && . ./local.env && set +a && uv run python -m kit check ../
 scripts/dev3.sh "<label>"          # TASKS=id,id overrides the set; PLE_DIR overrides ../ple
 python3 scripts/summarize.py ../ple/runs/<run> <label>   # re-summarise an existing run
 python3 scripts/calibrate.py [../ple/runs]   # every trial's audits against its grader: was a verifier PASS right?
+python3 scripts/trace_events.py [../ple/runs]   # the trace of every trial, as agent/events.jsonl (dev3.sh runs it)
+uv run --with duckdb python scripts/trace_events.py --sql "select phase, sum(seconds) from calls group by all"
 scripts/view_all.sh [port]         # one Harbor viewer (default :8090) over every run, via symlinks in ../ple/runs/_all
 python3 scripts/dashboard.py       # :8091 table of every trial, newest first: status, last phase, score, cost
                                    # (live calls from the egress proxy log; live spend and tokens from
@@ -167,6 +169,14 @@ Things that span files:
   `COST_CAP_USD`) prices it anyway, for a metered remote model behind a local proxy. `Budget` and the dashboard both
   read it from there. `scripts/opencode_go_proxy.py` is such a proxy (dev only): it adds the `x-opencode-session`
   header OpenCode Go needs, reads `OPENCODE_API_KEY`, and binds the docker bridge, `172.17.0.1:11435`.
+- **Trace.** `ctx.event(name, **fields)` (`pleh/events.py`) logs one `EVENT {json}` line with `seq`, `t` (seconds
+  since the task started) and `phase`: `run_start`, `phase_start`, `call` (one per model reply: seconds, tokens,
+  tools called, the first 800 characters it said), `call_failed`, `step_end`, `orient_end`, `audit_start` (HARD ids,
+  `hard.txt`, a checksum per deliverable), `audit` (verdict, what the verifier said, broken lines, gaps, rank),
+  `snapshot`, `restore`, `symptom`, `run_end`. They ride in the log because that is all the evaluator keeps of a
+  run. `scripts/trace_events.py` writes them to `agent/events.jsonl` per trial and queries them with DuckDB (table
+  `events`; views `calls`, `phases`, `audits`, `symptoms`); `dev3.sh` runs it with `--require`, which fails on a
+  trial that logged none. An event never raises and never exceeds the 20k log cut. Runs before this have no events.
 - **Live telemetry.** `orchestrator` wraps the session in `pleh/live.LiveSession`, which appends one JSON line per
   log, usage, exec, read and write to `LIVE_FILE` (`/tmp/pleh-live.jsonl` in the serve container) for the dashboard.
   It must never raise: a failed write is ignored and a bad argument still reaches taskbridge, which returns the error.

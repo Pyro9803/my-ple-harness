@@ -160,6 +160,24 @@ function liveSection(t) {
     + `<div><h3>Workspace files</h3>${files || `<div class="sub">No live file data</div>`}</div></div></div>`;
 }
 
+// the trace events of a finished or running trial (pleh/events.py), one row per phase; dashboard.trace_phases
+function traceSection(rows) {
+  if (!rows.length) return `<div class="sec"><h2>Trace</h2><div class="sub">No trace events in this trial's log (it ran before the harness logged them).</div></div>`;
+  const clock = (s) => s == null ? "-" : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  const colour = { bad: "#b91c1c", good: "#15803d", call: "#374151", note: "#1d4ed8" };
+  const body = rows.map((r) =>
+    `<tr><td><b>${esc(r.phase)}</b></td><td class="n">${clock(r.t)}</td><td class="n">${clock(r.seconds)}</td>`
+    + `<td class="n">${r.calls}${r.failed_calls ? ` (+${r.failed_calls} failed)` : ""}</td><td class="n">${clock(r.call_seconds)}</td>`
+    + `<td class="n">${r.output_tokens.toLocaleString()}</td><td>${r.notes.map(esc).join("<br>") || "-"}</td></tr>`).join("");
+  const detail = rows.map((r) =>
+    `<details><summary><b>${esc(r.phase)}</b> <span class="sub">${r.lines.length} lines</span></summary><pre>`
+    + r.lines.map((l) => `<span style="color:${colour[l.kind] || colour.note}">${clock(l.t)}  ${esc(l.text)}</span>`).join("\n")
+    + `</pre></details>`).join("");
+  return `<div class="sec"><h2>Trace (${rows.length} phases)</h2><table><thead><tr><th>Phase</th><th class="n">Start</th><th class="n">Length</th>`
+    + `<th class="n">Model calls</th><th class="n">In calls</th><th class="n">Output tokens</th><th>What happened</th></tr></thead><tbody>${body}</tbody></table>`
+    + `<h3 style="margin-top:12px">What the model said and did, by phase</h3>${detail}</div>`;
+}
+
 function renderDiagnostics() {
   const t = DIAG.trial || {}, v = t.verifier || {}, f = t.funnel || {};
   document.getElementById("metaBadges").innerHTML =
@@ -208,6 +226,7 @@ function renderDiagnostics() {
   ).join("")}</div>`;
 
   html += liveSection(t);
+  html += traceSection(DIAG.trace || []);
 
   if (t.regrades?.length) {
     html += `<div class="sec"><h2>Merged Regrade Attempts (${t.regrades.length})</h2><table><thead><tr><th>Attempt</th><th>Outcome</th><th class="n">Score</th><th>Detail</th></tr></thead><tbody>`
