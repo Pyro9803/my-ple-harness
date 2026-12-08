@@ -1,0 +1,36 @@
+{
+  "run": "pleh-20261208-074708",
+  "date": "2026-12-08T03:47:18Z",
+  "label": "hy4-flash 683af5c reported values + snapshot notes, device-takeoff, effort medium, no cap",
+  "git_sha": "683af5c",
+  "git_dirty": true,
+  "model": "openai-compatible/hy4-flash",
+  "model_base_url": "http://172.17.0.1:11434/v1",
+  "env": {
+    "REASONING_EFFORT": "medium",
+    "MODEL_METERED": "1",
+    "TIME_LIMIT_SEC": "10800",
+    "STOP_ON_SYMPTOMS": "1"
+  },
+  "mean_score": 0.191304,
+  "cost_usd": 0.5246,
+  "trials": [
+    {
+      "task": "data-hall-device-takeoff",
+      "score": 0.191304,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "OK",
+      "minutes": 178.5,
+      "cost_usd": 0.5246,
+      "tokens": {
+        "input": 40379366,
+        "cache": 35720192,
+        "output": 324813
+      },
+      "symptoms": [],
+      "digest": "data-hall-device-takeoff.md",
+      "notes": "data-hall-device-takeoff.notes.md"
+    }
+  ]
+}
