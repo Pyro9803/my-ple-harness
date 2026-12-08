@@ -92,7 +92,8 @@ grade whole output directories.
   builders only edit in `## Status` (a handover once overwrote 21 KB of requirements with 6 KB of status). Past
   `NOTES_CHARS` (200k, head and tail kept) it logs `SYMPTOM notes_clipped`: the cut middle holds the Requirements.
 - `/tmp/harness/deliverables.txt`: one final file path per line. Used for the missing-file check, the snapshot and
-  the restore. Every harness command that reads it goes through `orchestrator.on_list`, which strips CRLF line
+  the restore (the snapshot also holds the notes, the handover, `hard.txt` and the scripts under `build/`, so a restored version
+  comes back with the notes and the build that describe it). Every harness command that reads it goes through `orchestrator.on_list`, which strips CRLF line
   ends in place first (a `\r` in every path made files on disk count as missing).
 - `/tmp/harness/hard.txt` (`prompts.HARD_FILE`): the authoritative HARD list, one `R<n> | quantity | limit with
   units` line per HARD requirement. ORIENT writes it with the Requirements matrix; a builder that finds another HARD
