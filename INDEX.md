@@ -4,6 +4,7 @@ One row per trial, newest run first. See README.md for what each file holds.
 
 | run | date | label | sha | model | task | score | cost | min | status | digest |
 |---|---|---|---|---|---|---|---|---|---|---|
+| pleh-20261208-072547 | 2026-12-08 | deepseek-flash b412cc5 reported values + snapshot notes, device-takeoff, effort medium, no cap | 683af5c | openai-compatible/deepseek-v4.1-flash | data-hall-device-takeoff | 0.191 | $0.77 | 167 | ok; empty_audit | [digest](runs/pleh-20261208-072547/data-hall-device-takeoff.md) |
 | pleh-20261208-012349 | 2026-12-07 | deepseek-flash 604489a blind verifier + CAD tables + helpers, 2 code-graded tasks, effort medium, no cap | 604489a | openai-compatible/deepseek-v4.1-flash | roof-deck-design | 0.114 | $0.95 | 170 | ok | [digest](runs/pleh-20261208-012349/roof-deck-design.md) |
 | pleh-20261208-012349 | 2026-12-07 | deepseek-flash 604489a blind verifier + CAD tables + helpers, 2 code-graded tasks, effort medium, no cap | 604489a | openai-compatible/deepseek-v4.1-flash | wind-diaphragm-shear | 0.260 | $0.78 | 167 | ok | [digest](runs/pleh-20261208-012349/wind-diaphragm-shear.md) |
 | pleh-20261207-212409 | 2026-12-07 | deepseek-flash 035eb47 unseen tasks, effort medium, no cap | 035eb47 | openai-compatible/deepseek-v4.1-flash | seismic-diaphragm-shear | 0.250 | $0.76 | 166 | ok | [digest](runs/pleh-20261207-212409/seismic-diaphragm-shear.md) |
