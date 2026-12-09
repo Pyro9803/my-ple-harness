@@ -1,0 +1,36 @@
+{
+  "run": "pleh-20261209-081842",
+  "date": "2026-12-09T03:59:23Z",
+  "label": "deepseek-flash e3a3f84 (PR #32+#33) parse + coverage rank, heat-rejection, 3 h, effort medium",
+  "git_sha": "e3a3f84",
+  "git_dirty": true,
+  "model": "openai-compatible/deepseek-v4.1-flash",
+  "model_base_url": "http://172.17.0.1:11434/v1",
+  "env": {
+    "REASONING_EFFORT": "medium",
+    "MODEL_METERED": "1",
+    "STOP_ON_SYMPTOMS": "1",
+    "TIME_LIMIT_SEC": "10800"
+  },
+  "mean_score": 0.307143,
+  "cost_usd": 0.6723,
+  "trials": [
+    {
+      "task": "heat-rejection-life-cycle-cost",
+      "score": 0.307143,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 160.1,
+      "cost_usd": 0.6723,
+      "tokens": {
+        "input": 35066610,
+        "cache": 33587072,
+        "output": 582657
+      },
+      "symptoms": [],
+      "digest": "heat-rejection-life-cycle-cost.md",
+      "notes": "heat-rejection-life-cycle-cost.notes.md"
+    }
+  ]
+}
