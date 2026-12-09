@@ -14,7 +14,7 @@ cd ../ple && set -a && . ./local.env && set +a && uv run python -m kit check ../
 scripts/dev3.sh "<label>"          # dev round (TASKS=id,id; PLE_DIR); appends rows to EXPERIMENTS.md
 python3 scripts/calibrate.py       # each trial's audits against what its grader found
 uv run --with duckdb python scripts/trace_events.py --sql "select phase, sum(seconds) from calls group by all"
-python3 scripts/dashboard.py       # every trial, live
+python3 scripts/dashboard.py       # every trial, live; --h2 adds Harness² rollouts
 ```
 
 Each `pleh/` package's `__init__.py` says what belongs in it. Role prompts are `pleh/context/roles/*.md` (after
