@@ -104,10 +104,14 @@ def session(path: Path) -> dict:
     t = round((ts - start) / 1000, 1)
     kind = e.get("type")
     if kind == "step_start":
-      # OpenCode writes step_start when the model's reply arrives and step_finish after its tools ran: the call took
-      # the gap since the previous step_finish (the first call's start is not logged)
-      step = {"t": t, "tools": [], "text": [], "asked": finished}
+      # a call runs from the previous step_finish until its reply is done: when its first tool starts, else when its
+      # text ends. step_start alone is not it: OpenCode writes it at the first token, which comes with the whole reply
+      # behind a buffering proxy (the first call's start is not logged)
+      step = {"t": t, "tools": [], "text": [], "asked": finished, "done": None}
     elif kind == "text":
+      end = (part.get("time") or {}).get("end")
+      if isinstance(end, (int, float)) and step.get("done") is None:
+        step["text_end"] = max(step.get("text_end") or 0, round((end - start) / 1000, 1))
       said = str(part.get("text") or "")
       step["text"].append(said)
       live.append({"event": "log", "elapsed": t, "text": clip(said, 2000)})
@@ -116,6 +120,7 @@ def session(path: Path) -> dict:
       args = state.get("input") or {}
       times = state.get("time") or {}
       began = round((times.get("start", ts) - start) / 1000, 1)
+      step["done"] = began if step.get("done") is None else min(step["done"], began)
       step["tools"].append(tool)
       if tool in ("shell", "bash"):
         exit_code = ((state.get("metadata") or {}).get("metadata") or {}).get("exit")
@@ -134,7 +139,8 @@ def session(path: Path) -> dict:
       cache = (tok.get("cache") or {}).get("read") or 0
       out = (tok.get("output") or 0) + (tok.get("reasoning") or 0)
       tin, tcache, tout = tin + (tok.get("input") or 0) + cache, tcache + cache, tout + out
-      secs = round(step["t"] - step["asked"], 1) if step["t"] is not None and step.get("asked") is not None else None
+      done = step.get("done") if step.get("done") is not None else step.get("text_end", t)
+      secs = round(done - step["asked"], 1) if step["t"] is not None and step.get("asked") is not None else None
       if secs is not None:
         step_secs.append(secs)
       finished = t

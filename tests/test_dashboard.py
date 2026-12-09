@@ -402,12 +402,13 @@ def test_a_harness2_rollout_shows_the_harness_it_ran_with(tmp_path, monkeypatch)
 
 
 def test_a_harness2_call_is_timed_from_the_previous_step_to_its_reply():
-  # OpenCode writes step_start when a reply arrives and step_finish after its tools: timing start to finish gave
-  # deepseek 3783 tok/s
+  # timing step_start to step_finish gave deepseek 3783 tok/s: behind a buffering proxy step_start comes with the
+  # whole reply, and the step then runs its tools
   lines = [{"type": "step_start", "timestamp": 0, "part": {}},
            {"type": "step_finish", "timestamp": 100, "part": {"tokens": {"output": 50}}},
-           {"type": "step_start", "timestamp": 2100, "part": {}},  # the second call took 2 s
-           {"type": "tool_use", "timestamp": 2200, "part": {"type": "tool", "tool": "shell", "state": {}}},
+           {"type": "step_start", "timestamp": 600, "part": {}},  # the first token; the reply streams until its tool
+           {"type": "tool_use", "timestamp": 6100, "part": {"type": "tool", "tool": "shell",
+                                                          "state": {"time": {"start": 2100, "end": 6100}}}},
            {"type": "step_finish", "timestamp": 9100, "part": {"tokens": {"output": 200, "reasoning": 100}}}]
   import tempfile
   with tempfile.TemporaryDirectory() as d:
