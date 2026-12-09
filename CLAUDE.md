@@ -196,8 +196,8 @@ Things that span files:
   report is FAIL. The harness then overrides a PASS to FAIL when a
   deliverable is missing, or when the verifier's `## HARD checks` lines (`R<n> | quantity | value | limit |
   utilization | registered | script`) show a utilization above 1 or above `verdict.HARD_MARGIN` (0.95: a grader's
-  re-analysis differs by a few percent, and builders are told to keep that margin; not on a limit that starts with
-  `exact`, where 1.00 is met; only the number the cell starts
+  re-analysis differs by a few percent, and builders are told to keep that margin; except 1.00 on a limit that
+  starts with `exact`; only the number the cell starts
   with counts, or `not met` anywhere, or `broken` / `fail` / `exceed` at the start: digits in prose such as `met (25
   of 25)` broke eight met lines of `pleh-20261208-190743`; a cell that starts with neither a number nor `met` is a
   gap), a value with fewer members holding than checked (`12 of 17 hold`, whatever the utilization says), an unregistered requirement (`registered` starts with the word `no` or `not`;

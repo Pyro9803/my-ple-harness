@@ -471,3 +471,18 @@ def test_the_councils_round_5_cells():
   assert broken("18 column bays, 5 exit doors exact") == [] and broken("0 of 17 not exact") == []
   assert broken("17 of 17 hold", "exact integer", "1.00") == []  # an exact count at 1.00 is met, no margin
   assert len(broken("842 plf", "852 plf", "0.99")) == 1
+
+
+def test_the_councils_round_6_cells():
+  def broken(value, use="0.71", limit="exact"):
+    return verdict.hard_issues(f"## HARD checks\nR1 | marks | {value} | {limit} | {use} | yes | /tmp/v/a.py\n", "")[1]
+
+  for value in ("5 of 17 do not hold", "2 of 25 not exact", "25 pairs, 23 pairs hold", "28 pairs checked, 27 pairs hold"):
+    assert len(broken(value)) == 1, value
+  assert broken("0 of 17 do not hold") == []
+  assert len(broken("24 of 25 pairs match", "0.96")) == 1  # only 1.00 on an exact limit is spared the margin
+  use = {"8 of 8 hold-downs exceed": True, "8 of 8 hold-downs do not hold": True, "8 of 8 metrics fail": True,
+         "0 of 8 hold-downs exceed": None}
+  for cell, want in use.items():
+    assert verdict._use(cell) == want, cell
+  assert verdict._unchecked("5/8 in gypsum not verified") == 1

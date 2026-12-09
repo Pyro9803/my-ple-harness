@@ -84,7 +84,9 @@ _MEMBERS = re.compile(r"(?<![\w/-])\d+\s*(?:of|/)\s*\d+(?![\w/-])|\b\d+\s+(?:[\w
 # 190743 verify 3: '12 of 17 marks hold' with utilization 0.63, the share that held, read as inside the limit)
 _HOLDS = r"(?:hold|exact|agree)\b(?!-)"
 _HOLD = re.compile(_NUM + _OF + r"(\d+)\s+" + _WORDS + _HOLDS
-                   + r"|" + _NUM + r"\s+(?:[a-z][a-z/-]*\s*){0,3}?[,;]\s*(\d+)\s+" + _HOLDS, re.I)  # '25 pairs, 23 hold'
+                   + r"|" + _NUM + r"\s+(?:[a-z][a-z/-]*\s*){0,3}?[,;]\s*(\d+)\s+(?:[a-z][a-z/-]*\s+)?" + _HOLDS,
+                   re.I)  # '25 pairs, 23 (pairs) hold'; not '18 bays, 5 exit doors exact'
+_NOT_HOLD = re.compile(_NUM + _OF + r"\d+\s+(?:[a-z][a-z/-]*\s+){0,3}?not\s+" + _HOLDS, re.I)  # '5 of 17 do not hold'
 # a member the verifier did not check may be broken (pleh-20261208-190743: '13 of 17 confirmed, 4 could not be
 # resolved' passed as met, and that round was restored as best)
 _NOT_CHECKED = (r"(?:unresolved|unchecked|unconfirmed|unverified|spot[ -](?:check|match)\w*"
@@ -95,7 +97,7 @@ _NOT_CHECKED = (r"(?:unresolved|unchecked|unconfirmed|unverified|spot[ -](?:chec
                 r"|confirm(?:ed)?|deriv\w*))\b")
 _UNCHECKED = re.compile(r"\b" + _NOT_CHECKED, re.I)
 _NONE_BEFORE = re.compile(r"\b(?:0|no|none)(?:" + _OF + r"\d+)?\s+" + _WORDS + r"$", re.I)  # '0 unresolved', 'none unresolved'
-_SOME_OF = re.compile(_NUM + _OF + r"\d+\s+" + _WORDS + r"$", re.I)  # '10 of 17 marks' unchecked
+_SOME_OF = re.compile(_NUM + _OF + r"\d+" + _UNIT + r"\s+" + _WORDS + r"$", re.I)  # not '5/8 in gypsum'  # '10 of 17 marks' unchecked
 _SOME = re.compile(_NUM + _UNIT + r"\s+" + _WORDS + r"$", re.I)  # '4 marks' unchecked; not '300 mm separation'
 _DONE = re.compile(_NUM + _OF + r"(\d+)\s+" + _WORDS
                    + r"(?:confirmed|matched|re-?derived|checked|verified|resolved|counted)\b", re.I)
@@ -138,10 +140,11 @@ def _use(cell):
   if re.search(r"\bnot met\b", re.sub(r"\b(?:0|no|none)(?:" + _OF + r"\d+)?\s+" + _WORDS + r"not met", "", cell)) or re.match(
       r"(?:broken|exceed|fail|over\b)", cell):
     return True
-  if m := re.match(r"(\d+)" + _OF + r"(\d+)\s+((?:[a-z][a-z/-]*\s+){0,3}?)(broken|fail|exceed|missing|deficient"
-                   r"|incorrect|wrong|questioned|meet|met|pass|hold|ok|exact|agree|within|satisf|compl)\w*", cell):  # '2 of 25 broken'
-    k, n, bad = int(m.group(1)), int(m.group(2)), m.group(4) in ("broken", "fail", "exceed", "missing", "deficient",
-                                                                 "incorrect", "wrong", "questioned")
+  if m := re.match(r"(\d+)" + _OF + r"(\d+)\s+((?:[a-z][a-z/-]*\s+){0,3}?)(broken|fail(?:s|ed)?|exceed(?:s|ed)?|missing"
+                   r"|deficient|incorrect|wrong|questioned|meets?|met|pass(?:es|ed)?|holds?|ok|exact|agrees?|within"
+                   r"|satisf\w*|compl\w*)\b(?!-)", cell):  # '2 of 25 broken'; not '8 of 8 hold-downs' or 'metrics'
+    k, n = int(m.group(1)), int(m.group(2))
+    bad = m.group(4).startswith(("broken", "fail", "exceed", "missing", "deficient", "incorrect", "wrong", "questioned"))
     if re.search(r"\bnot\b", m.group(3)):  # '25 of 25 do not exceed' is met, '2 of 25 do not hold' is not
       bad = not bad
     return (k > 0 or None) if bad else (k < n or None)
@@ -176,10 +179,11 @@ def hard_issues(report, notes, hard_list=""):
     # a '|' inside the value ('max |ext - q*up|') splits it: the last four fields are counted from the right
     quantity, value, (limit, use, registered, script) = cells[1], " | ".join(cells[2:-4]), cells[-4:]
     u = _use(use)
-    short = any(int(m[3]) < int(m[2]) if m[2] else int(m[0]) < int(m[1]) for m in _HOLD.findall(value))
+    short = any(int(m[3]) < int(m[2]) if m[2] else int(m[0]) < int(m[1]) for m in _HOLD.findall(value)) or any(
+        int(k) for k in _NOT_HOLD.findall(value))
     if u is True or (isinstance(u, float) and u > 1.0) or short:
       broken.append(f"R{n} {quantity}: {value} against the limit {limit} (utilization {use})")
-    elif isinstance(u, float) and u > HARD_MARGIN and not re.match(r"\W*exact", limit, re.I):  # 1.00 on an exact count
+    elif isinstance(u, float) and u > HARD_MARGIN and not (u == 1.0 and re.match(r"\W*exact", limit, re.I)):  # 1.00: exact
       broken.append(f"R{n} {quantity}: {value} against the limit {limit} (utilization {use}, above the"
                     f" {HARD_MARGIN} margin a re-analysis can erase)")
     elif u == "?":
