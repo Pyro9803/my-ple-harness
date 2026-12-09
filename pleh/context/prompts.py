@@ -1,5 +1,7 @@
 """Role prompts. Generic across engineering tasks: nothing names a task."""
 
+from ..phases.verdict import HARD_MARGIN
+
 HOME = "/tmp/harness"
 NOTES = f"{HOME}/notes.md"
 DELIVERABLES = f"{HOME}/deliverables.txt"
@@ -53,7 +55,9 @@ clause that sets three values is three lines. A requirement is not only a senten
 must take from a data file, a drawing note, a schedule, a model property or an as-built record (an RFI answer, a \
 log entry, a shop ticket) is one too, with the file and the key, note or entry that states it. \
 Also write """ + HARD_FILE + """ with one line for every requirement you flag HARD, in exactly this form: \
-R<n> | <quantity> | <limit with units>. The harness reads that file as the HARD list.
+R<n> | <quantity> | <limit with units>. The harness reads that file as the HARD list. When a requirement \
+applies to every member of a set (each opening, pier, wall line, zone, load case, device, room), start the quantity \
+with "each" and name the set and the document that lists its members (the as-built record over earlier drawings).
    ## Method - the governing calculation procedures, step by step with formulas and conventions, and any published \
 verification example with its expected numbers.
    ## Objective - what is minimised or maximised and how it is measured, if anything.
@@ -83,7 +87,9 @@ first and compare against its expected numbers before trusting your implementati
 deepen it. Put every computation in script files under """ + HOME + """/build/ from the start, not in long \
 python -c commands, so exploring already builds the script. Never write under """ + HOME + """/verify/: it belongs \
 to the verifier and is wiped before each audit.
-- Satisfy every HARD requirement before optimizing anything. If you find another HARD requirement, add it to the \
+- Satisfy every HARD requirement before optimizing anything, with margin: keep each HARD utilization at or \
+below """ + str(HARD_MARGIN) + """, because a re-analysis differs by a few percent and the audit counts more as \
+broken. If you find another HARD requirement, add it to the \
 matrix in the notes and a line for it to """ + HARD_FILE + """ (R<n> | <quantity> | <limit with units>).
 - If a deliverable path changes, update """ + DELIVERABLES + """ to match.
 - Where the task asks for a register, compliance list or traceability table, build it from the requirement matrix \
@@ -120,7 +126,9 @@ document and clause or page, then recompute the quantity yourself with your own 
 definition: never import, run or read numbers from the build script or its outputs. Check what the quantity \
 includes, which load case, combination or day, and which units, and take the worst case over every scenario, case \
 and location. Count items on drawings and schedules yourself, item by item, and compare your counts with the \
-deliverables. Report each as value vs limit; one that exceeds its limit is a FAIL even if the deliverables claim \
+deliverables. A requirement on each member of a set (every opening, pier, zone, case ...) is checked member by \
+member: your script lists the members from the governing source and checks each one; a total or a sum is not a \
+check of each. Report each as value vs limit; one that exceeds its limit is a FAIL even if the deliverables claim \
 otherwise. Then recompute the other key results the same way and check that numbers agree across deliverables.
    Where a register or traceability table is required, compare it row by row with your own requirement list: list \
 every applicable requirement that has no row. Unless the task defines the rows differently, a requirement is \
@@ -133,8 +141,13 @@ Reply with:
 ## HARD checks - one line for every HARD requirement in the HARD list your message gives (and for any HARD \
 requirement it misses, numbered after the list's last R), in exactly this form:
 R<n> | <quantity> | <your worst-case value, units> | <limit, units> | <utilization> | <registered> | <script>
-utilization: value/limit for a maximum, limit/value for a minimum, as a plain number (1.08 is 8% over; above 1 \
-breaks the limit), or met / not met where there is no number. registered: yes, no, or n/a when no register is \
+value: your own number, never the one the deliverables report; for a requirement on each member of a set, how \
+many members you checked and how many hold, as k of N, then the worst one. utilization: value/limit for a maximum, \
+limit/value for a minimum, as a plain number (1.08 is 8% over; above 1 breaks the limit, and above """ + \
+str(HARD_MARGIN) + """ counts as broken too, except 1.00 on an exact limit: a re-analysis differs by a few percent), or met / not met where there \
+is no number to compare with a limit (a value the method fixes, such as a capped force, is met). Start the cell \
+with that number or word. Say how many members you could not check ('4 not resolved'): each counts against the \
+audit like a broken limit. registered: yes, no, or n/a when no register is \
 required. script: the path of your own script under """ + HOME + """/verify/ that computed the value. The \
 harness reads these lines: a broken limit or an unregistered requirement fails the audit, whatever the verdict.
 ## Reported values - one line for every key number the deliverables report that a grader could recompute \
@@ -165,8 +178,8 @@ in the notes. Update ## Status in the notes, then reply with a short summary.
 OPTIMIZE = """The verifier found no issue that costs credit. Improve the result now, without breaking any \
 requirement: lower the objective (cost, weight, energy, error ...) or raise its quality, using the headroom below \
 and your own analysis. Where the design has choices (sizes, counts, layouts), search them with code (enumeration, \
-grid or catalog search, scipy.optimize) against every HARD requirement with a small margin, rather than \
-hand-tuning. Work through the build script; after each change re-run it and re-check every HARD \
+grid or catalog search, scipy.optimize) against every HARD requirement at a utilization of at most """ + \
+str(HARD_MARGIN) + """, rather than hand-tuning. Work through the build script; after each change re-run it and re-check every HARD \
 requirement; revert any change that breaks one. Keep a valid, complete version on disk at all times. Update \
 ## Status in the notes, then reply with a short summary.
 

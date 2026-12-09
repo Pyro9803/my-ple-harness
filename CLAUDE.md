@@ -162,7 +162,10 @@ Things that span files:
 - **Time.** `Budget.at(share)` turns a share of the total time into a seconds-left threshold. `orchestrator.step_until`
   caps each verify step at 10% and each fix/optimize step at 12% of the total, never past `STOP_WORK` (10%).
   `time_for` refuses a step that would get under `MIN_STEP_SEC`; `verify_room` refuses a verify that would get under
-  half a verify step, because a verify cut short always counts as FAIL.
+  half a verify step, because a verify cut short always counts as FAIL. A fix or optimize step ends by
+  `fix_until`, with a full verify step and the report still ahead, and does not start when that leaves it under
+  `MIN_STEP_SEC`: unaudited work is never handed in (pleh-20261208-145929 began fix 7 with 1754 s left; its final
+  check got 561 s, was cut short, and the fix was discarded).
 - **Stalls.** Each model call gives up after `CALL_TIMEOUT_SEC` (600 s, 1200 s at max effort) and `agent.run` retries
   it after a `model call timed out after <n> s; again` line (in a wrap-up it returns instead); v2 lost 30-90 min per task to calls that hung 30 min with no byte.
 - **Effort.** `Ctx.effort` starts at `EFFORT`. A reply cut at the output cap with no text and no tool call (it spent
@@ -203,15 +206,27 @@ Things that span files:
 - **Verdict.** Only an explicit last `VERDICT: PASS|FAIL` line counts (`pleh/phases/verdict.py`). An empty or unclear
   report is FAIL. The harness then overrides a PASS to FAIL when a
   deliverable is missing, or when the verifier's `## HARD checks` lines (`R<n> | quantity | value | limit |
-  utilization | registered | script`) show a utilization above 1, an unregistered requirement (`registered` starts with the word `no` or `not`;
+  utilization | registered | script`) show a utilization above 1 or above `verdict.HARD_MARGIN` (0.95: a grader's
+  re-analysis differs by a few percent, and builders are told to keep that margin; except 1.00 on a limit that
+  starts with `exact`; only the number the cell starts
+  with counts, or `not met` anywhere, or `broken` / `fail` / `exceed` at the start: digits in prose such as `met (25
+  of 25)` broke eight met lines of `pleh-20261208-190743`; a cell that starts with neither a number nor `met` is a
+  gap), a value with fewer members holding than checked (`12 of 17 hold`, whatever the utilization says), an unregistered requirement (`registered` starts with the word `no` or `not`;
   `none` and `n/a` pass), or an incomplete
-  audit: a HARD id with no line, no `## Reported values` section, or no fresh script of the verifier's own under `verify/` (one that
+  audit: a HARD id with no line, a requirement on each member of a set (`each`, `every` or `all` in its quantity)
+  whose value gives no member count (`k of N`, `N checked, k hold`, `N checked ... 0 mismatches`; a total passed "a
+  strut across each opening" with one opening bare), a line with members left unchecked (`unresolved`, `could not be
+  resolved`, `not verified`, `spot check`; the gap names how many, from the number next to those words), no
+  `## Reported values` section, or no fresh script of the verifier's own under `verify/` (one that
   reads `build/` does not count). The HARD ids come from `hard.txt`; with no `R<n>` line there,
   `verdict.hard_ids` falls back to the notes' Requirements section (any heading level, subheadings included; `hard`
   in any case, not `non-hard`, `not hard` or `soft`; a continuation line counts for the R item above it; a hard
   subheading or label line such as `Hard ones:` flags the R items under it; `## Status` never counts). The verifier
   gets the ids under `## HARD requirements the audit must cover`. An incomplete audit first gets one `AUDIT_GAPS` follow-up in the same
-  conversation. A `## Reported values` line (`quantity | where | reported | own value | difference % |
+  conversation. A round's snapshot rank is (deliverable missing, issues, verdict != PASS), where issues sums `verdict.weight`
+  over the broken and gap lines: one per line, except the unchecked-members gap, which counts each unchecked
+  member: in `pleh-20261208-190743` verify 6 left 10 of 17 counts unchecked,
+  ranked best on 3 lines and was restored over fix 7, which had fixed two real defects. A `## Reported values` line (`quantity | where | reported | own value | difference % |
   tolerance %`, read by `verdict.reported_issues`; every line, subheadings included; a line that restates the same reported
   value replaces the earlier one) whose difference is above its tolerance (the task's, 5% when
   it states none) also overrides a PASS and counts as a broken HARD limit in the snapshot rank: both graders of
