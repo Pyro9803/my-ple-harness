@@ -110,13 +110,15 @@ def test_orient_out_of_time_leaves_its_last_reply_as_the_notes(monkeypatch):
   async def fake_run(ctx, msgs, until, **kw):
     seen.append(msgs[-1]["content"])
     s.now += 600
-    return "## Requirements\nR1 drift <= 0.55 in, SDC-02 4.4, HARD", "wrap_up"
+    # later turns reply in one line: 4 of 9 ablation patches let the HARD-list turn's reply replace orient's reading
+    return ("## Requirements\nR1 drift <= 0.55 in, SDC-02 4.4, HARD" if len(seen) == 1 else "Wrote hard.txt."), "wrap_up"
 
   monkeypatch.setattr(orchestrator, "Run", lambda session: r)
   monkeypatch.setattr(orchestrator.agent, "run", fake_run)
   monkeypatch.setattr(symptoms, "STOP", True)
   asyncio.run(orchestrator.solve(s))
   assert "R1 drift <= 0.55 in" in s.files[orchestrator.prompts.NOTES]
+  assert "Wrote hard.txt." not in s.files[orchestrator.prompts.NOTES]  # the notes keep orient's reading
   assert seen[1] == orchestrator.prompts.HARD_LIST  # no HARD file either: a turn to write it
   assert "R1 drift <= 0.55 in" in seen[2]  # the builder got it
 
