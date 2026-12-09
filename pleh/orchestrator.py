@@ -104,6 +104,13 @@ class Run:
   def report_until(self):
     return max(REPORT_UNTIL_SEC, self.b.at(REPORT_SHARE))
 
+  def fix_until(self):
+    """Wrap-up threshold of a fix: it ends with a full verify step and the report still ahead.
+
+    Unaudited work is never handed in, so a fix the final check cannot finish auditing is wasted (pleh-20261208-145929:
+    fix 7 began with 1754 s left, the final check got 561 s against verifies of 305-745 s and was cut short)."""
+    return max(self.step_until(FIX_LEN), self.report_until() + MIN_STEP_SEC + self.b.at(VERIFY_LEN))
+
   async def sh(self, command, timeout=120):
     try:
       r = await self.s.exec(command, timeout_sec=timeout)
@@ -285,7 +292,7 @@ class Run:
         f"Audit incomplete: {x}" for x in gaps]
     await self.s.log(f"hard checks: {len(broken)} broken or unregistered, {len(gaps)} audit gaps")
     last = verdict.parse(text) if not found else "FAIL"
-    self.rank = (bool(gone), len(broken) + len(gaps), last != "PASS")
+    self.rank = (bool(gone), sum(map(verdict.weight, broken + gaps)), last != "PASS")
     await self.ctx.event("audit", verdict=last, said=verdict.parse(text), broken=broken, gaps=gaps,
                          missing=gone.splitlines(), rank=self.rank, edited=changed)
     if not found:
@@ -379,10 +386,10 @@ class Run:
         follow = prompts.OPTIMIZE.format(report=report)
       else:
         follow = prompts.FIX.format(report=report)
-      if not self.time_for(self.step_until(FIX_LEN)):
+      if not self.time_for(self.fix_until()):
         break
       await self.phase(f"{'optimize' if last == 'PASS' else 'fix'} {n + 1}")
-      await self.work(self.step_until(FIX_LEN), follow)
+      await self.work(self.fix_until(), follow)
       dirty = True
 
     # work after the last verdict is unchecked: check it once more if time allows

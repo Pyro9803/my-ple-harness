@@ -506,3 +506,14 @@ def test_a_register_row_is_one_requirement_from_one_source_and_inputs_from_data_
   assert "One requirement per line" in orchestrator.prompts.ORIENT
   for prompt in (orchestrator.prompts.BUILD, orchestrator.prompts.VERIFY):
     assert "Unless the task defines the rows differently" in prompt and "bundles several" in prompt
+
+
+def test_no_fix_starts_that_the_final_check_could_not_audit():
+  s = FakeSession()
+  r = orchestrator.Run(s)
+  r.b.clock = lambda: s.now
+  r.b.start, r.b.total, r.b.deadline = 0.0, 10800, 10800
+  s.now = 10800 - 1754  # pleh-20261208-145929: fix 7 began here and its final check was cut short
+  assert not r.time_for(r.fix_until())
+  s.now = 10800 - 3000
+  assert r.time_for(r.fix_until()) and r.fix_until() >= r.report_until() + r.b.at(orchestrator.VERIFY_LEN)
