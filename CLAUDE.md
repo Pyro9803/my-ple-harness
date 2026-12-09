@@ -196,13 +196,15 @@ Things that span files:
   report is FAIL. The harness then overrides a PASS to FAIL when a
   deliverable is missing, or when the verifier's `## HARD checks` lines (`R<n> | quantity | value | limit |
   utilization | registered | script`) show a utilization above 1 or above `verdict.HARD_MARGIN` (0.95: a grader's
-  re-analysis differs by a few percent, and builders are told to keep that margin; only the number or the `met` /
-  `not met` / `broken` the cell starts with counts, since digits in prose such as `met (25 of 25)` broke eight met
-  lines of `pleh-20261208-190743`), an unregistered requirement (`registered` starts with the word `no` or `not`;
+  re-analysis differs by a few percent, and builders are told to keep that margin; only the number the cell starts
+  with counts, or `not met` anywhere, or `broken` / `fail` / `exceed` at the start: digits in prose such as `met (25
+  of 25)` broke eight met lines of `pleh-20261208-190743`; a cell that starts with neither a number nor `met` is a
+  gap), a value with fewer members holding than checked (`12 of 17 hold`, whatever the utilization says), an unregistered requirement (`registered` starts with the word `no` or `not`;
   `none` and `n/a` pass), or an incomplete
   audit: a HARD id with no line, a requirement on each member of a set (`each`, `every` or `all` in its quantity)
-  whose value gives no member count (`k of N`, `N checked`; a total passed "a strut across each opening" with one
-  opening bare), a met line with members left unchecked (`unresolved`, `could not be resolved`, `not verified`), no
+  whose value gives no member count (`k of N`, `N checked, k hold`, `N checked ... 0 mismatches`; a total passed "a
+  strut across each opening" with one opening bare), a line with members left unchecked (`unresolved`, `could not be
+  resolved`, `not verified`, `spot check`; the gap names how many, from the number next to those words), no
   `## Reported values` section, or no fresh script of the verifier's own under `verify/` (one that
   reads `build/` does not count). The HARD ids come from `hard.txt`; with no `R<n>` line there,
   `verdict.hard_ids` falls back to the notes' Requirements section (any heading level, subheadings included; `hard`
@@ -210,8 +212,8 @@ Things that span files:
   subheading or label line such as `Hard ones:` flags the R items under it; `## Status` never counts). The verifier
   gets the ids under `## HARD requirements the audit must cover`. An incomplete audit first gets one `AUDIT_GAPS` follow-up in the same
   conversation. A round's snapshot rank is (deliverable missing, issues, verdict != PASS), where issues sums `verdict.weight`
-  over the broken and gap lines: one per line, except a met line with unchecked members, which counts each
-  unchecked member (`N - k` from its `k of N`): in `pleh-20261208-190743` verify 6 left 10 of 17 counts unchecked,
+  over the broken and gap lines: one per line, except the unchecked-members gap, which counts each unchecked
+  member: in `pleh-20261208-190743` verify 6 left 10 of 17 counts unchecked,
   ranked best on 3 lines and was restored over fix 7, which had fixed two real defects. A `## Reported values` line (`quantity | where | reported | own value | difference % |
   tolerance %`, read by `verdict.reported_issues`; every line, subheadings included; a line that restates the same reported
   value replaces the earlier one) whose difference is above its tolerance (the task's, 5% when

@@ -71,35 +71,65 @@ def hard_ids(notes, hard_list=""):
 # shear at 0.988 and 0.998 audited met, graded 505 > 474 plf; deflection 3.00 in audited met, graded 4.11 > 4.00 in)
 HARD_MARGIN = 0.95
 _SET = re.compile(r"\b(?:each|every|all)\b", re.I)
-_MEMBERS = re.compile(r"\b\d+\s*(?:of|/)\s*\d+\b|\b\d+\s+(?:[\w/-]+\s+){0,2}(?:checked|hold|confirmed|verified)\b", re.I)
-# a member the verifier could not check is not met (pleh-20261208-190743: '13 of 17 confirmed, 4 could not be
+# a member count: 'k of N', 'k/N', 'N checked, k hold' or 'N checked ... 0 mismatches' (not an id range such as
+# E-231/232, and not 'N checked' alone)
+_MEMBERS = re.compile(r"(?<![\w/-])\d+\s*(?:of|/)\s*\d+(?![\w/-])|\b\d+\s+(?:[\w/-]+\s+){0,2}?checked\b(?:,?\s+\d+\s+hold\b"
+                      r"|.*?\b(?:0|no|none)\s+(?:[\w-]+\s+)?(?:mismatch|differ|deficien|broken|fail|exception|violation))",
+                      re.I)
+# members that hold, out of how many: fewer than all is not met, whatever the utilization cell says (pleh-20261208-
+# 190743 verify 3: '12 of 17 marks hold' with utilization 0.63, the share that held, read as inside the limit)
+_HOLD = re.compile(r"(?<![\w/-])(\d+)\s*(?:of|/)\s*(\d+)\s+(?:[\w/-]+\s+){0,2}?hold\b"
+                   r"|\b(?P<n>\d+)\s+(?:[\w/-]+\s+){0,2}?checked,?\s+(?P<k>\d+)\s+hold\b", re.I)
+# a member the verifier did not check may be broken (pleh-20261208-190743: '13 of 17 confirmed, 4 could not be
 # resolved' passed as met, and that round was restored as best)
-_UNCHECKED = re.compile(r"\b(?:unresolved|not\s+(?:independently\s+)?(?:resolved|verified|verifiable|checked|re-derived)"
-                        r"|could\s+not\s+be\s+(?:resolved|verified|checked)|unverified)\b", re.I)
-
-
-_COUNT = re.compile(r"\b(\d+)\s*(?:of|/)\s*(\d+)\b")
-_LEFT = re.compile(r": (\d+) unchecked members?: ")
+_NOT_CHECKED = (r"(?:unresolved|unchecked|unconfirmed|unverified|spot[ -]check|partial\s+(?:re-?)?(?:count|check|census)"
+                r"|not\s+(?:been\s+)?(?:independently\s+)?(?:re-?)?(?:resolved|verified|verifiable|checked|derived|confirmed"
+                r"|demonstrated)|not\s+(?:re-?)?counted\s+by\s+me"  # '2 D1 not counted' is the deliverable's miss
+                r"|could\s+not\s+(?:be\s+)?(?:independently\s+)?(?:resolved?|verif(?:y|ied)|check(?:ed)?|confirm(?:ed)?))\b")
+_UNCHECKED = re.compile(r"\b" + _NOT_CHECKED, re.I)
+_LEFT_COUNTS = [  # how many members a line left unchecked, best guess first; 0 is none
+    re.compile(r"(?<![\w/-])(\d+)\s*(?:of|/)\s*\d+\s+(?:[\w/-]+\s+){0,2}?" + _NOT_CHECKED, re.I),  # '10 of 17 unchecked'
+    re.compile(r"(?<![\w/-])(\d+)\s+(?:[\w/-]+\s+){0,2}?" + _NOT_CHECKED, re.I),  # '4 could not be resolved'
+]
+_DONE = re.compile(r"(?<![\w/-])(\d+)\s*(?:of|/)\s*(\d+)\s+(?:[\w/-]+\s+){0,2}?"
+                   r"(?:confirmed|matched|re-?derived|checked|verified|resolved|counted)\b", re.I)
+_LEFT = re.compile(r"^R\d+: .*: (\d+) unchecked members?: check them$")
 
 
 def weight(issue):
   """How many issues one broken or gap line counts for in a round's rank: each unchecked member is one, since it may
   be broken (pleh-20261208-190743: verify 6 left 10 of 17 counts unchecked, said PASS, ranked best with 3 lines and
   was restored over a later round that had fixed two real defects)."""
-  m = _LEFT.search(issue)
+  m = _LEFT.match(issue)
   return int(m.group(1)) if m else 1
 
 
-def _use(cell):
-  """The utilization a cell shows: True for 'not met' or 'broken', the number it starts with, else None.
+def _unchecked(text):
+  """How many members a value or utilization cell says were left unchecked: 0 when it says none were."""
+  if not _UNCHECKED.search(text):
+    return 0
+  for pattern in _LEFT_COUNTS:
+    if m := pattern.search(text):
+      return int(m.group(1))
+  m = _DONE.search(text)  # '7 of 17 matched' and no count for the rest
+  return max(int(m.group(2)) - int(m.group(1)), 1) if m else 1
 
-  Only a leading number counts: digits inside prose ('met (25 of 25)', 'met for F1') are not a utilization
-  (pleh-20261208-190743: eight such lines read as broken)."""
+
+def _use(cell):
+  """The utilization a cell shows: True when it says the limit is broken, the number it starts with, None for met
+  or no utilization, and '?' for a cell that starts with neither.
+
+  Digits inside prose ('met (25 of 25)', 'met for F1') are not a utilization (pleh-20261208-190743: eight such lines
+  read as broken), and neither is a member count at the start ('25 of 25 met')."""
   cell = cell.lower().strip(" *_`")
-  if re.search(r"\bnot met\b|\bbroken\b|\bexceed", cell):
+  if re.search(r"\bnot met\b", cell) or re.match(r"(?:broken|exceed|fail|over\b)", cell):
     return True
-  m = re.match(r"[~≈<>=≤ ]*(\d+(?:\.\d+)?)\s*(%)?", cell)
-  return float(m.group(1)) / (100 if m.group(2) else 1) if m else None
+  if m := re.match(r"(\d+)\s*(?:of|/)\s*\d+", cell):  # '2 of 25 broken'
+    return True if int(m.group(1)) and re.search(r"\b(?:broken|fail|exceed)", cell) else None
+  if not cell or re.match(r"(?:met\b|n/?a\b|none\b|[-—–]+$)", cell):
+    return None
+  m = re.match(r"(?:[a-z/ ]{1,16}?\s*[=:]?\s*)?[~≈<>=≤≥ ]*(\d*\.\d+|\d+)\s*(%)?", cell)  # 'd/c = 1.08', '.98'
+  return float(m.group(1)) / (100 if m.group(2) else 1) if m else "?"
 
 
 def hard_issues(report, notes, hard_list=""):
@@ -114,6 +144,7 @@ def hard_issues(report, notes, hard_list=""):
       inside = bool(re.match(r"^\s*#+\s*HARD checks", line, re.I))
     m = inside and _ROW.match(line.strip())
     if m:  # a later line for the same id (a completed audit) replaces the earlier one
+      line = re.sub("[‐‑‒–]", "-", line)  # 're‑derived' with a non-breaking hyphen
       rows[m.group(1)] = [c.strip() for c in line.strip().strip("|").split("|")]
   gaps = [f"R{n}: no line in ## HARD checks" for n in sorted(hard_ids(notes, hard_list) - set(rows), key=int)]
   broken, scripts = [], []
@@ -121,19 +152,21 @@ def hard_issues(report, notes, hard_list=""):
     if len(cells) < 7:
       gaps.append(f"R{n}: {len(cells)} of the 7 fields")
       continue
-    _, quantity, value, limit, use, registered, script = cells[:7]
-    u = _use(use)
-    if u is True or (u is not None and u > 1.0):
+    # a '|' inside the value ('max |ext - q*up|') splits it: the last four fields are counted from the right
+    quantity, value, (limit, use, registered, script) = cells[1], " | ".join(cells[2:-4]), cells[-4:]
+    u, hold = _use(use), _HOLD.search(value)
+    k, total = (int(hold.group(1) or hold.group("k")), int(hold.group(2) or hold.group("n"))) if hold else (0, 0)
+    if u is True or (isinstance(u, float) and u > 1.0) or k < total:
       broken.append(f"R{n} {quantity}: {value} against the limit {limit} (utilization {use})")
-    elif u is not None and u > HARD_MARGIN:
+    elif isinstance(u, float) and u > HARD_MARGIN:
       broken.append(f"R{n} {quantity}: {value} against the limit {limit} (utilization {use}, above the"
                     f" {HARD_MARGIN} margin a re-analysis can erase)")
+    elif u == "?":
+      gaps.append(f"R{n}: utilization '{use}' starts with neither a number nor met / not met")
+    if left := _unchecked(value + " ; " + use):
+      gaps.append(f"R{n}: {quantity}: {left} unchecked member{'s' * (left > 1)}: check them")
     # a total passed a set requirement member by member (pleh-20261208-145929: '10 struts, 169.5 ft' met, while one
     # opening had no strut)
-    elif _UNCHECKED.search(value + " " + use):
-      m = _COUNT.search(value)
-      left = max(int(m.group(2)) - int(m.group(1)), 1) if m else 1
-      gaps.append(f"R{n}: {quantity}: {left} unchecked member{'s' * (left > 1)}: check them or write 'not met'")
     if _SET.search(quantity) and not _MEMBERS.search(value):
       gaps.append(f"R{n}: {quantity} applies to each member: check every one and give 'k of N' in the value")
     if re.match(r"(?:no|not)\b", registered, re.I):  # 'none' and 'n/a' are not a missing row
