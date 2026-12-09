@@ -4,6 +4,7 @@ One row per trial, newest run first. See README.md for what each file holds.
 
 | run | date | label | sha | model | task | score | cost | min | status | digest |
 |---|---|---|---|---|---|---|---|---|---|---|
+| pleh-20261209-081419 | 2026-12-09 | deepseek-flash e3a3f84 (PR #32+#33) parse + coverage rank, seismic, 3 h, effort medium | e3a3f84 | openai-compatible/deepseek-v4.1-flash | seismic-diaphragm-shear | 0.259 | $0.80 | 160 | ok | [digest](runs/pleh-20261209-081419/seismic-diaphragm-shear.md) |
 | pleh-20261208-190743 | 2026-12-08 | deepseek-flash 02d58cf (PR #32) fix_until + 0.95 margin + k-of-N, device-takeoff, 6 h, effort medium, no cap | 02d58cf | openai-compatible/deepseek-v4.1-flash | data-hall-device-takeoff | 0.209 | $1.70 | 337 | ok | [digest](runs/pleh-20261208-190743/data-hall-device-takeoff.md) |
 | pleh-20261208-175542 | 2026-12-08 | deepseek-flash fb6e04a+trace-live, 1 h limit, heat-rejection alone, effort medium, no cap | fb6e04a | openai-compatible/deepseek-v4.1-flash | heat-rejection-life-cycle-cost | 0.000 | $0.16 | 20 | ok; nothing_built | [digest](runs/pleh-20261208-175542/heat-rejection-life-cycle-cost.md) |
 | pleh-20261208-145929 | 2026-12-08 | deepseek-flash fb6e04a trace events, seismic, effort medium, no cap | fb6e04a | openai-compatible/deepseek-v4.1-flash | seismic-diaphragm-shear | 0.245 | $1.02 | 174 | ok; model_error_loop | [digest](runs/pleh-20261208-145929/seismic-diaphragm-shear.md) |

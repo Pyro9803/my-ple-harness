@@ -1,0 +1,36 @@
+{
+  "run": "pleh-20261209-081419",
+  "date": "2026-12-09T03:58:44Z",
+  "label": "deepseek-flash e3a3f84 (PR #32+#33) parse + coverage rank, seismic, 3 h, effort medium",
+  "git_sha": "e3a3f84",
+  "git_dirty": true,
+  "model": "openai-compatible/deepseek-v4.1-flash",
+  "model_base_url": "http://172.17.0.1:11434/v1",
+  "env": {
+    "REASONING_EFFORT": "medium",
+    "MODEL_METERED": "1",
+    "STOP_ON_SYMPTOMS": "1",
+    "TIME_LIMIT_SEC": "10800"
+  },
+  "mean_score": 0.258824,
+  "cost_usd": 0.8,
+  "trials": [
+    {
+      "task": "seismic-diaphragm-shear",
+      "score": 0.258824,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 159.5,
+      "cost_usd": 0.8,
+      "tokens": {
+        "input": 34772009,
+        "cache": 33208704,
+        "output": 776466
+      },
+      "symptoms": [],
+      "digest": "seismic-diaphragm-shear.md",
+      "notes": "seismic-diaphragm-shear.notes.md"
+    }
+  ]
+}
