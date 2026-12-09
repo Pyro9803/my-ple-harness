@@ -1,0 +1,1 @@
+Half of this step is gone and no deliverable is on disk yet. Stop exploring. Write every file listed in {DELIVERABLES} now, at its final path, through the build script: rough but valid, from what you have already computed. A missing file scores zero. Then run the build script, check the files exist, and continue improving them.

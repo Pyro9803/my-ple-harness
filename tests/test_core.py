@@ -510,6 +510,25 @@ def test_a_register_row_is_one_requirement_from_one_source_and_inputs_from_data_
     assert "Unless the task defines the rows differently" in prompt and "bundles several" in prompt
 
 
+def test_every_prompt_file_is_read_with_its_state_paths_filled_in():
+  import pathlib
+  import re
+  from pleh.context import paths, prompts
+
+  here = pathlib.Path(prompts.__file__).parent
+  files = sorted(p.relative_to(here).as_posix() for p in here.glob("*/*.md"))
+  src = pathlib.Path(prompts.__file__).read_text()
+  assert files and all(f'"{f}"' in src for f in files)  # no prompt file is left unread
+  fields = {"COMMON": {"workdir", "mcp"}, "ORIENT": {"workdir", "mcp"}, "BUILD": {"workdir", "mcp"},
+            "VERIFY": {"workdir", "mcp"}, "REPORT": {"workdir", "mcp"}, "AUDIT_GAPS": {"gaps"}, "FIX": {"report"},
+            "OPTIMIZE": {"report"}, "RESCUE": {"what"}, "CONTINUE": {"notes"}, "HARD_LIST": set(), "WRITE_NOW": set()}
+  for name, want in fields.items():
+    text = getattr(prompts, name)
+    assert not re.search(r"\{[A-Z_]+\}", text) and set(re.findall(r"\{(\w+)\}", text)) == want, name
+    text.format(**{f: "x" for f in want})  # no stray brace breaks str.format
+  assert paths.HARD_FILE in prompts.HARD_LIST and prompts.ORIENT.startswith(prompts.COMMON + "\n\nYour role: ORIENT")
+
+
 def test_no_fix_starts_that_the_final_check_could_not_audit():
   s = FakeSession()
   r = orchestrator.Run(s)

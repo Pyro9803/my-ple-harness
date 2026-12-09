@@ -57,7 +57,7 @@ user's GCP project.
 is the kit's protocol library, copied verbatim: do not edit it.
 
 `pleh/` is grouped by what each part does around the model; each package's `__init__.py` says what belongs in it:
-`context/` what enters the context (prompts, state-file paths), `tools/` what the model can call (toolbox, document
+`context/` what enters the context (prompt files, state-file paths), `tools/` what the model can call (toolbox, document
 extraction, helper scripts for the task container), `loop/` what runs around every model call (agent loop, budget,
 events, live telemetry, symptoms), `phases/` when a fresh conversation starts and with which role (orchestrator,
 verdict).
@@ -89,7 +89,9 @@ flowchart TD
     R --> E
 ```
 
-Each role is a **fresh conversation**: system prompt from `pleh/context/prompts.py` plus the task. State moves between
+Each role is a **fresh conversation**: system prompt from `pleh/context/roles/<role>.md` (after `common.md`) plus
+the task; mid-step messages are `pleh/context/followups/*.md`. `pleh/context/prompts.py` reads them and fills in the
+state-file paths (`{HARD_FILE}`, from `paths.py`); lowercase fields (`{workdir}`, `{report}`) are filled where sent. State moves between
 roles only through files in the task container. Keep scratch work out of the deliverable folders, because some tasks
 grade whole output directories.
 

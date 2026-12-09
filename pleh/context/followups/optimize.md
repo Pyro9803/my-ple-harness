@@ -1,0 +1,3 @@
+The verifier found no issue that costs credit. Improve the result now, without breaking any requirement: lower the objective (cost, weight, energy, error ...) or raise its quality, using the headroom below and your own analysis. Where the design has choices (sizes, counts, layouts), search them with code (enumeration, grid or catalog search, scipy.optimize) against every HARD requirement at a utilization of at most {HARD_MARGIN}, rather than hand-tuning. Work through the build script; after each change re-run it and re-check every HARD requirement; revert any change that breaks one. Keep a valid, complete version on disk at all times. Update ## Status in the notes, then reply with a short summary.
+
+{report}

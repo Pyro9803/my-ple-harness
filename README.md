@@ -22,7 +22,9 @@ every step wrap up at 85% of the cap and stops model calls at 100%.
 
 | Group | Path | Purpose |
 |---|---|---|
-| context: what enters the model's context | `pleh/context/prompts.py` | role prompts and follow-up messages (generic: no task is named), paths of the state files |
+| context: what enters the model's context | `pleh/context/roles/*.md` | role prompts: common, orient, build, verify, report (generic: no task is named) |
+| | `pleh/context/followups/*.md` | messages sent mid-step: fix, optimize, rescue, write now, audit gaps, HARD list, continue |
+| | `pleh/context/prompts.py`, `paths.py` | reads the prompt files; paths of the state files in the task container |
 | tools: what the model can call | `pleh/tools/toolbox.py` | bash, read/write/edit file, the task's MCP tools |
 | | `pleh/tools/documents.py` | what `read_file` shows for PDF, XLSX, DOCX, DXF, IFC and images |
 | | `pleh/tools/helpers/` | `normative.py`, `conform.py`, copied into the task container |
