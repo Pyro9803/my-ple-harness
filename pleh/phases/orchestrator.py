@@ -42,6 +42,7 @@ def on_list(command):
 
 def cap_from_env():
   try:
+    # from submission.yaml env: only (eval/run.py --env-file does not reach the serve container); dev only
     return float(os.environ.get("COST_CAP_USD") or 0)
   except ValueError:
     return 0.0
@@ -127,7 +128,8 @@ class Run:
       return ""
 
   async def notes(self):
-    """The notes, plus the latest handover state when a builder wrote one."""
+    """The notes, plus the latest handover state when a builder wrote one (a separate file: a handover written into
+    the notes once overwrote 21 KB of requirements with 6 KB of status)."""
     notes = await self.read(prompts.NOTES) or "(no notes file yet)"
     hand = await self.read(prompts.HANDOVER_FILE)
     if hand:
