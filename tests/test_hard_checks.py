@@ -450,3 +450,24 @@ def test_the_councils_constructed_cells_parse_as_written():
                 "17 of 17 marks hold; 2 of 4 keyed notes hold"):
     assert len(broken(value)) == 1, value
   assert broken("0 of 8 hold-downs over capacity") == [] and broken("28 pairs checked, 28 hold") == []
+
+
+def test_the_councils_round_5_cells():
+  use = {"25 of 25": "?", "17 of 17 verified": "?", "25 of 25 within limit": None, "2 of 25 do not pass": True,
+         "3 of 17 do not hold": True, "25 of 25 do not meet the limit": True, "12 of 25 do not exceed": True,
+         "met (0/25 not met)": None}
+  for cell, want in use.items():
+    assert verdict._use(cell) == want, cell
+  left = {"2/17 marks not verified": 2, "2 of 27 detectors not counted": 0, "842 plf demand not demonstrated": 1,
+          "0 of 17 unresolved; 10 marks not verified": 10}
+  for text, want in left.items():
+    assert verdict._unchecked(text) == want, text
+  assert verdict._unchecked("12 of 17 matched; 5 differ", broken=True) == 0  # the 5 are broken, not unchecked
+
+  def broken(value, limit="exact", use="0.63"):
+    return verdict.hard_issues(f"## HARD checks\nR1 | marks | {value} | {limit} | {use} | yes | /tmp/v/a.py\n", "")[1]
+
+  assert len(broken("12 of the 17 marks hold")) == 1 and len(broken("12 out of 17 marks hold")) == 1
+  assert broken("18 column bays, 5 exit doors exact") == [] and broken("0 of 17 not exact") == []
+  assert broken("17 of 17 hold", "exact integer", "1.00") == []  # an exact count at 1.00 is met, no margin
+  assert len(broken("842 plf", "852 plf", "0.99")) == 1
