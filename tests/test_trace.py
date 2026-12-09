@@ -7,7 +7,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 
 import pytest  # noqa: E402
 import trace_events as trace  # noqa: E402
-from pleh import events, orchestrator  # noqa: E402
+from pleh.loop import events  # noqa: E402
+from pleh.phases import orchestrator  # noqa: E402
 from test_core import run_flow  # noqa: E402
 
 
@@ -30,8 +31,8 @@ def test_a_task_leaves_a_trace_of_its_phases_audits_and_snapshots_in_the_log(mon
 
 def test_a_symptom_and_a_model_call_are_events(monkeypatch):
   from types import SimpleNamespace
-  from pleh import agent
-  from pleh.budget import Budget
+  from pleh.loop import agent
+  from pleh.loop.budget import Budget
   from test_core import FakeSession
   from test_symptoms import reply
 
@@ -106,7 +107,7 @@ def test_extract_writes_events_jsonl_per_trial_and_require_fails_on_a_trial_with
 
 
 def test_the_live_file_keeps_a_trace_event_whole(tmp_path):
-  from pleh.live import LiveSession
+  from pleh.loop.live import LiveSession
   from test_core import FakeSession
 
   live = LiveSession(FakeSession(), str(tmp_path / "live.jsonl"))
@@ -119,7 +120,7 @@ def test_the_live_file_keeps_a_trace_event_whole(tmp_path):
 
 
 def test_a_refused_call_keeps_the_headers_that_say_why():
-  from pleh import agent
+  from pleh.loop import agent
 
   class Refused(Exception):
     response = type("R", (), {"headers": {"Retry-After": "30", "X-RateLimit-Remaining-Requests": "0",

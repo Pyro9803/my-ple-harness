@@ -1,6 +1,6 @@
 """Role prompts. Generic across engineering tasks: nothing names a task."""
 
-from .verdict import HARD_MARGIN
+from ..phases.verdict import HARD_MARGIN
 
 HOME = "/tmp/harness"
 NOTES = f"{HOME}/notes.md"

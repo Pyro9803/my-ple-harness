@@ -1,4 +1,4 @@
-"""Reads the harness's trace events (`EVENT {json}` log lines, pleh/events.py) back out of the runs.
+"""Reads the harness's trace events (`EVENT {json}` log lines, pleh/loop/events.py) back out of the runs.
 
   python3 scripts/trace_events.py [runs or one run]            # writes agent/events.jsonl next to each trial's log
   python3 scripts/trace_events.py --require <run>              # same, and fails when a trial with a log has no event

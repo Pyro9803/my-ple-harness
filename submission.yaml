@@ -37,4 +37,4 @@ env:
   CALL_TIMEOUT_SEC: "900"  # local: ~30 tokens/s
   TIME_LIMIT_SEC: "10800"  # local: 3 h instead of 6 h on the laptop GPU (1.5 h left orient 9 min)
   REASONING_EFFORT: "none"  # local: the field is not sent; qwen3.5 then thinks by default ("none" sent turns it off)
-  STOP_ON_SYMPTOMS: "1"  # dev: end a task early when nothing is built or the model breaks (pleh/symptoms.py)
+  STOP_ON_SYMPTOMS: "1"  # dev: end a task early when nothing is built or the model breaks (pleh/loop/symptoms.py)
