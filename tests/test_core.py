@@ -498,6 +498,16 @@ def test_orient_writes_the_deliverables_list_first():
   assert "\n3. " in steps and "\n4. " not in steps  # renumbered, nothing dropped
 
 
+def test_a_register_row_is_one_requirement_from_one_source_and_inputs_from_data_count():
+  # pleh-20261207-212409: 'DAP-2 | 2, 3, 4, 5, 6 | protocol applied' stood for three requirements and matched none;
+  # the spectral values of a JSON file and an RFI's as-built width were never rows of their own
+  for prompt in (orchestrator.prompts.ORIENT, orchestrator.prompts.BUILD):
+    assert "data file" in prompt and "as-built record" in prompt
+  assert "One requirement per line" in orchestrator.prompts.ORIENT
+  for prompt in (orchestrator.prompts.BUILD, orchestrator.prompts.VERIFY):
+    assert "Unless the task defines the rows differently" in prompt and "bundles several" in prompt
+
+
 def test_no_fix_starts_that_the_final_check_could_not_audit():
   s = FakeSession()
   r = orchestrator.Run(s)
