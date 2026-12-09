@@ -292,7 +292,7 @@ class Run:
         f"Audit incomplete: {x}" for x in gaps]
     await self.s.log(f"hard checks: {len(broken)} broken or unregistered, {len(gaps)} audit gaps")
     last = verdict.parse(text) if not found else "FAIL"
-    self.rank = (bool(gone), len(broken) + len(gaps), last != "PASS")
+    self.rank = (bool(gone), sum(map(verdict.weight, broken + gaps)), last != "PASS")
     await self.ctx.event("audit", verdict=last, said=verdict.parse(text), broken=broken, gaps=gaps,
                          missing=gone.splitlines(), rank=self.rank, edited=changed)
     if not found:

@@ -209,7 +209,10 @@ Things that span files:
   in any case, not `non-hard`, `not hard` or `soft`; a continuation line counts for the R item above it; a hard
   subheading or label line such as `Hard ones:` flags the R items under it; `## Status` never counts). The verifier
   gets the ids under `## HARD requirements the audit must cover`. An incomplete audit first gets one `AUDIT_GAPS` follow-up in the same
-  conversation. A `## Reported values` line (`quantity | where | reported | own value | difference % |
+  conversation. A round's snapshot rank is (deliverable missing, issues, verdict != PASS), where issues sums `verdict.weight`
+  over the broken and gap lines: one per line, except a met line with unchecked members, which counts each
+  unchecked member (`N - k` from its `k of N`): in `pleh-20261208-190743` verify 6 left 10 of 17 counts unchecked,
+  ranked best on 3 lines and was restored over fix 7, which had fixed two real defects. A `## Reported values` line (`quantity | where | reported | own value | difference % |
   tolerance %`, read by `verdict.reported_issues`; every line, subheadings included; a line that restates the same reported
   value replaces the earlier one) whose difference is above its tolerance (the task's, 5% when
   it states none) also overrides a PASS and counts as a broken HARD limit in the snapshot rank: both graders of

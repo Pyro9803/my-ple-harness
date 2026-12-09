@@ -378,6 +378,20 @@ def test_a_met_line_with_unchecked_members_is_a_gap():
     return verdict.hard_issues(f"## HARD checks\nR1 | marks | {value} | exact | {use} | yes | /tmp/v/a.py\n", "")[0]
 
   assert gaps("13 of 17 confirmed, 4 could not be resolved") == [
-      "R1: marks has members you did not check: check them or write 'not met'"]
+      "R1: marks: 4 unchecked members: check them or write 'not met'"]
   assert gaps("10 of 17 confirmed", "met (unverified)") != []
   assert gaps("17 of 17 confirmed") == []
+
+
+def test_each_unchecked_member_weighs_in_the_rank_like_a_broken_line():
+  # pleh-20261208-190743: a round with 10 of 17 counts unchecked ranked best on 3 lines and was restored
+  def rank(*rows):
+    gaps, broken, _ = verdict.hard_issues("## HARD checks\n" + "".join(
+        f"R{i} | {q} | {v} | exact | {u} | yes | /tmp/v/a.py\n" for i, (q, v, u) in enumerate(rows, 1)), "")
+    return sum(map(verdict.weight, gaps + broken))
+
+  shallow = rank(("marks", "7 of 17 matched; 10 not resolved", "met"))
+  deep = rank(("marks", "17 checked, 15 hold", "not met"), ("pads", "25 of 25 boxes", "met (25 of 25)"),
+              ("prices", "95 lines checked", "1.02"))
+  assert (shallow, deep) == (10, 2)
+  assert rank(("match line", "not independently resolved", "met")) == 1

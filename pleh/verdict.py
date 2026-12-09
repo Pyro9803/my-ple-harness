@@ -78,6 +78,18 @@ _UNCHECKED = re.compile(r"\b(?:unresolved|not\s+(?:independently\s+)?(?:resolved
                         r"|could\s+not\s+be\s+(?:resolved|verified|checked)|unverified)\b", re.I)
 
 
+_COUNT = re.compile(r"\b(\d+)\s*(?:of|/)\s*(\d+)\b")
+_LEFT = re.compile(r": (\d+) unchecked members?: ")
+
+
+def weight(issue):
+  """How many issues one broken or gap line counts for in a round's rank: each unchecked member is one, since it may
+  be broken (pleh-20261208-190743: verify 6 left 10 of 17 counts unchecked, said PASS, ranked best with 3 lines and
+  was restored over a later round that had fixed two real defects)."""
+  m = _LEFT.search(issue)
+  return int(m.group(1)) if m else 1
+
+
 def _use(cell):
   """The utilization a cell shows: True for 'not met' or 'broken', the number it starts with, else None.
 
@@ -119,7 +131,9 @@ def hard_issues(report, notes, hard_list=""):
     # a total passed a set requirement member by member (pleh-20261208-145929: '10 struts, 169.5 ft' met, while one
     # opening had no strut)
     elif _UNCHECKED.search(value + " " + use):
-      gaps.append(f"R{n}: {quantity} has members you did not check: check them or write 'not met'")
+      m = _COUNT.search(value)
+      left = max(int(m.group(2)) - int(m.group(1)), 1) if m else 1
+      gaps.append(f"R{n}: {quantity}: {left} unchecked member{'s' * (left > 1)}: check them or write 'not met'")
     if _SET.search(quantity) and not _MEMBERS.search(value):
       gaps.append(f"R{n}: {quantity} applies to each member: check every one and give 'k of N' in the value")
     if re.match(r"(?:no|not)\b", registered, re.I):  # 'none' and 'n/a' are not a missing row
