@@ -527,3 +527,14 @@ def test_every_prompt_file_is_read_with_its_state_paths_filled_in():
     assert not re.search(r"\{[A-Z_]+\}", text) and set(re.findall(r"\{(\w+)\}", text)) == want, name
     text.format(**{f: "x" for f in want})  # no stray brace breaks str.format
   assert paths.HARD_FILE in prompts.HARD_LIST and prompts.ORIENT.startswith(prompts.COMMON + "\n\nYour role: ORIENT")
+
+
+def test_no_fix_starts_that_the_final_check_could_not_audit():
+  s = FakeSession()
+  r = orchestrator.Run(s)
+  r.b.clock = lambda: s.now
+  r.b.start, r.b.total, r.b.deadline = 0.0, 10800, 10800
+  s.now = 10800 - 1754  # pleh-20261208-145929: fix 7 began here and its final check was cut short
+  assert not r.time_for(r.fix_until())
+  s.now = 10800 - 3000
+  assert r.time_for(r.fix_until()) and r.fix_until() >= r.report_until() + r.b.at(orchestrator.VERIFY_LEN)
