@@ -109,6 +109,19 @@ def prune_images(messages, keep=MAX_IMAGES, note="[image dropped to save context
   return dropped
 
 
+def limit_headers(exc):
+  """What a refused call's response says about why: retry-after, rate-limit and request-id headers.
+
+  'Overloaded' with a 429 reads the same for a provider out of capacity and for this key over its own limit; the
+  headers tell them apart (pleh-20261208-154220: six 429s in a row while another run shared the proxy)."""
+  try:
+    headers = exc.response.headers
+    return {k.lower(): str(v)[:120] for k, v in headers.items()
+            if re.search(r"retry-after|ratelimit|rate-limit|request-id|x-should-retry", k, re.I)}
+  except Exception:  # an error with no HTTP response (a dropped connection)
+    return {}
+
+
 class Ctx:
   """What every role shares in one task."""
 
@@ -175,7 +188,7 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
     except openai.APIError as exc:
       status = getattr(exc, "status_code", None)
       await ctx.event("call_failed", seconds=round(time.monotonic() - began, 1), status=status,
-                      error=str(exc)[:300], wrap_up=wrap_up)
+                      error=str(exc)[:300], wrap_up=wrap_up, headers=limit_headers(exc))
       if status in (400, 413, 422) and CONTEXT_FULL.search(str(exc)):
         if shorten(messages):
           await s.log("context full: cut old tool results")

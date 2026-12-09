@@ -53,7 +53,8 @@ class LiveSession:
           f.write(json.dumps(record, separators=(",", ":")) + "\n")
 
   async def log(self, text):
-    await self.emit("log", text=clip(text, 2000))
+    # a trace event (pleh/events.py) whole: cut at 2000 characters its JSON would not parse, and an audit's is longer
+    await self.emit("log", text=clip(text, 20_000 if str(text).startswith("EVENT ") else 2000))
     return await self._session.log(text)
 
   async def usage(self, model, input_tokens, output_tokens, cached_tokens=0):
