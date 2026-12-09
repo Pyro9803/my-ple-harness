@@ -141,6 +141,18 @@ def live_events(serve):
   return events[-400:]  # ~4 events per tool call (echo, start, end, usage); about 100 calls of history
 
 
+def live_trace(serve):
+  """The trace events of a running trial, from its serve container: the evaluator writes the log only at the end."""
+  raw = docker_out(["exec", serve, "grep", "-F", '"text":"EVENT ', "/tmp/pleh-live.jsonl"], timeout=20)
+  texts = []
+  for line in raw.splitlines():
+    try:
+      texts.append(str(json.loads(line).get("text", "")))
+    except ValueError:
+      continue
+  return trace_events.events("\n".join(texts))
+
+
 def legacy_workspace_snapshot(env):
   if not env:
     return {}
@@ -1057,6 +1069,8 @@ def trial_diagnostics(runs: Path, rel: str):
   clean_row = {k: v for k, v in row.items() if not k.startswith("_")}
   clean_row["verifier"] = v_detail
   events = trace_events.events(log.read_text(encoding="utf-8", errors="replace")) if log and log.is_file() else []
+  if not events and (row.get("live") or {}).get("serve"):
+    events = live_trace(row["live"]["serve"])
   return {
       "trial": clean_row,
       "trace": trace_phases(events),

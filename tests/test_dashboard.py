@@ -276,3 +276,22 @@ def test_the_trial_page_gets_its_trace_as_one_row_per_phase():
                                 "audit FAIL (the verifier said PASS): 1 broken, 0 gaps"]
   assert [x["kind"] for x in audit["lines"]] == ["note", "bad", "bad", "good", "note"]
   assert dashboard.trace_phases([]) == []
+
+
+def test_a_running_trial_gets_its_trace_from_the_serve_container(monkeypatch):
+  # the evaluator writes agent/my-ple-harness.txt only when the trial ends
+  lines = [json.dumps({"event": "log", "text": 'EVENT {"event":"phase_start","seq":1,"t":0,"phase":"orient"}'}),
+           json.dumps({"event": "log", "text": 'EVENT {"event":"call","seq":2,"t":9,"phase":"orient","seconds":8,'
+                       '"output_tokens":50,"tools":["bash"],"text":""}'}),
+           "not json"]
+  asked = []
+
+  def docker_out(args, timeout=10):
+    asked.append(args)
+    return "\n".join(lines)
+
+  monkeypatch.setattr(dashboard, "docker_out", docker_out)
+  events = dashboard.live_trace("plebench-serve-1")
+  assert asked[0][:2] == ["exec", "plebench-serve-1"] and [e["event"] for e in events] == ["phase_start", "call"]
+  (row,) = dashboard.trace_phases(events)
+  assert (row["phase"], row["calls"], row["lines"]) == ("orient", 1, [{"t": 9, "kind": "call", "text": "[bash] "}])

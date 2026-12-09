@@ -103,3 +103,28 @@ def test_extract_writes_events_jsonl_per_trial_and_require_fails_on_a_trial_with
   with pytest.raises(SystemExit, match="task-b"):
     trace.main(["--require", str(tmp_path)])
 
+
+
+def test_the_live_file_keeps_a_trace_event_whole(tmp_path):
+  from pleh.live import LiveSession
+  from test_core import FakeSession
+
+  live = LiveSession(FakeSession(), str(tmp_path / "live.jsonl"))
+  event = events.PREFIX + json.dumps({"event": "audit_start", "hard_file": "R1 | drift | 0.55 in\n" * 300})
+  asyncio.run(live.log(event))
+  asyncio.run(live.log("x" * 5000))
+  kept, cut = [json.loads(ln)["text"] for ln in (tmp_path / "live.jsonl").read_text().splitlines()]
+  assert kept == event and trace.events(kept)[0]["event"] == "audit_start"  # at 2000 characters its JSON broke
+  assert len(cut) < 2100
+
+
+def test_a_refused_call_keeps_the_headers_that_say_why():
+  from pleh import agent
+
+  class Refused(Exception):
+    response = type("R", (), {"headers": {"Retry-After": "30", "X-RateLimit-Remaining-Requests": "0",
+                                          "x-request-id": "req_1", "Content-Type": "application/json"}})
+
+  assert agent.limit_headers(Refused()) == {
+      "retry-after": "30", "x-ratelimit-remaining-requests": "0", "x-request-id": "req_1"}
+  assert agent.limit_headers(RuntimeError("connection dropped")) == {}

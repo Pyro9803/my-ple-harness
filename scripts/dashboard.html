@@ -627,9 +627,10 @@ function traceEventLine(json, elapsed) {
   let ev;
   try { ev = JSON.parse(json); } catch (err) { return ""; }  // cut at the live file's clip
   let kind, text;
-  if (ev.event === "call" && ev.text) {
+  if (ev.event === "call") {  // every call: most say nothing and only call tools
     kind = "note";
-    text = `model (${ev.seconds}s, ${fmtTok(ev.output_tokens)} out): ` + clipLines(ev.text, 6);
+    text = `model ${ev.seconds}s, ${fmtTok(ev.output_tokens)} out`
+      + ((ev.tools || []).length ? ` -> ${ev.tools.join(", ")}` : "") + (ev.text ? ": " + clipLines(ev.text, 6) : "");
   } else if (ev.event === "call_failed") {
     kind = "note k-bad";
     text = `model call failed after ${ev.seconds}s: ${ev.error || ""}`;
