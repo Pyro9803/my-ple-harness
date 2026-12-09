@@ -370,3 +370,32 @@ def test_a_running_harness2_rollout_streams_its_tool_calls_and_a_dead_one_is_sto
   assert [e["event"] for e in live["live"]["events"]] == ["log", "exec_start", "exec_end"]
   assert live["live"]["events"][1]["command"] == "python3 calc.py" and live["live"]["events"][2]["exit_code"] == 1
   assert (dead["status"], dead["outcome"]) == ("stopped", "STOPPED") and "live" not in dead
+
+
+def test_a_harness2_rollout_shows_the_harness_it_ran_with(tmp_path, monkeypatch):
+  h2 = tmp_path / "harness2"
+  monkeypatch.setattr(dashboard, "H2", h2)
+  d = _h2_rollout(h2, "ple-oc-agg1/heat/inv1", finished=True)
+  (d / "AGENTS.md").write_text("rules as installed")
+  tree = h2 / "runs" / "ple" / "adapt" / "ple-oc-agg1" / "heat" / "harnesses" / "inv1"
+  (tree / "skills" / "artifacts").mkdir(parents=True)
+  (tree / "systemprompt.md").write_text("You are an engineer.")
+  (tree / "skills" / "artifacts" / "SKILL.md").write_text("reserve every deliverable early")
+  runs = tmp_path / "runs"
+  runs.mkdir()
+  rel = "h2/ple-oc-agg1/heat/inv1"
+  labels = [x["label"] for x in dashboard.trial_diagnostics(runs, rel)["diag_links"]]
+  assert labels[1:] == ["AGENTS.md (installed)", "harness/skills/artifacts/SKILL.md", "harness/systemprompt.md"]
+  assert dashboard.diag_file(runs, rel, "harness", "harness/skills/artifacts/SKILL.md")[0] == b"reserve every deliverable early"
+  for name in ("harness/../../../../../../etc/passwd", "../AGENTS.md"):
+    try:
+      dashboard.diag_file(runs, rel, "harness", name)
+    except ValueError:
+      pass
+    else:
+      raise AssertionError("only a listed harness file is served")
+  # a base rollout (base1) ran the tree named base
+  base = _h2_rollout(h2, "ple-oc-agg1/heat/base1", finished=True)
+  (tree.parent / "base").mkdir()
+  (tree.parent / "base" / "guardrails.md").write_text("g")
+  assert list(dashboard.h2_trials.harness_files(base, h2)) == ["harness/guardrails.md"]

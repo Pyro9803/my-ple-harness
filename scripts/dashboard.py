@@ -1143,6 +1143,9 @@ def trial_diagnostics(runs: Path, rel: str):
                       ("grade_failed", "grade.failed.json")):
     if (v_trial / "verifier" / fname).is_file():
       diag_links.append({"label": f"verifier/{fname}", "url": f"/diag_file?t={quote(v_rel)}&kind={kind}"})
+  if log == session and H2:
+    diag_links += [{"label": name, "url": f"/diag_file?t={quote(rel)}&kind=harness&f={quote(name)}"}
+                   for name in h2_trials.harness_files(trial, H2)]
   clean_row = {k: v for k, v in row.items() if not k.startswith("_")}
   clean_row["verifier"] = v_detail
   if log == session:
@@ -1159,8 +1162,13 @@ def trial_diagnostics(runs: Path, rel: str):
   }
 
 
-def diag_file(runs: Path, rel: str, kind: str):
+def diag_file(runs: Path, rel: str, kind: str, name: str = ""):
   trial = trial_path(runs, rel)
+  if kind == "harness":  # only a name harness_files lists: no path from the query reaches the disk
+    files = h2_trials.harness_files(trial, H2) if H2 else {}
+    if name not in files:
+      raise ValueError("no such harness file")
+    return files[name].read_bytes(), "text/plain; charset=utf-8"
   if kind == "log":
     session = trial / h2_trials.SESSION
     logs = [session] if session.is_file() else sorted((trial / "agent").glob("*.txt"))
@@ -1257,7 +1265,7 @@ def main():
         elif url.path == "/raw":
           data, ctype = raw_file(runs, q["t"], q["f"], q.get("m", ""))
         elif url.path == "/diag_file":
-          data, ctype = diag_file(runs, q["t"], q["kind"])
+          data, ctype = diag_file(runs, q["t"], q["kind"], q.get("f", ""))
         else:
           data = page(runs).encode("utf-8")
           ctype = "text/html; charset=utf-8"
