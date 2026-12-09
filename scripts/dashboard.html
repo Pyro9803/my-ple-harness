@@ -690,7 +690,7 @@ function renderLive() {
     const stats = [
       [`${Math.round(r.elapsed_min)}m`, "elapsed"], [`${r.calls ?? "-"}`, "calls"], [fmtUsd(r.usd, r.source), "cost"],
       [`${fmtTok(r.tin)} in`, `${r.cache_pct != null ? Math.round(r.cache_pct) + "% cached" : "input"}`],
-      [`${fmtTok(r.tout)} out`, "output"], [live.telemetry === "serve-jsonl" ? "structured" : "fallback", "telemetry"],
+      [`${fmtTok(r.tout)} out`, "output"], [live.telemetry === "docker-fallback" ? "fallback" : live.telemetry === "opencode" ? "opencode" : "structured", "telemetry"],
     ].map(([v, l]) => `<span class="live-stat"><b>${esc(v)}</b> ${esc(l)}</span>`).join("");
     const stream = events.length ? events.map(liveEventLine).join("")
       : `<div class="ln k-note">No structured event stream in this pre-telemetry container. Workspace fallback is shown at right; new runs stream tool starts, exits, reads, writes, phase logs, and usage here.</div>`;

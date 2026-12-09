@@ -295,3 +295,78 @@ def test_a_running_trial_gets_its_trace_from_the_serve_container(monkeypatch):
   assert asked[0][:2] == ["exec", "plebench-serve-1"] and [e["event"] for e in events] == ["phase_start", "call"]
   (row,) = dashboard.trace_phases(events)
   assert (row["phase"], row["calls"], row["lines"]) == ("orient", 1, [{"t": 9, "kind": "call", "text": "[bash] "}])
+
+
+def _h2_rollout(h2: Path, run_id: str, *, finished: bool):
+  d = dashboard.h2_trials.results_root(h2) / run_id
+  d.mkdir(parents=True)
+  shell = {"status": "completed", "input": {"command": "python3 calc.py"}, "output": "Traceback",
+           "metadata": {"metadata": {"exit": 1}}, "time": {"start": 1_000_002_000, "end": 1_000_003_000}}
+  lines = [
+      {"type": "step_start", "timestamp": 1_000_000_000, "part": {}},
+      {"type": "text", "timestamp": 1_000_001_000, "part": {"type": "text", "text": "Reading the memo."}},
+      {"type": "tool_use", "timestamp": 1_000_003_000, "part": {"type": "tool", "tool": "shell", "state": shell}},
+      {"type": "step_finish", "timestamp": 1_000_004_000,
+       "part": {"tokens": {"input": 900, "output": 80, "reasoning": 20, "cache": {"read": 100, "write": 0}}}},
+  ]
+  (d / "opencode_session.jsonl").write_text("\n".join(json.dumps(x) for x in lines) + '\n{"type":"step_sta')
+  _write_json(d / "rollout.json", {"task": "heat-rejection-life-cycle-cost",
+                                   "model": "opencode-go/deepseek-v4.1-flash", "timeout_s": 7200})
+  if finished:
+    _write_json(d / "metrics.json", {"task": "heat-rejection-life-cycle-cost", "model": "opencode-go/deepseek-v4.1-flash",
+                                     "wall_s": 600.0, "timed_out": False, "harness": "base"})
+    (d / "verifier").mkdir()
+    (d / "verifier" / "reward.txt").write_text("0.3\n")
+    out = d / "artifacts" / "filesystem" / "task" / "output" / "memo.md"
+    out.parent.mkdir(parents=True)
+    out.write_text("# memo")
+  return d
+
+
+def test_a_harness2_rollout_is_a_trial_with_its_score_trace_and_files(tmp_path, monkeypatch):
+  monkeypatch.setattr(dashboard, "H2", tmp_path / "harness2")
+  _h2_rollout(tmp_path / "harness2", "ple-oc-sequential1/heat/base", finished=True)
+  runs = tmp_path / "runs"
+  runs.mkdir()
+  (row,) = dashboard.scan(runs)
+  assert (row["rel"], row["run"], row["attempt"]) == ("h2/ple-oc-sequential1/heat/base", "harness2/ple-oc-sequential1", "base")
+  assert (row["task"], row["model"], row["status"], row["score"]) == (
+      "heat-rejection-life-cycle-cost", "deepseek-v4.1-flash", "done", 0.3)
+  assert (row["calls"], row["tin"], row["tcache"], row["tout"], row["elapsed_min"]) == (1, 1000, 100, 100, 10.0)
+  assert row["funnel"]["exec_total"] == 1 and row["funnel"]["exec_fail"] == 1 and "live" not in row
+  diag = dashboard.trial_diagnostics(runs, row["rel"])
+  (phase,) = diag["trace"]
+  assert (phase["phase"], phase["calls"], phase["seconds"]) == ("opencode", 1, 4.0)
+  assert phase["lines"] == [{"t": 0.0, "kind": "call", "text": "[shell] Reading the memo."}]
+  assert diag["diag_links"][0]["label"] == "opencode_session.jsonl"
+  (f,) = dashboard.deliverables(dashboard.trial_path(runs, row["rel"]))
+  assert f["f"] == "filesystem/task/output/memo.md"
+  assert dashboard.raw_file(runs, row["rel"], f["f"], "")[0] == b"# memo"
+  try:
+    dashboard.trial_path(runs, "h2/../../../etc")
+  except ValueError:
+    pass
+  else:
+    raise AssertionError("a rel outside the Harness² results must be refused")
+
+
+def test_a_running_harness2_rollout_streams_its_tool_calls_and_a_dead_one_is_stopped(tmp_path, monkeypatch):
+  h2 = tmp_path / "harness2"
+  monkeypatch.setattr(dashboard, "H2", h2)
+  _h2_rollout(h2, "probe-1", finished=False)
+  _h2_rollout(h2, "probe-2", finished=False)
+  asked = []
+
+  def docker_out(args, timeout=10):
+    asked.append(args)
+    return "abc123\n" if args[-1] == "name=^h2-ple-probe-1$" else ""
+
+  monkeypatch.setattr(dashboard, "docker_out", docker_out)
+  runs = tmp_path / "runs"
+  runs.mkdir()
+  rows = {r["attempt"]: r for r in dashboard.scan(runs)}
+  live, dead = rows["probe-1"], rows["probe-2"]
+  assert (live["status"], live["outcome"], live["run"]) == ("running", "RUNNING", "harness2/probe")
+  assert [e["event"] for e in live["live"]["events"]] == ["log", "exec_start", "exec_end"]
+  assert live["live"]["events"][1]["command"] == "python3 calc.py" and live["live"]["events"][2]["exit_code"] == 1
+  assert (dead["status"], dead["outcome"]) == ("stopped", "STOPPED") and "live" not in dead
