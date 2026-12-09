@@ -358,7 +358,8 @@ def test_a_requirement_on_each_member_needs_a_member_count():
   assert gaps("10 struts, 169.5 ft") == [
       "R1: drag strut across each opening applies to each member: check every one and give 'k of N' in the value"]
   assert gaps("6 of 7 openings spanned; EY-1 none") == [] and gaps("7/7 spanned") == []
-  assert gaps("17 checked, 16 hold") == [] and gaps("95 attribution/purchase lines checked") == []
+  assert gaps("17 checked, 16 hold") == [] and gaps("95 attribution/purchase lines checked; 0 mismatches") == []
+  assert gaps("17 checked") != [] and gaps("sheets E-231/232 ok") != []  # no N, or an id range
 
 
 def test_only_a_leading_number_is_a_utilization():
@@ -366,10 +367,31 @@ def test_only_a_leading_number_is_a_utilization():
   def broken(use):
     return verdict.hard_issues(f"## HARD checks\nR1 | pads | 25 of 25 boxes | 1 per box | {use} | yes | /tmp/v/a.py\n", "")[1]
 
-  for use in ("met (25 of 25)", "met for F1/R7", "met (1 of 17 checked)", "**met** (R26)"):
+  for use in ("met (25 of 25)", "met for F1/R7", "met (1 of 17 checked)", "**met** (R26)", "met (0 broken)",
+              "met, limit not exceeded", "0.82 (does not exceed the limit)", "25 of 25 met", "0 of 25 broken"):
     assert broken(use) == [], use
-  for use in ("1.6", "not met (0.65)", "2 of 25 broken", "97%"):
+  for use in ("1.6", "not met (0.65)", "2 of 25 broken", "97%", "≥ 1.05", "D/C = 1.08", "utilization 1.20",
+              "fail (27 vs 25)", ".98"):
     assert len(broken(use)) == 1, use
+  # a cell that starts with neither a number nor met / not met is unclear, not met
+  assert verdict.hard_issues("## HARD checks\nR1 | pads | 25 of 25 | 1 | yes | yes | /tmp/v/a.py\n", "")[0] == [
+      "R1: utilization 'yes' starts with neither a number nor met / not met"]
+
+
+def test_fewer_members_holding_than_checked_is_broken_whatever_the_utilization():
+  # pleh-20261208-190743 verify 3: '12 of 17 marks hold' with 0.63, the share that held, read as inside the limit
+  def broken(value, use):
+    return verdict.hard_issues(f"## HARD checks\nR1 | marks | {value} | exact | {use} | yes | /tmp/v/a.py\n", "")[1]
+
+  assert len(broken("12 of 17 marks hold; worst R5", "0.63")) == 1
+  assert len(broken("28 pairs checked, 21 hold", "met")) == 1
+  assert broken("17 of 17 marks hold", "met") == [] and broken("0 of 27 deficient", "met") == []
+
+
+def test_a_bar_inside_the_value_does_not_shift_the_other_fields():
+  report = "## HARD checks\nR1 | extended price | max |ext - q*up| 0.00 USD | 1.00 USD | 0.0 | yes | /tmp/v/a.py\n"
+  gaps, broken, scripts = verdict.hard_issues(report, "")
+  assert (gaps, broken, scripts) == ([], [], ["/tmp/v/a.py"])
 
 
 def test_a_met_line_with_unchecked_members_is_a_gap():
@@ -378,6 +400,89 @@ def test_a_met_line_with_unchecked_members_is_a_gap():
     return verdict.hard_issues(f"## HARD checks\nR1 | marks | {value} | exact | {use} | yes | /tmp/v/a.py\n", "")[0]
 
   assert gaps("13 of 17 confirmed, 4 could not be resolved") == [
-      "R1: marks has members you did not check: check them or write 'not met'"]
+      "R1: marks: 4 unchecked members: check them"]
   assert gaps("10 of 17 confirmed", "met (unverified)") != []
-  assert gaps("17 of 17 confirmed") == []
+  assert gaps("17 of 17 confirmed") == [] and gaps("17 of 17 confirmed, 0 unresolved") == []
+  # the count belongs to the unchecked words, not to the first ratio in the cell
+  left = {"10 of 17 unchecked": 10, "16 of 17 not verified": 16, "4 of 17 could not be resolved": 4,
+          "2 of 3 spot checks pass; 10 of 17 confirmed, 7 not verified": 7, "7 confirmed, 10 could not be resolved": 10,
+          "120/208 V panels: 10 of 12 checked, 2 unresolved": 2, "re‑derived 3; 2 not re‑derived": 2,
+          "not counted by me; spot check only": 1}
+  for value, n in left.items():
+    assert gaps(value) == [f"R1: marks: {n} unchecked member{'s' * (n > 1)}: check them"], value
+  assert gaps("2 D1 not counted (E-231)", "not met") == []  # the deliverable's miss, a broken line
+
+
+def test_each_unchecked_member_weighs_in_the_rank_like_a_broken_line():
+  # pleh-20261208-190743: a round with 10 of 17 counts unchecked ranked best on 3 lines and was restored
+  def rank(*rows):
+    gaps, broken, _ = verdict.hard_issues("## HARD checks\n" + "".join(
+        f"R{i} | {q} | {v} | exact | {u} | yes | /tmp/v/a.py\n" for i, (q, v, u) in enumerate(rows, 1)), "")
+    return sum(map(verdict.weight, gaps + broken))
+
+  shallow = rank(("marks", "7 of 17 matched; 10 not resolved", "met"))
+  assert rank(("marks", "7 of 17 matched; 10 not resolved", "not met")) == 11  # as the prompt asks it to be written
+  deep = rank(("marks", "17 checked, 15 hold", "not met"), ("pads", "25 of 25 boxes", "met (25 of 25)"),
+              ("prices", "95 lines checked", "1.02"))
+  assert (shallow, deep) == (10, 2)
+  assert rank(("match line", "not independently resolved", "met")) == 1
+
+
+def test_the_councils_constructed_cells_parse_as_written():
+  # cells the council of PR #33 built to break the parser, round 4
+  use = {"ok for F1/R7": "?", "met (0 of 25 not met)": None, "1 of 25 pairs questioned": True, "0 of 25 met": True,
+         "25 of 25 pass (0 broken)": None, "25 of 25 do not exceed": None, "all 25 met": "?", "exact 49 EA": "?"}
+  for cell, want in use.items():
+    assert verdict._use(cell) == want, cell
+  left = {"10 of 17 confirmed; J1 42 vs 38 unresolved": 7, "24 of 24 boxes carry 1 pad; 300 mm separation not demonstrated": 1,
+          "total 18,692.73 USD not verified": 1, "4 of the 17 marks unchecked": 4,
+          "0 unresolved on E-201; 10 marks not verified": 10, "3 spot-check items pass; 10 not resolved": 10,
+          "13 of 17 re-derived; 4 could not be re-derived": 4, "met on spot checks": 1,
+          "17 of 17 confirmed; none unresolved": 0,
+          "22 of 22 keyed devices verified; 10 of 17 marks matched, the rest unresolved": 7, "7 of 17 matched": 10}
+  for text, want in left.items():
+    assert verdict._unchecked(text) == want, text
+
+  def broken(value):
+    return verdict.hard_issues(f"## HARD checks\nR1 | marks | {value} | exact | 0.63 | yes | /tmp/v/a.py\n", "")[1]
+
+  for value in ("25 pairs, 23 hold", "28 pairs checked; 27 hold", "12 of 17 quantities exact",
+                "17 of 17 marks hold; 2 of 4 keyed notes hold"):
+    assert len(broken(value)) == 1, value
+  assert broken("0 of 8 hold-downs over capacity") == [] and broken("28 pairs checked, 28 hold") == []
+
+
+def test_the_councils_round_5_cells():
+  use = {"25 of 25": "?", "17 of 17 verified": "?", "25 of 25 within limit": None, "2 of 25 do not pass": True,
+         "3 of 17 do not hold": True, "25 of 25 do not meet the limit": True, "12 of 25 do not exceed": True,
+         "met (0/25 not met)": None}
+  for cell, want in use.items():
+    assert verdict._use(cell) == want, cell
+  left = {"2/17 marks not verified": 2, "2 of 27 detectors not counted": 0, "842 plf demand not demonstrated": 1,
+          "0 of 17 unresolved; 10 marks not verified": 10}
+  for text, want in left.items():
+    assert verdict._unchecked(text) == want, text
+  assert verdict._unchecked("12 of 17 matched; 5 differ", broken=True) == 0  # the 5 are broken, not unchecked
+
+  def broken(value, limit="exact", use="0.63"):
+    return verdict.hard_issues(f"## HARD checks\nR1 | marks | {value} | {limit} | {use} | yes | /tmp/v/a.py\n", "")[1]
+
+  assert len(broken("12 of the 17 marks hold")) == 1 and len(broken("12 out of 17 marks hold")) == 1
+  assert broken("18 column bays, 5 exit doors exact") == [] and broken("0 of 17 not exact") == []
+  assert broken("17 of 17 hold", "exact integer", "1.00") == []  # an exact count at 1.00 is met, no margin
+  assert len(broken("842 plf", "852 plf", "0.99")) == 1
+
+
+def test_the_councils_round_6_cells():
+  def broken(value, use="0.71", limit="exact"):
+    return verdict.hard_issues(f"## HARD checks\nR1 | marks | {value} | {limit} | {use} | yes | /tmp/v/a.py\n", "")[1]
+
+  for value in ("5 of 17 do not hold", "2 of 25 not exact", "25 pairs, 23 pairs hold", "28 pairs checked, 27 pairs hold"):
+    assert len(broken(value)) == 1, value
+  assert broken("0 of 17 do not hold") == []
+  assert len(broken("24 of 25 pairs match", "0.96")) == 1  # only 1.00 on an exact limit is spared the margin
+  use = {"8 of 8 hold-downs exceed": True, "8 of 8 hold-downs do not hold": True, "8 of 8 metrics fail": True,
+         "0 of 8 hold-downs exceed": None}
+  for cell, want in use.items():
+    assert verdict._use(cell) == want, cell
+  assert verdict._unchecked("5/8 in gypsum not verified") == 1
