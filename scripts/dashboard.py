@@ -26,6 +26,9 @@ from urllib.parse import parse_qs, quote, urlparse
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from pleh.loop.budget import cost_usd, is_local_url  # noqa: E402
 import trace_events  # noqa: E402  (scripts/, next to this file)
+import h2_trials  # noqa: E402
+
+H2: Path | None = None  # a Harness² checkout whose ple rollouts are shown too (--h2)
 
 LIVE = re.compile(
     r"(?:cost|done): spent \$([\d.]+)(?: of \$([\d.]+))?;"
@@ -788,6 +791,72 @@ def match_live(rows, live):
       r["calls_note"] = "~"
 
 
+def h2_row(d: Path, h2: Path):
+  """One Harness² rollout as a trial row: OpenCode in the task image, no pleh, graded by the task's checker."""
+  root = h2_trials.results_root(h2)
+  run_id = str(d.relative_to(root))
+  parts = Path(run_id).parts
+  metrics, launch = h2_trials.read_json(d / "metrics.json"), h2_trials.read_json(d / "rollout.json")
+  s = h2_trials.session(d / h2_trials.SESSION)
+  model_full = metrics.get("model") or launch.get("model") or h2_trials.solver_model(h2)
+  first = s["start"] / 1000 if s["start"] else launch.get("started") or d.stat().st_ctime
+  started = dt.datetime.fromtimestamp(first).astimezone()
+  name = h2_trials.container(run_id)
+  up = bool(docker_out(["ps", "-q", "--filter", f"name=^{name}$"]).strip()) if not metrics else False
+  status = "done" if metrics else "running" if up else "stopped"
+  if metrics.get("wall_s") is not None:
+    elapsed = metrics["wall_s"] / 60
+  else:
+    end = s["last"] / 1000 if s["last"] and not up else dt.datetime.now().timestamp()
+    elapsed = (end - first) / 60
+  try:
+    score = float((d / "verifier" / "reward.txt").read_text().strip())
+  except (OSError, ValueError):
+    score = None
+  v = parse_verifier(d)
+  funnel = {"verify_pass": 0, "verify_fail": 0, "handovers": 0, "snapshots": 0, "restores": 0, "rescue": 0,
+            "symptoms": [], "money_hard_cap": False, "money_soft_cap": False, "orient_notes": None,
+            "exec_total": s["exec_total"], "exec_fail": s["exec_fail"],
+            "tool_fail_pct": round(100.0 * s["exec_fail"] / s["exec_total"], 1) if s["exec_total"] else None}
+  if status == "stopped":
+    outcome, detail, measured = "STOPPED", "no metrics.json and no live container", False
+  elif status == "done" and score is None:
+    outcome, detail, measured = "DONE", "not graded", False
+  else:
+    outcome, detail, measured = classify_outcome(status, score, "", v, funnel, None, None, regrade_count=0)
+  if metrics.get("timed_out"):
+    detail = " · ".join(x for x in (detail, f"cut at {metrics.get('timeout_s')} s") if x)
+  harness = metrics.get("harness") or "base"
+  row = {
+      "run": "harness2/" + (parts[0] if len(parts) > 1 else "probe"),
+      "run_label": f"harness² {harness[:8]}",
+      "harness_hash": harness[:8], "serve_run": "", "git_sha": "", "attempt": parts[-1],
+      "task": h2_trials.task_of(d, h2), "rel": h2_trials.PREFIX + run_id, "trial": str(d),
+      "started": started.isoformat(), "started_fmt": started.strftime("%m-%d %H:%M"), "_started_dt": started,
+      "elapsed_min": round(elapsed, 1), "model": model_full.split("/", 1)[-1], "model_full": model_full,
+      "is_local": False, "effort": "", "cap_usd": None, "time_limit_min": None,
+      "config_badge": " · ".join(x for x in ("opencode", f"{launch['timeout_s'] // 60}m"
+                                             if launch.get("timeout_s") else "") if x),
+      "status": status, "exc_type": "", "outcome": outcome, "outcome_detail": detail, "measured": measured,
+      "score": score, "usd": round(cost_usd(model_full, s["tin"], s["tout"], s["tcache"]), 4), "source": "opencode",
+      "tin": s["tin"], "tcache": s["tcache"], "tout": s["tout"], "calls": len(s["step_secs"]), "calls_note": "",
+      "fail_calls": 0, "retries": 0, "phase": "opencode", "regrade_count": 0, "regrades": [], "graded_from": "",
+      "verifier": v, "funnel": funnel,
+  }
+  if up:
+    row["live"] = {"serve": "", "events": s["live"], "telemetry": "opencode", "workspace": {}}
+  _apply_derived(row, s["step_secs"])
+  return row
+
+
+def trial_path(runs: Path, rel: str) -> Path:
+  if rel.startswith(h2_trials.PREFIX):
+    if H2 is None:
+      raise ValueError("no Harness² checkout (--h2)")
+    return inside(h2_trials.results_root(H2), rel[len(h2_trials.PREFIX):])
+  return inside(runs, rel)
+
+
 def scan(runs: Path, exp_path: Path | None = None):
   if exp_path is None:
     exp_path = Path(__file__).resolve().parents[1] / "EXPERIMENTS.md"
@@ -798,12 +867,14 @@ def scan(runs: Path, exp_path: Path | None = None):
     if trial.is_dir() and (trial / "config.json").exists() and "__" in trial.name:
       raw_rows.append(trial_row(trial, runs, run_info))
   rows = merge_regrades(raw_rows)
+  h2_rows = [h2_row(d, H2) for d in h2_trials.rollouts(H2)]
   if any(r["status"] == "running" for r in rows):
     match_live(rows, live_egress())
     # a killed run never writes finished_at: with no live proxy and no task container it is not running
     for r in rows:
       if r["status"] == "running" and "live" not in r and not live_env_for_trial(r["rel"]):
         r["status"], r["outcome"], r["outcome_detail"] = "stopped", "STOPPED", "no live container"
+  rows += h2_rows
   rows.sort(key=lambda r: r["_started_dt"], reverse=True)
   for r in rows:
     r.pop("_started_dt", None)
@@ -968,9 +1039,14 @@ def inside(base: Path, rel: str) -> Path:
   return p
 
 
+def files_root(trial: Path) -> Path:
+  """Where a trial's deliverables were captured: a Harness² rollout keeps them at their absolute paths."""
+  return trial / "artifacts" if (trial / h2_trials.SESSION).is_file() else trial / "deliverables" / "files"
+
+
 def deliverables(trial: Path):
   """Captured deliverable files of a trial, with members of zip files listed too."""
-  root = trial / "deliverables" / "files"
+  root = files_root(trial)
   out = []
   for f in sorted(p for p in root.rglob("*") if p.is_file()) if root.is_dir() else []:
     rel = str(f.relative_to(root))
@@ -1043,7 +1119,7 @@ def trace_phases(events):
 
 def trial_diagnostics(runs: Path, rel: str):
   """Full diagnostic payload for /trial and /api/trial."""
-  trial = inside(runs, rel)
+  trial = trial_path(runs, rel)
   rows = scan(runs)
   row = next((r for r in rows if r["rel"] == rel), None)
   if row is None:
@@ -1056,9 +1132,10 @@ def trial_diagnostics(runs: Path, rel: str):
     if rg:
       v_trial, v_rel = inside(runs, rg["rel"]), rg["rel"]
   v_detail = parse_verifier(v_trial, include_details=True)
-  logs = sorted((trial / "agent").glob("*.txt"))
+  session = trial / h2_trials.SESSION
+  logs = [session] if session.is_file() else sorted((trial / "agent").glob("*.txt"))
   log = logs[0] if logs else None
-  reports = extract_verifier_reports(log)
+  reports = [] if log == session else extract_verifier_reports(log)
   diag_links = []
   if log and log.is_file():
     diag_links.append({"label": log.name, "url": f"/diag_file?t={quote(rel)}&kind=log"})
@@ -1068,7 +1145,10 @@ def trial_diagnostics(runs: Path, rel: str):
       diag_links.append({"label": f"verifier/{fname}", "url": f"/diag_file?t={quote(v_rel)}&kind={kind}"})
   clean_row = {k: v for k, v in row.items() if not k.startswith("_")}
   clean_row["verifier"] = v_detail
-  events = trace_events.events(log.read_text(encoding="utf-8", errors="replace")) if log and log.is_file() else []
+  if log == session:
+    events = h2_trials.session(session)["trace"]
+  else:
+    events = trace_events.events(log.read_text(encoding="utf-8", errors="replace")) if log and log.is_file() else []
   if not events and (row.get("live") or {}).get("serve"):
     events = live_trace(row["live"]["serve"])
   return {
@@ -1080,9 +1160,10 @@ def trial_diagnostics(runs: Path, rel: str):
 
 
 def diag_file(runs: Path, rel: str, kind: str):
-  trial = inside(runs, rel)
+  trial = trial_path(runs, rel)
   if kind == "log":
-    logs = sorted((trial / "agent").glob("*.txt"))
+    session = trial / h2_trials.SESSION
+    logs = [session] if session.is_file() else sorted((trial / "agent").glob("*.txt"))
     if not logs:
       raise ValueError("no agent log")
     return logs[0].read_bytes(), "text/plain; charset=utf-8"
@@ -1112,14 +1193,14 @@ def page(runs: Path):
 
 
 def trial_page(runs: Path, rel: str):
-  trial = inside(runs, rel)
+  trial = trial_path(runs, rel)
   files = [{
       "label": d["label"],
       "ext": d["label"].rsplit(".", 1)[-1].lower() if "." in d["label"] else "",
       "url": f"/raw?t={quote(rel)}&f={quote(d['f'])}&m={quote(d['m'])}",
   } for d in deliverables(trial)]
   diag = trial_diagnostics(runs, rel)
-  task = trial.name.split("__")[0]
+  task = diag["trial"].get("task") or trial.name.split("__")[0]
   return (VIEWER_HTML.read_text()
           .replace("__TITLE__", html.escape(task))
           .replace("__TASK__", html.escape(task))
@@ -1129,8 +1210,8 @@ def trial_page(runs: Path, rel: str):
 
 
 def raw_file(runs: Path, rel: str, f: str, member: str):
-  base = inside(runs, rel) / "deliverables"
-  path = inside(base, f"files/{f}")
+  root = files_root(trial_path(runs, rel))
+  path = inside(root.parent, f"{root.name}/{f}")  # final_message.md sits next to files/
   if member:
     with zipfile.ZipFile(path) as z:
       if member not in z.namelist():
@@ -1146,8 +1227,12 @@ def main():
   ap = argparse.ArgumentParser()
   ap.add_argument("--runs", default=str(Path(__file__).resolve().parents[2] / "ple" / "runs"))
   ap.add_argument("--port", type=int, default=8091)
+  ap.add_argument("--h2", default=str(Path(__file__).resolve().parents[2] / "harness2"),
+                  help="a Harness² checkout: its ple rollouts are listed too (skipped when missing)")
   a = ap.parse_args()
   runs = Path(a.runs).resolve()
+  global H2
+  H2 = Path(a.h2).resolve() if Path(a.h2).is_dir() else None
 
   class H(BaseHTTPRequestHandler):
     def do_GET(self):

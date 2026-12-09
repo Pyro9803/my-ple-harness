@@ -37,6 +37,8 @@ python3 scripts/dashboard.py       # :8091 table of every trial, newest first: s
                                    # serve container; the evaluator itself stores logs only at the end)
                                    # click a task: /trial lists captured deliverables (zip members too) and renders
                                    # DXF/IFC/STL/OBJ/GLB with three.js (scripts/viewer.html, libraries from CDN)
+                                   # --h2 ../harness2 (the default) adds its ple rollouts, OpenCode with no pleh
+                                   # (scripts/h2_trials.py): rel h2/<run id>, live from opencode_session.jsonl
 ```
 
 Evidence for other agents lives on the orphan branch `evidence` (a git worktree at `$EVIDENCE_DIR`, default
