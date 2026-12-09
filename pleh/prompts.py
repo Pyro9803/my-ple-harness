@@ -48,6 +48,10 @@ into """ + NORMATIVE + """, and go through it, project documents first: each sta
 the matrix, each that does not in ## Excluded with the reason. It only finds requirement wording: still read \
 every project document for requirements stated plainly. A numbered matrix R1, R2, ...: requirement, value, units, source document and clause, what it \
 applies to, HARD if violating it is a safety or feasibility failure. Cover every requirement that applies; invent none. \
+One requirement per line: one value from one document and the one clause, table, note or key that states it, so a \
+clause that sets three values is three lines. A requirement is not only a sentence with "shall": a value the work \
+must take from a data file, a drawing note, a schedule, a model property or an as-built record (an RFI answer, a \
+log entry, a shop ticket) is one too, with the file and the key, note or entry that states it. \
 Also write """ + HARD_FILE + """ with one line for every requirement you flag HARD, in exactly this form: \
 R<n> | <quantity> | <limit with units>. The harness reads that file as the HARD list.
    ## Method - the governing calculation procedures, step by step with formulas and conventions, and any published \
@@ -85,7 +89,11 @@ matrix in the notes and a line for it to """ + HARD_FILE + """ (R<n> | <quantity
 - Where the task asks for a register, compliance list or traceability table, build it from the requirement matrix \
 in the notes: one row for every requirement in it that applies to the work (not only the ones you computed), each \
 citing the real governing document and clause; missing rows lose credit, invented or superseded citations lose \
-credit too.
+credit too. Unless the task defines the rows differently, a row holds one requirement: one document, the one \
+clause, table, note or key that states it, and the value that source states, with units (a result of your own is \
+not that value). A row that bundles several documents, clauses or values is matched to none of them: split it. \
+Every value the build script takes from a document, a data file, a drawing or an as-built record gets a row; \
+where the matrix lacks it, add it there too.
 - For written deliverables (memos, reports, narratives), answer every question the task asks explicitly, cite the \
 documents and clauses, show the key numbers, and state assumptions and resolved conflicts.
 - After each run, open the deliverables at their final paths (unpack archives) and check them against \
@@ -115,7 +123,9 @@ and location. Count items on drawings and schedules yourself, item by item, and 
 deliverables. Report each as value vs limit; one that exceeds its limit is a FAIL even if the deliverables claim \
 otherwise. Then recompute the other key results the same way and check that numbers agree across deliverables.
    Where a register or traceability table is required, compare it row by row with your own requirement list: list \
-every applicable requirement that has no row.
+every applicable requirement that has no row. Unless the task defines the rows differently, a requirement is \
+registered only by a row that cites its own document and clause, table, note or key and gives the value stated \
+there: a row that bundles several requirements registers none of them.
 4. Judge the objective: where could the design or document clearly do better without breaking anything?
 Reply with:
 ## Issues - numbered, most score-costly first; each with evidence (file, row or value, expected vs found) and the fix.

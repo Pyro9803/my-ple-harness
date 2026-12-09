@@ -91,6 +91,11 @@ grade whole output directories.
   Method, Objective, Plan and Status. Builders update Status. The verifier never sees the notes: it gets the task,
   the deliverable paths and the HARD list, and the file is moved aside during its audit, so it reads the documents
   itself instead of repeating a misreading.
+  A matrix line, and a register row built from it, is one requirement from one source: one document, the one clause,
+  table, note or key, and the value stated there; values taken from data files, drawing notes, schedules and
+  as-built records count as requirements. Graders match a row on document, clause and value: in
+  `pleh-20261207-212409` the row `DAP-2 | 2, 3, 4, 5, 6 | protocol applied` matched none of three DAP-2
+  requirements, and of 18 missing requirements only 1 was a sentence `normative.py` lists.
 - `/tmp/harness/handover.md`: a builder's state when it hands over. `Run.notes()` appends it to the notes, which
   builders only edit in `## Status` (a handover once overwrote 21 KB of requirements with 6 KB of status). Past
   `NOTES_CHARS` (200k, head and tail kept) it logs `SYMPTOM notes_clipped`: the cut middle holds the Requirements.
