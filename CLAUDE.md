@@ -196,10 +196,13 @@ Things that span files:
   report is FAIL. The harness then overrides a PASS to FAIL when a
   deliverable is missing, or when the verifier's `## HARD checks` lines (`R<n> | quantity | value | limit |
   utilization | registered | script`) show a utilization above 1 or above `verdict.HARD_MARGIN` (0.95: a grader's
-  re-analysis differs by a few percent, and builders are told to keep that margin), an unregistered requirement (`registered` starts with the word `no` or `not`;
+  re-analysis differs by a few percent, and builders are told to keep that margin; only the number or the `met` /
+  `not met` / `broken` the cell starts with counts, since digits in prose such as `met (25 of 25)` broke eight met
+  lines of `pleh-20261208-190743`), an unregistered requirement (`registered` starts with the word `no` or `not`;
   `none` and `n/a` pass), or an incomplete
   audit: a HARD id with no line, a requirement on each member of a set (`each`, `every` or `all` in its quantity)
-  whose value gives no `k of N` count (a total passed "a strut across each opening" with one opening bare), no
+  whose value gives no member count (`k of N`, `N checked`; a total passed "a strut across each opening" with one
+  opening bare), a met line with members left unchecked (`unresolved`, `could not be resolved`, `not verified`), no
   `## Reported values` section, or no fresh script of the verifier's own under `verify/` (one that
   reads `build/` does not count). The HARD ids come from `hard.txt`; with no `R<n>` line there,
   `verdict.hard_ids` falls back to the notes' Requirements section (any heading level, subheadings included; `hard`

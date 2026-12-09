@@ -135,7 +135,8 @@ value: your own number, never the one the deliverables report; for a requirement
 many members you checked and how many hold, as k of N, then the worst one. utilization: value/limit for a maximum, \
 limit/value for a minimum, as a plain number (1.08 is 8% over; above 1 breaks the limit, and above """ + \
 str(HARD_MARGIN) + """ counts as broken too: a re-analysis differs by a few percent), or met / not met where there \
-is no number to compare with a limit (a value the method fixes, such as a capped force, is met). registered: yes, no, or n/a when no register is \
+is no number to compare with a limit (a value the method fixes, such as a capped force, is met). Start the cell \
+with that number or word: the harness reads nothing after it. A member you could not check is not met. registered: yes, no, or n/a when no register is \
 required. script: the path of your own script under """ + HOME + """/verify/ that computed the value. The \
 harness reads these lines: a broken limit or an unregistered requirement fails the audit, whatever the verdict.
 ## Reported values - one line for every key number the deliverables report that a grader could recompute \

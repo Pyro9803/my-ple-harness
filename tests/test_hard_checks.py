@@ -358,3 +358,26 @@ def test_a_requirement_on_each_member_needs_a_member_count():
   assert gaps("10 struts, 169.5 ft") == [
       "R1: drag strut across each opening applies to each member: check every one and give 'k of N' in the value"]
   assert gaps("6 of 7 openings spanned; EY-1 none") == [] and gaps("7/7 spanned") == []
+  assert gaps("17 checked, 16 hold") == [] and gaps("95 attribution/purchase lines checked") == []
+
+
+def test_only_a_leading_number_is_a_utilization():
+  # pleh-20261208-190743: digits in prose ('met (25 of 25)', 'R26', 'F1') read as utilizations and broke met lines
+  def broken(use):
+    return verdict.hard_issues(f"## HARD checks\nR1 | pads | 25 of 25 boxes | 1 per box | {use} | yes | /tmp/v/a.py\n", "")[1]
+
+  for use in ("met (25 of 25)", "met for F1/R7", "met (1 of 17 checked)", "**met** (R26)"):
+    assert broken(use) == [], use
+  for use in ("1.6", "not met (0.65)", "2 of 25 broken", "97%"):
+    assert len(broken(use)) == 1, use
+
+
+def test_a_met_line_with_unchecked_members_is_a_gap():
+  # pleh-20261208-190743: '4 could not be resolved' passed as met and that round was restored as best
+  def gaps(value, use="met"):
+    return verdict.hard_issues(f"## HARD checks\nR1 | marks | {value} | exact | {use} | yes | /tmp/v/a.py\n", "")[0]
+
+  assert gaps("13 of 17 confirmed, 4 could not be resolved") == [
+      "R1: marks has members you did not check: check them or write 'not met'"]
+  assert gaps("10 of 17 confirmed", "met (unverified)") != []
+  assert gaps("17 of 17 confirmed") == []
