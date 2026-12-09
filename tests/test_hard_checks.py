@@ -426,3 +426,27 @@ def test_each_unchecked_member_weighs_in_the_rank_like_a_broken_line():
               ("prices", "95 lines checked", "1.02"))
   assert (shallow, deep) == (10, 2)
   assert rank(("match line", "not independently resolved", "met")) == 1
+
+
+def test_the_councils_constructed_cells_parse_as_written():
+  # cells the council of PR #33 built to break the parser, round 4
+  use = {"ok for F1/R7": "?", "met (0 of 25 not met)": None, "1 of 25 pairs questioned": True, "0 of 25 met": True,
+         "25 of 25 pass (0 broken)": None, "25 of 25 do not exceed": None, "all 25 met": "?", "exact 49 EA": "?"}
+  for cell, want in use.items():
+    assert verdict._use(cell) == want, cell
+  left = {"10 of 17 confirmed; J1 42 vs 38 unresolved": 7, "24 of 24 boxes carry 1 pad; 300 mm separation not demonstrated": 1,
+          "total 18,692.73 USD not verified": 1, "4 of the 17 marks unchecked": 4,
+          "0 unresolved on E-201; 10 marks not verified": 10, "3 spot-check items pass; 10 not resolved": 10,
+          "13 of 17 re-derived; 4 could not be re-derived": 4, "met on spot checks": 1,
+          "17 of 17 confirmed; none unresolved": 0,
+          "22 of 22 keyed devices verified; 10 of 17 marks matched, the rest unresolved": 7, "7 of 17 matched": 10}
+  for text, want in left.items():
+    assert verdict._unchecked(text) == want, text
+
+  def broken(value):
+    return verdict.hard_issues(f"## HARD checks\nR1 | marks | {value} | exact | 0.63 | yes | /tmp/v/a.py\n", "")[1]
+
+  for value in ("25 pairs, 23 hold", "28 pairs checked; 27 hold", "12 of 17 quantities exact",
+                "17 of 17 marks hold; 2 of 4 keyed notes hold"):
+    assert len(broken(value)) == 1, value
+  assert broken("0 of 8 hold-downs over capacity") == [] and broken("28 pairs checked, 28 hold") == []

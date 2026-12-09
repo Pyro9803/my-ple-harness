@@ -71,28 +71,33 @@ def hard_ids(notes, hard_list=""):
 # shear at 0.988 and 0.998 audited met, graded 505 > 474 plf; deflection 3.00 in audited met, graded 4.11 > 4.00 in)
 HARD_MARGIN = 0.95
 _SET = re.compile(r"\b(?:each|every|all)\b", re.I)
-# a member count: 'k of N', 'k/N', 'N checked, k hold' or 'N checked ... 0 mismatches' (not an id range such as
-# E-231/232, and not 'N checked' alone)
-_MEMBERS = re.compile(r"(?<![\w/-])\d+\s*(?:of|/)\s*\d+(?![\w/-])|\b\d+\s+(?:[\w/-]+\s+){0,2}?checked\b(?:,?\s+\d+\s+hold\b"
+_NUM = r"(?<![\w/.,-])(?<!\bvs )(\d+)"  # a whole count: not part of an id, a decimal or 'a vs b'
+_WORDS = r"(?:[a-z][a-z/-]*\s+){0,2}?"  # up to two words between a count and what it counts
+_UNIT = r"(?!\s*(?:mm|cm|m|ft|in|ea|usd|kva|kw|v|a|%)\b)"
+# a member count: 'k of N', 'k/N', 'N checked, k hold', 'N checked; all ...', 'N checked ... 0 mismatches' (not an id
+# range such as E-231/232, and not 'N checked' alone)
+_MEMBERS = re.compile(r"(?<![\w/-])\d+\s*(?:of|/)\s*\d+(?![\w/-])|\b\d+\s+(?:[\w/-]+\s+){0,2}?checked\b(?:[,;]?\s+(?:\d+\s+hold|all)\b"
                       r"|.*?\b(?:0|no|none)\s+(?:[\w-]+\s+)?(?:mismatch|differ|deficien|broken|fail|exception|violation))",
                       re.I)
 # members that hold, out of how many: fewer than all is not met, whatever the utilization cell says (pleh-20261208-
 # 190743 verify 3: '12 of 17 marks hold' with utilization 0.63, the share that held, read as inside the limit)
-_HOLD = re.compile(r"(?<![\w/-])(\d+)\s*(?:of|/)\s*(\d+)\s+(?:[\w/-]+\s+){0,2}?hold\b"
-                   r"|\b(?P<n>\d+)\s+(?:[\w/-]+\s+){0,2}?checked,?\s+(?P<k>\d+)\s+hold\b", re.I)
+_HOLDS = r"(?:hold|exact|agree)\b(?!-)"
+_HOLD = re.compile(_NUM + r"\s*(?:of|/)\s*(\d+)\s+" + _WORDS + _HOLDS
+                   + r"|" + _NUM + r"\s+(?:[a-z][a-z/-]*\s*){0,3}?[,;]\s*(\d+)\s+" + _WORDS + _HOLDS, re.I)  # '25 pairs, 23 hold'
 # a member the verifier did not check may be broken (pleh-20261208-190743: '13 of 17 confirmed, 4 could not be
 # resolved' passed as met, and that round was restored as best)
-_NOT_CHECKED = (r"(?:unresolved|unchecked|unconfirmed|unverified|spot[ -]check|partial\s+(?:re-?)?(?:count|check|census)"
-                r"|not\s+(?:been\s+)?(?:independently\s+)?(?:re-?)?(?:resolved|verified|verifiable|checked|derived|confirmed"
+_NOT_CHECKED = (r"(?:unresolved|unchecked|unconfirmed|unverified|spot[ -](?:check|match)\w*"
+                r"|partial\s+(?:re-?)?(?:count|check|census)\w*"
+                r"|not\s+(?:been\s+)?(?:independently\s+)?(?:re-?)?(?:resolved|verified|verifiable|checked|deriv\w*|confirmed"
                 r"|demonstrated)|not\s+(?:re-?)?counted\s+by\s+me"  # '2 D1 not counted' is the deliverable's miss
-                r"|could\s+not\s+(?:be\s+)?(?:independently\s+)?(?:resolved?|verif(?:y|ied)|check(?:ed)?|confirm(?:ed)?))\b")
+                r"|could\s+not\s+(?:be\s+)?(?:independently\s+)?(?:re-?)?(?:resolved?|verif(?:y|ied)|check(?:ed)?"
+                r"|confirm(?:ed)?|deriv\w*))\b")
 _UNCHECKED = re.compile(r"\b" + _NOT_CHECKED, re.I)
-_LEFT_COUNTS = [  # how many members a line left unchecked, best guess first; 0 is none
-    re.compile(r"(?<![\w/-])(\d+)\s*(?:of|/)\s*\d+\s+(?:[\w/-]+\s+){0,2}?" + _NOT_CHECKED, re.I),  # '10 of 17 unchecked'
-    re.compile(r"(?<![\w/-])(\d+)\s+(?:[\w/-]+\s+){0,2}?" + _NOT_CHECKED, re.I),  # '4 could not be resolved'
-]
-_DONE = re.compile(r"(?<![\w/-])(\d+)\s*(?:of|/)\s*(\d+)\s+(?:[\w/-]+\s+){0,2}?"
-                   r"(?:confirmed|matched|re-?derived|checked|verified|resolved|counted)\b", re.I)
+_NONE_BEFORE = re.compile(r"\b(?:0|no|none)\s+" + _WORDS + r"$", re.I)  # '0 unresolved', 'none unresolved'
+_SOME_OF = re.compile(_NUM + r"\s*of\s+(?:the\s+)?\d+\s+" + _WORDS + r"$", re.I)  # '10 of 17 marks' unchecked
+_SOME = re.compile(_NUM + _UNIT + r"\s+" + _WORDS + r"$", re.I)  # '4 marks' unchecked; not '300 mm separation'
+_DONE = re.compile(_NUM + r"\s*(?:of|/)\s*(\d+)\s+" + _WORDS
+                   + r"(?:confirmed|matched|re-?derived|checked|verified|resolved|counted)\b", re.I)
 _LEFT = re.compile(r"^R\d+: .*: (\d+) unchecked members?: check them$")
 
 
@@ -105,14 +110,21 @@ def weight(issue):
 
 
 def _unchecked(text):
-  """How many members a value or utilization cell says were left unchecked: 0 when it says none were."""
-  if not _UNCHECKED.search(text):
-    return 0
-  for pattern in _LEFT_COUNTS:
-    if m := pattern.search(text):
-      return int(m.group(1))
-  m = _DONE.search(text)  # '7 of 17 matched' and no count for the rest
-  return max(int(m.group(2)) - int(m.group(1)), 1) if m else 1
+  """How many members a value or utilization cell leaves unchecked, 0 for none: 'k of N <unchecked>', else the
+  largest N - k of 'k of N matched/confirmed/...', else a count next to the unchecked words, else 1 if there are any
+  ('none unresolved' is none)."""
+  said = [m for m in _UNCHECKED.finditer(text) if not _NONE_BEFORE.search(text[:m.start()])]
+  # '2 of 3 spot checks pass' counts what was spot-checked, not what was left
+  counted = [m for m in said if not re.match(r"spot|partial", m.group(), re.I)]
+  for m in counted:
+    if c := _SOME_OF.search(text[:m.start()]):
+      return int(c.group(1))
+  if left := max((int(n) - int(k) for k, n in _DONE.findall(text)), default=0):
+    return left
+  for m in counted:
+    if c := _SOME.search(text[:m.start()]):
+      return int(c.group(1))
+  return 1 if said else 0
 
 
 def _use(cell):
@@ -120,15 +132,21 @@ def _use(cell):
   or no utilization, and '?' for a cell that starts with neither.
 
   Digits inside prose ('met (25 of 25)', 'met for F1') are not a utilization (pleh-20261208-190743: eight such lines
-  read as broken), and neither is a member count at the start ('25 of 25 met')."""
+  read as broken)."""
   cell = cell.lower().strip(" *_`")
-  if re.search(r"\bnot met\b", cell) or re.match(r"(?:broken|exceed|fail|over\b)", cell):
+  if re.search(r"\bnot met\b", re.sub(r"\b(?:0|no|none)\s+(?:of\s+\d+\s+)?" + _WORDS + r"not met", "", cell)) or re.match(
+      r"(?:broken|exceed|fail|over\b)", cell):
     return True
-  if m := re.match(r"(\d+)\s*(?:of|/)\s*\d+", cell):  # '2 of 25 broken'
-    return True if int(m.group(1)) and re.search(r"\b(?:broken|fail|exceed)", cell) else None
+  if m := re.match(r"(\d+)\s*(?:of|/)\s*(\d+)\s+" + _WORDS + r"(broken|fail|exceed|missing|deficient|incorrect|wrong"
+                   r"|questioned|met|pass|hold|ok|exact|agree)", cell):  # '2 of 25 broken', '25 of 25 met'
+    k, n, word = int(m.group(1)), int(m.group(2)), m.group(3)
+    if re.search(r"\bnot\s+" + word, cell[:m.end()]):  # '25 of 25 do not exceed'
+      return None
+    return (k > 0 or None) if word in ("broken", "fail", "exceed", "missing", "deficient", "incorrect", "wrong",
+                                       "questioned") else (k < n or None)
   if not cell or re.match(r"(?:met\b|n/?a\b|none\b|[-—–]+$)", cell):
     return None
-  m = re.match(r"(?:[a-z/ ]{1,16}?\s*[=:]?\s*)?[~≈<>=≤≥ ]*(\d*\.\d+|\d+)\s*(%)?", cell)  # 'd/c = 1.08', '.98'
+  m = re.match(r"(?:(?:d/c|dcr|ratio|util\w*|approx\w*|max)\s*[=:]?\s*)?[~≈<>=≤≥ ]*(\d*\.\d+|\d+)(?![\d/])\s*(%)?", cell)
   return float(m.group(1)) / (100 if m.group(2) else 1) if m else "?"
 
 
@@ -154,9 +172,9 @@ def hard_issues(report, notes, hard_list=""):
       continue
     # a '|' inside the value ('max |ext - q*up|') splits it: the last four fields are counted from the right
     quantity, value, (limit, use, registered, script) = cells[1], " | ".join(cells[2:-4]), cells[-4:]
-    u, hold = _use(use), _HOLD.search(value)
-    k, total = (int(hold.group(1) or hold.group("k")), int(hold.group(2) or hold.group("n"))) if hold else (0, 0)
-    if u is True or (isinstance(u, float) and u > 1.0) or k < total:
+    u = _use(use)
+    short = any(int(m[3]) < int(m[2]) if m[2] else int(m[0]) < int(m[1]) for m in _HOLD.findall(value))
+    if u is True or (isinstance(u, float) and u > 1.0) or short:
       broken.append(f"R{n} {quantity}: {value} against the limit {limit} (utilization {use})")
     elif isinstance(u, float) and u > HARD_MARGIN:
       broken.append(f"R{n} {quantity}: {value} against the limit {limit} (utilization {use}, above the"
