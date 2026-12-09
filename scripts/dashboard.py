@@ -839,7 +839,7 @@ def h2_row(d: Path, h2: Path):
                                              if launch.get("timeout_s") else "") if x),
       "status": status, "exc_type": "", "outcome": outcome, "outcome_detail": detail, "measured": measured,
       "score": score, "usd": round(cost_usd(model_full, s["tin"], s["tout"], s["tcache"]), 4), "source": "opencode",
-      "tin": s["tin"], "tcache": s["tcache"], "tout": s["tout"], "calls": len(s["step_secs"]), "calls_note": "",
+      "tin": s["tin"], "tcache": s["tcache"], "tout": s["tout"], "calls": s["calls"], "calls_note": "",
       "fail_calls": 0, "retries": 0, "phase": "opencode", "regrade_count": 0, "regrades": [], "graded_from": "",
       "verifier": v, "funnel": funnel,
   }

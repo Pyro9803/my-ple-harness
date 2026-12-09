@@ -399,3 +399,19 @@ def test_a_harness2_rollout_shows_the_harness_it_ran_with(tmp_path, monkeypatch)
   (tree.parent / "base").mkdir()
   (tree.parent / "base" / "guardrails.md").write_text("g")
   assert list(dashboard.h2_trials.harness_files(base, h2)) == ["harness/guardrails.md"]
+
+
+def test_a_harness2_call_is_timed_from_the_previous_step_to_its_reply():
+  # OpenCode writes step_start when a reply arrives and step_finish after its tools: timing start to finish gave
+  # deepseek 3783 tok/s
+  lines = [{"type": "step_start", "timestamp": 0, "part": {}},
+           {"type": "step_finish", "timestamp": 100, "part": {"tokens": {"output": 50}}},
+           {"type": "step_start", "timestamp": 2100, "part": {}},  # the second call took 2 s
+           {"type": "tool_use", "timestamp": 2200, "part": {"type": "tool", "tool": "shell", "state": {}}},
+           {"type": "step_finish", "timestamp": 9100, "part": {"tokens": {"output": 200, "reasoning": 100}}}]
+  import tempfile
+  with tempfile.TemporaryDirectory() as d:
+    p = Path(d) / "s.jsonl"
+    p.write_text("\n".join(json.dumps(x) for x in lines))
+    s = dashboard.h2_trials.session(p)
+  assert s["calls"] == 2 and s["step_secs"] == [2.0]  # the first call's start is not logged

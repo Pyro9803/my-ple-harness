@@ -85,7 +85,8 @@ def session(path: Path) -> dict:
   tin = tcache = tout = 0
   step_secs, live, trace = [], [], []
   exec_total = exec_fail = 0
-  step = {"t": None, "tools": [], "text": []}
+  step = {"t": None, "tools": [], "text": [], "asked": None}
+  finished = None
   try:
     lines = path.read_text(errors="replace").splitlines()
   except OSError:
@@ -103,7 +104,9 @@ def session(path: Path) -> dict:
     t = round((ts - start) / 1000, 1)
     kind = e.get("type")
     if kind == "step_start":
-      step = {"t": t, "tools": [], "text": []}
+      # OpenCode writes step_start when the model's reply arrives and step_finish after its tools ran: the call took
+      # the gap since the previous step_finish (the first call's start is not logged)
+      step = {"t": t, "tools": [], "text": [], "asked": finished}
     elif kind == "text":
       said = str(part.get("text") or "")
       step["text"].append(said)
@@ -131,15 +134,19 @@ def session(path: Path) -> dict:
       cache = (tok.get("cache") or {}).get("read") or 0
       out = (tok.get("output") or 0) + (tok.get("reasoning") or 0)
       tin, tcache, tout = tin + (tok.get("input") or 0) + cache, tcache + cache, tout + out
-      secs = round(t - step["t"], 1) if step["t"] is not None else 0.0
-      step_secs.append(secs)
-      trace.append({"event": "call", "t": step["t"] if step["t"] is not None else t, "phase": "opencode",
+      secs = round(step["t"] - step["asked"], 1) if step["t"] is not None and step.get("asked") is not None else None
+      if secs is not None:
+        step_secs.append(secs)
+      finished = t
+      trace.append({"event": "call", "t": step["asked"] if secs is not None else (t if step["t"] is None else step["t"]),
+                    "phase": "opencode",
                     "seconds": secs, "output_tokens": out, "tools": step["tools"],
                     "text": " ".join(step["text"])[:800]})
   if trace:
     trace.insert(0, {"event": "phase_start", "t": 0.0, "phase": "opencode"})
     trace.append({"event": "last_seen", "t": round((last - start) / 1000, 1), "phase": "opencode"})
   return {"start": start, "last": last, "tin": tin, "tcache": tcache, "tout": tout, "step_secs": step_secs,
+          "calls": sum(e["event"] == "call" for e in trace),
           "live": live[-400:], "trace": trace, "exec_total": exec_total, "exec_fail": exec_fail}
 
 
