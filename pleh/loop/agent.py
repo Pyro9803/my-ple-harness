@@ -10,7 +10,7 @@ import time
 import openai
 
 from .events import Events, clip
-from .prompts import HANDOVER_FILE
+from ..context.prompts import HANDOVER_FILE
 from .symptoms import Symptoms
 
 MODEL = os.environ.get("MODEL_NAME", "")
@@ -127,7 +127,7 @@ class Ctx:
 
   def __init__(self, session, budget, toolbox):
     self.session, self.budget, self.toolbox = session, budget, toolbox
-    self.event = Events(session, budget)  # the trace: see pleh/events.py
+    self.event = Events(session, budget)  # the trace: see pleh/loop/events.py
     self.symptom = Symptoms(session.log, self.event)
     self.effort = EFFORT  # lowered for the rest of the task by a reply lost to reasoning
 

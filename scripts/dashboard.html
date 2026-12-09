@@ -622,7 +622,7 @@ function clipLines(text, n) {
   return head.join("\n") + (lines.length > n ? `\n… ${lines.length - n} more lines` : "");
 }
 
-// a trace event (pleh/events.py) riding in the log: only what the plain log lines do not already show
+// a trace event (pleh/loop/events.py) riding in the log: only what the plain log lines do not already show
 function traceEventLine(json, elapsed) {
   let ev;
   try { ev = JSON.parse(json); } catch (err) { return ""; }  // cut at the live file's clip

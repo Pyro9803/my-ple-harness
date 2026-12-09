@@ -7,7 +7,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from pleh.budget import cost_usd, free_run  # noqa: E402
+from pleh.loop.budget import cost_usd, free_run  # noqa: E402
 
 run, label = sys.argv[1], sys.argv[2]
 r = json.load(open(os.path.join(run, "results.json")))

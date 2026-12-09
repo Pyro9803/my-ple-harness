@@ -9,7 +9,7 @@ import openpyxl
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from pleh.helpers import conform, normative  # noqa: E402
+from pleh.tools.helpers import conform, normative  # noqa: E402
 
 
 def xlsx(path, sheets):

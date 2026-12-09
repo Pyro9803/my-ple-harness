@@ -7,10 +7,12 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pytest  # noqa: E402
 
-from pleh import agent, orchestrator, verdict  # noqa: E402
-from pleh.budget import Budget, cost_usd, is_local_url  # noqa: E402
-from pleh.live import LiveSession  # noqa: E402
-from pleh.tools import clip, replace_once, slice_lines  # noqa: E402
+from pleh.loop import agent  # noqa: E402
+from pleh.phases import orchestrator  # noqa: E402
+from pleh.phases import verdict  # noqa: E402
+from pleh.loop.budget import Budget, cost_usd, is_local_url  # noqa: E402
+from pleh.loop.live import LiveSession  # noqa: E402
+from pleh.tools.toolbox import clip, replace_once, slice_lines  # noqa: E402
 
 
 def test_cost_flash_matches_first_run():
@@ -312,7 +314,7 @@ def test_live_session_writes_structured_events(tmp_path):
 
 
 def test_live_write_of_non_text_content_returns_an_error(tmp_path):
-  from pleh import tools
+  from pleh.tools import toolbox as tools
 
   class Raw:
     async def write_file(self, path, data, append=False):

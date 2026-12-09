@@ -7,11 +7,13 @@ import time
 
 import taskbridge
 
-from . import agent, prompts, verdict
-from .budget import Budget
-from .live import LiveSession
-from .symptoms import Stop
-from .tools import Toolbox, clip
+from ..context import prompts
+from ..loop import agent
+from ..loop.budget import Budget
+from ..loop.live import LiveSession
+from ..loop.symptoms import Stop
+from ..tools.toolbox import Toolbox, clip
+from . import verdict
 
 # shares of the total time: a phase wraps up when this share is left
 ORIENT_UNTIL = 0.90
@@ -29,7 +31,7 @@ MAX_OPT_ROUNDS = 3
 SNAP = f"{prompts.HOME}/best/snap.tgz"
 SNAP_MAX_BYTES = 500_000_000
 SNAP_BUILD_FILE_MB = 20  # larger files under build/ are caches, not scripts
-HELPERS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "helpers")
+HELPERS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "helpers")
 NOTES_CHARS = 200_000  # notes reached 103 KB in a capable-model run (pleh-20261207-033405); ~50k tokens
 
 

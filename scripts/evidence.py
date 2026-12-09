@@ -15,7 +15,7 @@ import sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
-from pleh.budget import cost_usd, free_run  # noqa: E402
+from pleh.loop.budget import cost_usd, free_run  # noqa: E402
 
 # per-section byte budgets: a digest stays under ~70 KB. metrics.json is kept nearly whole: it says which checks failed
 BUDGET = {"metrics": 32000, "stdout": 2000, "timeline": 12000, "verifier": 8000, "notes": 8000, "deliverables": 3000, "final": 3000}

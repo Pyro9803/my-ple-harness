@@ -5,7 +5,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from pleh import orchestrator  # noqa: E402
+from pleh.phases import orchestrator  # noqa: E402
 from test_core import FakeSession  # noqa: E402
 
 

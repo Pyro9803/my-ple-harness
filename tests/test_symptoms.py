@@ -5,8 +5,10 @@ from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from pleh import agent, orchestrator, symptoms  # noqa: E402
-from pleh.budget import Budget  # noqa: E402
+from pleh.loop import agent  # noqa: E402
+from pleh.phases import orchestrator  # noqa: E402
+from pleh.loop import symptoms  # noqa: E402
+from pleh.loop.budget import Budget  # noqa: E402
 from test_core import FakeSession  # noqa: E402
 
 

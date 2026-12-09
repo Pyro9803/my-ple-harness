@@ -160,7 +160,7 @@ function liveSection(t) {
     + `<div><h3>Workspace files</h3>${files || `<div class="sub">No live file data</div>`}</div></div></div>`;
 }
 
-// the trace events of a finished or running trial (pleh/events.py), one row per phase; dashboard.trace_phases
+// the trace events of a finished or running trial (pleh/loop/events.py), one row per phase; dashboard.trace_phases
 function traceSection(rows) {
   if (!rows.length) return `<div class="sec"><h2>Trace</h2><div class="sub">No trace events in this trial's log (it ran before the harness logged them).</div></div>`;
   const clock = (s) => s == null ? "-" : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;

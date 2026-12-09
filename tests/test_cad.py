@@ -8,7 +8,7 @@ import ifcopenshell.guid
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from pleh.tools import as_text  # noqa: E402
+from pleh.tools.documents import as_text  # noqa: E402
 
 
 def dxf_bytes():

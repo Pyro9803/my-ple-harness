@@ -53,8 +53,14 @@ user's GCP project.
 
 ## Architecture
 
-`serve.py` puts the repo root on `sys.path` and calls `taskbridge.run(pleh.orchestrator.solve)`. `taskbridge.py`
+`serve.py` puts the repo root on `sys.path` and calls `taskbridge.run(pleh.phases.orchestrator.solve)`. `taskbridge.py`
 is the kit's protocol library, copied verbatim: do not edit it.
+
+`pleh/` is grouped by what each part does around the model; each package's `__init__.py` says what belongs in it:
+`context/` what enters the context (prompts, state-file paths), `tools/` what the model can call (toolbox, document
+extraction, helper scripts for the task container), `loop/` what runs around every model call (agent loop, budget,
+events, live telemetry, symptoms), `phases/` when a fresh conversation starts and with which role (orchestrator,
+verdict).
 
 ```mermaid
 flowchart TD
@@ -83,7 +89,7 @@ flowchart TD
     R --> E
 ```
 
-Each role is a **fresh conversation**: system prompt from `pleh/prompts.py` plus the task. State moves between
+Each role is a **fresh conversation**: system prompt from `pleh/context/prompts.py` plus the task. State moves between
 roles only through files in the task container. Keep scratch work out of the deliverable folders, because some tasks
 grade whole output directories.
 
@@ -109,7 +115,7 @@ grade whole output directories.
   A wrap-up allows no tool call, so an orient cut short with no `R<n>` line there gets one more turn in the same
   conversation (`prompts.HARD_LIST`, at most `HARD_LIST_LEN` of the time) that only writes it: three audits of
   `pleh-20261208-072547` ran with an empty list, the HARD flags sitting under `## Grading` with the task's own ids.
-- `/tmp/harness/bin/`: the harness's helper scripts (`pleh/helpers/`), copied in at the start. `normative.py` lists
+- `/tmp/harness/bin/`: the harness's helper scripts (`pleh/tools/helpers/`), copied in at the start. `normative.py` lists
   every sentence in the documents that requires, limits or forbids something, with document, page and clause, short
   documents first (orient reads it into the Requirements matrix, the verifier into its own list); it misses
   requirements stated without such wording. `conform.py` compares the deliverables with the templates the task
@@ -124,7 +130,7 @@ a listing of the scratch files before the report (or on a crash), and every veri
 in the trial's `agent/my-ple-harness.txt` (`=== notes (1/2) ===` sections).
 
 Each step starts with a `phase <name>: <spend, tokens, elapsed>` line. Known signs of trouble are logged as
-`SYMPTOM <code> [<phase>]: <detail>` (codes and meanings in `pleh/symptoms.py`), with a `symptoms:` summary before
+`SYMPTOM <code> [<phase>]: <detail>` (codes and meanings in `pleh/loop/symptoms.py`), with a `symptoms:` summary before
 `done:`; `scripts/summarize.py` adds the codes to the EXPERIMENTS.md status cell and the dashboard shows them as red
 pills. Start a diagnosis with `grep -E 'phase|SYMPTOM'` on the log. With `STOP_ON_SYMPTOMS=1` (dev only, remove
 before the artifacts run) a stop symptom (`nothing_built`, `model_broken`) ends the task at once: the 4B local run
@@ -164,7 +170,7 @@ Things that span files:
   medium, then low) and gets `LOST` instead of "continue where it stopped", since nothing of it was kept. Thirteen
   such replies at max effort left every builder step of one task with nothing on disk.
 - **Money.** `COST_CAP_USD` comes from `submission.yaml` `env:`. `eval/run.py --env-file` does not reach the serve
-  container. Prices are in `pleh/budget.py`; an unknown model is priced at the pro tier. **Remove `COST_CAP_USD`
+  container. Prices are in `pleh/loop/budget.py`; an unknown model is priced at the pro tier. **Remove `COST_CAP_USD`
   before the final dev-set run that produces `artifacts/`**: the contest's models are sponsored and only the 6-hour
   limit applies there. `tests/test_submission.py` fails while a local-model setting (`STOP_ON_SYMPTOMS`,
   `REASONING_EFFORT`, `MAX_OUTPUT_TOKENS`, `HANDOVER_TOKENS`, `CALL_TIMEOUT_SEC`, `TIME_LIMIT_SEC`) is in `env:` and
@@ -174,7 +180,7 @@ Things that span files:
   `COST_CAP_USD`) prices it anyway, for a metered remote model behind a local proxy. `Budget` and the dashboard both
   read it from there. `scripts/opencode_go_proxy.py` is such a proxy (dev only): it adds the `x-opencode-session`
   header OpenCode Go needs, reads `OPENCODE_API_KEY`, and binds the docker bridge, `172.17.0.1:11435`.
-- **Trace.** `ctx.event(name, **fields)` (`pleh/events.py`) logs one `EVENT {json}` line with `seq`, `t` (seconds
+- **Trace.** `ctx.event(name, **fields)` (`pleh/loop/events.py`) logs one `EVENT {json}` line with `seq`, `t` (seconds
   since the task started) and `phase`: `run_start`, `phase_start`, `call` (one per model reply: seconds, tokens,
   tools called, the first 800 characters it said), `call_failed`, `step_end`, `orient_end`, `audit_start` (HARD ids,
   `hard.txt`, a checksum per deliverable), `audit` (verdict, what the verifier said, broken lines, gaps, rank),
@@ -182,7 +188,7 @@ Things that span files:
   run. `scripts/trace_events.py` writes them to `agent/events.jsonl` per trial and queries them with DuckDB (table
   `events`; views `calls`, `phases`, `audits`, `symptoms`); `dev3.sh` runs it with `--require`, which fails on a
   trial that logged none. An event never raises and never exceeds the 20k log cut. Runs before this have no events.
-- **Live telemetry.** `orchestrator` wraps the session in `pleh/live.LiveSession`, which appends one JSON line per
+- **Live telemetry.** `orchestrator` wraps the session in `pleh/loop/live.LiveSession`, which appends one JSON line per
   log, usage, exec, read and write to `LIVE_FILE` (`/tmp/pleh-live.jsonl` in the serve container) for the dashboard.
   It must never raise: a failed write is ignored and a bad argument still reaches taskbridge, which returns the error.
 - **Rescue.** A missing deliverable scores zero (v3 lost two tasks this way at the $2 cap). Before the report,
@@ -194,7 +200,7 @@ Things that span files:
   first cuts old tool results (`shorten`). With nothing left to cut it logs `SYMPTOM context_full` and the step hands
   over (a builder past its first prompt) or wraps up, never `model_broken`: that STOP code once ended tasks whose
   only problem was a long conversation.
-- **Verdict.** Only an explicit last `VERDICT: PASS|FAIL` line counts (`pleh/verdict.py`). An empty or unclear
+- **Verdict.** Only an explicit last `VERDICT: PASS|FAIL` line counts (`pleh/phases/verdict.py`). An empty or unclear
   report is FAIL. The harness then overrides a PASS to FAIL when a
   deliverable is missing, or when the verifier's `## HARD checks` lines (`R<n> | quantity | value | limit |
   utilization | registered | script`) show a utilization above 1, an unregistered requirement (`registered` starts with the word `no` or `not`;
@@ -220,15 +226,15 @@ Things that span files:
   already on disk when orient ended (`Run.mark_start`: a stub the task supplied) counts as missing until its sha256
   changes, in `missing()` and so in `built()`, the verify, the rescue and `nothing_built`: a supplied one-IfcSite
   `model.ifc` once read as built and was graded as it was.
-- **Documents.** `read_file` gives the model the text of a PDF, XLSX or DOCX (`tools.as_text`, with pypdf, openpyxl
+- **Documents.** `read_file` gives the model the text of a PDF, XLSX or DOCX (`documents.as_text`, with pypdf, openpyxl
   and python-docx installed in the serve container), not its bytes. The 4B local run read garbled XLSX bytes and
   decided the inputs were unreadable, although the task container had openpyxl and pdftotext. `cryptography` is
   installed for AES-encrypted PDFs (published standards often are); without it pypdf raised and the model got bytes.
-- **CAD and BIM.** `read_file` on a DXF or IFC (`tools._dxf_text`, `tools._ifc_text`, with ezdxf and ifcopenshell in
+- **CAD and BIM.** `read_file` on a DXF or IFC (`documents._dxf_text`, `documents._ifc_text`, with ezdxf and ifcopenshell in
   the serve container) gives tables: layers, block inserts per layer with points and attributes (and blocks nested in
   blocks), text, dimensions and geometry; IFC products with storey, position and property sets. In
   pleh-20261208-004656 agents crashed parsing both by hand. `as_text` is cached, since paging a result re-reads it.
-- **Images.** `read_file` on a PNG, JPEG or WebP (`tools.image_type`, by magic bytes) queues it on `Toolbox.shown`;
+- **Images.** `read_file` on a PNG, JPEG or WebP (`documents.image_type`, by magic bytes) queues it on `Toolbox.shown`;
   `agent.run` attaches the turn's images as one user message of `image_url` data URLs after the tool results (a tool
   message must follow its call). Only the newest `MAX_IMAGES` (8) stay in the conversation (`prune_images`); one over
   `MAX_IMAGE_BYTES` (4 MB) gets an error asking for a scaled or cropped copy. A 400 on a request that holds images

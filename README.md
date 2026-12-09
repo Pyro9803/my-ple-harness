@@ -18,14 +18,23 @@ over the notes) and continues in a fresh
 conversation. Each step reports usage; `COST_CAP_USD` (set in `submission.yaml` `env:` for local runs only) makes
 every step wrap up at 85% of the cap and stops model calls at 100%.
 
+`pleh/` is grouped by what each part does around the model:
+
+| Group | Path | Purpose |
+|---|---|---|
+| context: what enters the model's context | `pleh/context/prompts.py` | role prompts and follow-up messages (generic: no task is named), paths of the state files |
+| tools: what the model can call | `pleh/tools/toolbox.py` | bash, read/write/edit file, the task's MCP tools |
+| | `pleh/tools/documents.py` | what `read_file` shows for PDF, XLSX, DOCX, DXF, IFC and images |
+| | `pleh/tools/helpers/` | `normative.py`, `conform.py`, copied into the task container |
+| loop: around every model call | `pleh/loop/agent.py` | tool-calling loop, retries, wrap-up, handover |
+| | `pleh/loop/budget.py` | time and money |
+| | `pleh/loop/events.py`, `live.py`, `symptoms.py` | trace events, live telemetry, signs of trouble |
+| phases: when a fresh conversation starts | `pleh/phases/orchestrator.py` | orient, build, verify, fix, optimize, report; snapshot and restore |
+| | `pleh/phases/verdict.py` | reading the verifier's report |
+
 | Path | Purpose |
 |---|---|
 | `serve.py` | entrypoint |
-| `pleh/orchestrator.py` | phases, time shares, snapshot and restore |
-| `pleh/agent.py` | tool-calling loop, retries, wrap-up, handover |
-| `pleh/tools.py` | bash, read/write/edit file, task MCP tools |
-| `pleh/prompts.py` | role prompts (generic: no task is named) |
-| `pleh/budget.py`, `pleh/verdict.py` | cost and time accounting, verdict parsing |
 | `taskbridge.py` | the serve protocol (from the kit, unchanged) |
 | `tests/` | `uv run --with pytest --with-requirements requirements.txt python -m pytest -q tests` |
 | `scripts/dev3.sh` | 3-task dev round, appends to `EXPERIMENTS.md` |

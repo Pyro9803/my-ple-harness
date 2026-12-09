@@ -24,7 +24,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from pleh.budget import cost_usd, is_local_url  # noqa: E402
+from pleh.loop.budget import cost_usd, is_local_url  # noqa: E402
 import trace_events  # noqa: E402  (scripts/, next to this file)
 
 LIVE = re.compile(
@@ -988,7 +988,7 @@ def deliverables(trial: Path):
 
 
 def trace_phases(events):
-  """A trial's trace events (pleh/events.py) as one row per phase: start, length, model calls, and what happened.
+  """A trial's trace events (pleh/loop/events.py) as one row per phase: start, length, model calls, and what happened.
 
   Each row also lists its events as {t, kind, text} lines, for the /trial page. No events (a run from before the
   trace): no rows."""
