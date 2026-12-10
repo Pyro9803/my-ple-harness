@@ -370,3 +370,53 @@ def test_a_running_harness2_rollout_streams_its_tool_calls_and_a_dead_one_is_sto
   assert [e["event"] for e in live["live"]["events"]] == ["log", "exec_start", "exec_end"]
   assert live["live"]["events"][1]["command"] == "python3 calc.py" and live["live"]["events"][2]["exit_code"] == 1
   assert (dead["status"], dead["outcome"]) == ("stopped", "STOPPED") and "live" not in dead
+
+
+def test_h2_method_state_shows_pipeline_and_active_proposer(tmp_path, monkeypatch):
+  h2 = tmp_path / "harness2"
+  task = "seismic-diaphragm-shear"
+  ctx = h2 / "runs" / "ple" / "adapt" / "ple-oc-agg1" / task / "context" / "inv1"
+  ctx.mkdir(parents=True)
+  (ctx / "task.md").write_text("task text")
+  (h2 / ".env").write_text("HARNESS2_SOLVER_MODEL=ollama/solver\nHARNESS2_IMPROVER_MODEL=ollama/proposer\n")
+  rollout = h2 / "runs" / "ple" / "results" / "oc" / f"ple-oc-agg1__{task}__base1"
+  rollout.mkdir(parents=True)
+  (rollout / "opencode_session.jsonl").write_text("")
+  _write_json(rollout / "rollout.json", {"started_at": 100.0, "finished_at": 1900.0, "exit_code": 124,
+                                          "artifacts_copied": []})
+  (rollout / ".adapt_complete").write_text("")
+
+  workspace = tmp_path / "prop-work"
+  (workspace / "context").mkdir(parents=True)
+  (workspace / "context" / "task.md").write_text("task text")
+  (workspace / "MISSION.md").write_text("# YOUR DIMENSION: INVARIANT -- how the agent works")
+  inspect = [{
+      "Mounts": [{"Destination": "/work", "Source": str(workspace)}],
+      "NetworkSettings": {"Networks": {"h2-ple-internal": {}}},
+  }]
+  stream = "\n".join(json.dumps(x) for x in [
+      {"type": "step_start", "timestamp": 100000, "sessionID": "s", "part": {"type": "step-start"}},
+      {"type": "step_finish", "timestamp": 160000, "sessionID": "s",
+       "part": {"type": "step-finish", "tokens": {"input": 10, "cache": {"read": 2}, "output": 3}}},
+  ])
+
+  def fake_docker(args, timeout=10):
+    if args[:2] == ["ps", "--format"]:
+      return "h2-prop-active\n"
+    if args[:1] == ["inspect"]:
+      return json.dumps(inspect)
+    if args[:1] == ["logs"]:
+      return stream
+    return ""
+
+  monkeypatch.setattr(dashboard, "docker_out", fake_docker)
+  state = dashboard.h2_method_state(h2)
+  item = state["items"][0]
+  stages = {(s["label"], s["kind"]): s["status"] for s in item["stages"]}
+  assert stages[("base probe", "probe")] == "done"
+  assert stages[("INV1 propose", "propose")] == "running"
+  assert stages[("INV1 probe", "probe")] == "pending"
+  assert stages[("select", "select")] == "pending"
+  prop = item["active_proposers"][0]
+  assert prop["stage"] == "inv1" and prop["isolated"] and prop["stats"]["blind_ok"]
+  assert prop["calls"] == 1 and prop["tin"] == 12 and prop["tout"] == 3

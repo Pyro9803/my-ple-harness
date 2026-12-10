@@ -115,6 +115,19 @@ a.tlink:hover { text-decoration: underline; }
 .k-bad { color: #f87171; }
 .ln.k-bad { border-left-color: #f87171; background: rgba(248, 113, 113, .10); }
 .eventlog.miles .ln:not(.k-mile):not(.k-note.k-bad) { display: none; }
+.h2pipe { padding: 14px; display: grid; gap: 12px; }
+.h2pipe-item { border: 1px solid var(--border); border-radius: 9px; background: #fff; overflow: hidden; }
+.h2pipe-head { padding: 9px 11px; background: #f8fbff; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.h2stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)); gap: 6px; padding: 9px 11px; border-bottom: 1px solid var(--border); }
+.h2stage { border: 1px solid var(--border); border-radius: 7px; padding: 6px 7px; font-size: 11.5px; background: #f9fafb; color: var(--muted); }
+.h2stage b { display: block; font-size: 11.5px; }
+.h2stage.done { background: var(--ok-bg); border-color: var(--ok-bd); color: var(--ok-fg); }
+.h2stage.running { background: var(--run-bg); border-color: var(--run-bd); color: var(--run-fg); box-shadow: inset 3px 0 0 var(--accent); }
+.h2stage.stopped { background: var(--err-bg); border-color: var(--err-bd); color: var(--err-fg); }
+.h2props { display: grid; grid-template-columns: repeat(auto-fit, minmax(620px, 1fr)); gap: 10px; padding: 10px 11px; }
+.h2prop { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.h2prop .eventlog { height: 320px; min-height: 220px; }
+.h2meta { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 9px; border-bottom: 1px solid var(--border); }
 </style>
 </head>
 <body>
@@ -134,6 +147,16 @@ a.tlink:hover { text-decoration: underline; }
   </header>
 
   <div class="kpis" id="kpis"></div>
+
+  <section class="card" id="h2PipeCard" style="display:none">
+    <div class="card-hd">
+      <div>
+        <h2>Harness² Propose–Probe–Compose</h2>
+        <span class="hint">Method stages plus isolated proposer sessions. Solver rollouts remain in the trial table below.</span>
+      </div>
+    </div>
+    <div class="h2pipe" id="h2Pipeline"></div>
+  </section>
 
   <section class="card" id="liveCard" style="display:none">
     <div class="card-hd">
@@ -676,6 +699,40 @@ function fileGroup(title, files) {
     `<div title="${esc(f.path)}">${esc(f.path.split("/").pop())} <span class="micro">${fmtTok(f.bytes)}B</span></div>`).join("");
 }
 
+function renderH2Method() {
+  const data = DATA.h2method || {}, items = data.items || [];
+  document.getElementById("h2PipeCard").style.display = items.length ? "" : "none";
+  document.getElementById("h2Pipeline").innerHTML = items.map((item) => {
+    const chips = (item.stages || []).map((s) => {
+      const bits = [];
+      if (s.elapsed_min != null) bits.push(`${Math.round(s.elapsed_min)}m`);
+      if (s.exit_code != null) bits.push(`exit ${s.exit_code}`);
+      if (s.artifacts != null && s.status !== "pending") bits.push(`${s.artifacts} artifact${s.artifacts === 1 ? "" : "s"}`);
+      if (s.container) bits.push(s.container.replace(/^h2-prop-/, "prop "));
+      return `<div class="h2stage ${esc(s.status)}" title="${esc(bits.join(" · "))}"><b>${esc(s.label)}</b>${esc(s.status)}${bits.length ? `<br><span class="micro">${esc(bits.join(" · "))}</span>` : ""}</div>`;
+    }).join("");
+    const props = (item.active_proposers || []).map((p) => {
+      const st = p.stats || {};
+      const stats = [
+        [`${Math.round(p.elapsed_min || 0)}m`, "elapsed"], [`${p.calls ?? 0}`, "model steps"],
+        [`${fmtTok(p.tin)} in`, "input"], [`${fmtTok(p.tout)} out`, "output"],
+        [p.isolated ? "isolated" : "not isolated", "network"], [st.blind_ok ? "blind" : "leak?", "evidence"],
+        [`${fmtTok(st.rollout_bytes)}B`, "trajectory"], [`${st.harness_files ?? 0}`, "harness files"],
+      ].map(([v, l]) => `<span class="live-stat"><b>${esc(v)}</b> ${esc(l)}</span>`).join("");
+      const events = (p.events || []).map(liveEventLine).join("");
+      const forbidden = (st.forbidden || []).length ? `<div class="micro">forbidden paths: ${esc((st.forbidden || []).join(", "))}</div>` : "";
+      return `<div class="h2prop"><div class="live-head"><b>${esc(p.stage)} proposer</b><span class="micro">${esc(p.container)}</span></div>`
+        + `<div class="h2meta">${stats}</div>`
+        + `${p.latest ? `<div class="micro" style="padding:7px 9px;border-bottom:1px solid var(--border)">latest: ${esc(p.latest)}</div>` : ""}`
+        + `<div class="eventlog" data-rel="${esc(p.container)}"><div>${events || `<div class="ln k-note">Waiting for OpenCode stream…</div>`}</div></div>`
+        + `${forbidden}</div>`;
+    }).join("");
+    return `<div class="h2pipe-item"><div class="h2pipe-head"><b>${esc(item.namespace)} · ${esc(item.task)}</b><span class="micro">${item.done}/${item.total} stages · solver ${esc((item.solver_model || "").split("/").pop())} · proposer ${esc((item.proposer_model || "").split("/").pop())}</span></div>`
+      + `<div class="h2stages">${chips}</div>`
+      + `${props ? `<div class="h2props">${props}</div>` : `<div class="micro" style="padding:9px 11px">No active proposer; waiting for the next method stage.</div>`}</div>`;
+  }).join("");
+}
+
 function renderLive() {
   const running = DATA.trials.filter((r) => r.outcome === "RUNNING" && r.live);
   document.getElementById("liveCard").style.display = running.length ? "" : "none";
@@ -708,6 +765,7 @@ function renderLive() {
 
 function renderAll() {
   renderKPIs();
+  renderH2Method();
   renderLive();
   renderMatrix();
   renderPareto();
@@ -717,18 +775,19 @@ function renderAll() {
 
 async function refreshData() {
   try {
-    const [trials, summary] = await Promise.all([
+    const [trials, summary, h2method] = await Promise.all([
       fetch("/api").then((r) => r.json()),
       fetch("/api/summary").then((r) => r.json()),
+      fetch("/api/h2").then((r) => r.json()),
     ]);
-    DATA = { ...DATA, trials, summary, generated_at: new Date().toTimeString().slice(0, 8) };
+    DATA = { ...DATA, trials, summary, h2method, generated_at: new Date().toTimeString().slice(0, 8) };
     renderAll();
   } catch {}
 }
 
 // Wire controls
 const arEl = document.getElementById("autoRefresh");
-arEl.checked = STATE.autoRefresh ?? (DATA.summary.totals.running > 0);
+arEl.checked = STATE.autoRefresh ?? (DATA.summary.totals.running > 0 || (DATA.h2method?.active_proposers || 0) > 0);
 let timer = null;
 const syncTimer = () => {
   if (timer) clearInterval(timer);
