@@ -298,7 +298,7 @@ def test_a_running_trial_gets_its_trace_from_the_serve_container(monkeypatch):
 
 
 def _h2_rollout(h2: Path, run_id: str, *, finished: bool):
-  d = dashboard.h2_trials.results_root(h2) / run_id
+  d = dashboard.h2_trials.results_root(h2) / run_id.replace("/", "__")
   d.mkdir(parents=True)
   shell = {"status": "completed", "input": {"command": "python3 calc.py"}, "output": "Traceback",
            "metadata": {"metadata": {"exit": 1}}, "time": {"start": 1_000_002_000, "end": 1_000_003_000}}
@@ -310,7 +310,7 @@ def _h2_rollout(h2: Path, run_id: str, *, finished: bool):
        "part": {"tokens": {"input": 900, "output": 80, "reasoning": 20, "cache": {"read": 100, "write": 0}}}},
   ]
   (d / "opencode_session.jsonl").write_text("\n".join(json.dumps(x) for x in lines) + '\n{"type":"step_sta')
-  _write_json(d / "rollout.json", {"task": "heat-rejection-life-cycle-cost",
+  _write_json(d / "rollout.json", {"task": "heat-rejection-life-cycle-cost", "run_id": run_id,
                                    "model": "opencode-go/deepseek-v4.1-flash", "timeout_s": 7200})
   if finished:
     _write_json(d / "metrics.json", {"task": "heat-rejection-life-cycle-cost", "model": "opencode-go/deepseek-v4.1-flash",
@@ -348,6 +348,24 @@ def test_a_harness2_rollout_is_a_trial_with_its_score_trace_and_files(tmp_path, 
     pass
   else:
     raise AssertionError("a rel outside the Harness² results must be refused")
+
+
+def test_a_running_flattened_harness2_rollout_uses_the_canonical_run_id(tmp_path, monkeypatch):
+  h2 = tmp_path / "harness2"
+  monkeypatch.setattr(dashboard, "H2", h2)
+  flat = _h2_rollout(h2, "ple-oc-agg1/seismic-diaphragm-shear/inv1", finished=False)
+  assert flat.name == "ple-oc-agg1__seismic-diaphragm-shear__inv1"
+
+  def docker_out(args, timeout=10):
+    return "abc123\n" if args[-1] == "name=^h2-ple-ple-oc-agg1-seismic-diaphragm-shear-inv1$" else ""
+
+  monkeypatch.setattr(dashboard, "docker_out", docker_out)
+  runs = tmp_path / "runs"
+  runs.mkdir()
+  (row,) = dashboard.scan(runs)
+  assert row["rel"] == "h2/ple-oc-agg1/seismic-diaphragm-shear/inv1"
+  assert (row["status"], row["outcome"]) == ("running", "RUNNING") and "live" in row
+  assert dashboard.trial_path(runs, row["rel"]) == flat
 
 
 def test_a_running_harness2_rollout_streams_its_tool_calls_and_a_dead_one_is_stopped(tmp_path, monkeypatch):
