@@ -1,0 +1,51 @@
+{
+  "run": "pleh-20261212-094719",
+  "date": "2026-12-12T12:01:00Z",
+  "label": "fix-one-at-a-time",
+  "git_sha": "e3152e3",
+  "git_dirty": true,
+  "model": "openai-compatible/deepseek-v4.1-flash",
+  "model_base_url": "<redacted>",
+  "env": {
+    "COST_CAP_USD": "2",
+    "MODEL_METERED": "1"
+  },
+  "mean_score": 0.0,
+  "cost_usd": 1.582,
+  "trials": [
+    {
+      "task": "heat-rejection-life-cycle-cost",
+      "score": 0.0,
+      "status": "evaluator: CancelledError",
+      "kind": "evaluator",
+      "exec_status": null,
+      "minutes": 131.9,
+      "cost_usd": 0.6491,
+      "tokens": {
+        "input": 44033840,
+        "cache": 43192832,
+        "output": 655583
+      },
+      "symptoms": [],
+      "digest": "heat-rejection-life-cycle-cost.md",
+      "notes": null
+    },
+    {
+      "task": "data-hall-device-takeoff",
+      "score": 0.0,
+      "status": "evaluator: CancelledError",
+      "kind": "evaluator",
+      "exec_status": null,
+      "minutes": 131.9,
+      "cost_usd": 0.9329,
+      "tokens": {
+        "input": 38763473,
+        "cache": 34819840,
+        "output": 394818
+      },
+      "symptoms": [],
+      "digest": "data-hall-device-takeoff.md",
+      "notes": null
+    }
+  ]
+}

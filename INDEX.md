@@ -4,6 +4,8 @@ One row per trial, newest run first. See README.md for what each file holds.
 
 | run | date | label | sha | model | task | score | cost | min | status | digest |
 |---|---|---|---|---|---|---|---|---|---|---|
+| pleh-20261212-094719 | 2026-12-12 | fix-one-at-a-time | e3152e3 | openai-compatible/deepseek-v4.1-flash | heat-rejection-life-cycle-cost | 0.000 | $0.65 | 132 | evaluator: CancelledError | [digest](runs/pleh-20261212-094719/heat-rejection-life-cycle-cost.md) |
+| pleh-20261212-094719 | 2026-12-12 | fix-one-at-a-time | e3152e3 | openai-compatible/deepseek-v4.1-flash | data-hall-device-takeoff | 0.000 | $0.93 | 132 | evaluator: CancelledError | [digest](runs/pleh-20261212-094719/data-hall-device-takeoff.md) |
 | pleh-20261212-074207 | 2026-12-12 | fixes-F1-F6 | e3152e3 | openai-compatible/deepseek-v4.1-flash | heat-rejection-life-cycle-cost | 0.300 | $0.66 | 117 | ok | [digest](runs/pleh-20261212-074207/heat-rejection-life-cycle-cost.md) |
 | pleh-20261212-074207 | 2026-12-12 | fixes-F1-F6 | e3152e3 | openai-compatible/deepseek-v4.1-flash | data-hall-device-takeoff | 0.191 | $0.67 | 111 | ok | [digest](runs/pleh-20261212-074207/data-hall-device-takeoff.md) |
 | pleh-20261212-011625 | 2026-12-12 | deepseek-v4.1-flash baseline | e3152e3 | openai-compatible/deepseek-v4.1-flash | seismic-diaphragm-shear | 0.000 | $0.00 | 0 | evaluator: RuntimeError | [digest](runs/pleh-20261212-011625/seismic-diaphragm-shear.md) |
