@@ -1,0 +1,52 @@
+{
+  "run": "pleh-20261212-074207",
+  "date": "2026-12-12T09:40:47Z",
+  "label": "fixes-F1-F6",
+  "git_sha": "e3152e3",
+  "git_dirty": true,
+  "model": "openai-compatible/deepseek-v4.1-flash",
+  "model_base_url": "<redacted>",
+  "env": {
+    "COST_CAP_USD": "2",
+    "TIME_LIMIT_SEC": "7200",
+    "MODEL_METERED": "1"
+  },
+  "mean_score": 0.245652,
+  "cost_usd": 1.337,
+  "trials": [
+    {
+      "task": "heat-rejection-life-cycle-cost",
+      "score": 0.3,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 117.0,
+      "cost_usd": 0.6645,
+      "tokens": {
+        "input": 33261793,
+        "cache": 31797504,
+        "output": 582513
+      },
+      "symptoms": [],
+      "digest": "heat-rejection-life-cycle-cost.md",
+      "notes": "heat-rejection-life-cycle-cost.notes.md"
+    },
+    {
+      "task": "data-hall-device-takeoff",
+      "score": 0.191304,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "OK",
+      "minutes": 111.3,
+      "cost_usd": 0.6725,
+      "tokens": {
+        "input": 22152483,
+        "cache": 19419520,
+        "output": 340520
+      },
+      "symptoms": [],
+      "digest": "data-hall-device-takeoff.md",
+      "notes": "data-hall-device-takeoff.notes.md"
+    }
+  ]
+}

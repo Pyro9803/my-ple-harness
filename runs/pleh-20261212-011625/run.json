@@ -1,0 +1,59 @@
+{
+  "run": "pleh-20261212-011625",
+  "date": "2026-12-12T01:17:31Z",
+  "label": "deepseek-v4.1-flash baseline",
+  "git_sha": "e3152e3",
+  "git_dirty": true,
+  "model": "openai-compatible/deepseek-v4.1-flash",
+  "model_base_url": "<redacted>",
+  "env": {
+    "COST_CAP_USD": "2",
+    "HANDOVER_TOKENS": "250000",
+    "MAX_OUTPUT_TOKENS": "16000",
+    "CALL_TIMEOUT_SEC": "900",
+    "STOP_ON_SYMPTOMS": "1"
+  },
+  "mean_score": 0.0,
+  "cost_usd": 0.0,
+  "trials": [
+    {
+      "task": "seismic-diaphragm-shear",
+      "score": 0.0,
+      "status": "evaluator: RuntimeError",
+      "kind": "evaluator",
+      "exec_status": null,
+      "minutes": 0.0,
+      "cost_usd": 0.0,
+      "tokens": {},
+      "symptoms": [],
+      "digest": "seismic-diaphragm-shear.md",
+      "notes": null
+    },
+    {
+      "task": "data-hall-device-takeoff",
+      "score": 0.0,
+      "status": "evaluator: RuntimeError",
+      "kind": "evaluator",
+      "exec_status": null,
+      "minutes": 0.0,
+      "cost_usd": 0.0,
+      "tokens": {},
+      "symptoms": [],
+      "digest": "data-hall-device-takeoff.md",
+      "notes": null
+    },
+    {
+      "task": "heat-rejection-life-cycle-cost",
+      "score": 0.0,
+      "status": "evaluator: RuntimeError",
+      "kind": "evaluator",
+      "exec_status": null,
+      "minutes": 0.0,
+      "cost_usd": 0.0,
+      "tokens": {},
+      "symptoms": [],
+      "digest": "heat-rejection-life-cycle-cost.md",
+      "notes": null
+    }
+  ]
+}
