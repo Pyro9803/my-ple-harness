@@ -23,6 +23,7 @@ CODES = {
     "bad_deliverables_list": (False, "the deliverables list is missing or has lines that are not absolute paths"),
     "empty_audit": (False, "neither the HARD file nor the notes flag a HARD requirement, so the verifier's HARD checks enforce nothing"),
     "verifier_edited": (False, "the verifier changed a deliverable or a build file (logged only; its verdict stands)"),
+    "reporter_edited": (False, "the reporter changed a deliverable; the harness put it back"),
     "nothing_built": (True, "no deliverable on disk after the build steps"),
     "model_broken": (True, "a model call failed for good"),
 }

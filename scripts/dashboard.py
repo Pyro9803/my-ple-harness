@@ -24,9 +24,11 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from pleh.loop.budget import cost_usd, is_local_url  # noqa: E402
+from pleh.loop.budget import cost_usd, has_listed_price, is_local_url  # noqa: E402
 import trace_events  # noqa: E402  (scripts/, next to this file)
 import h2_trials  # noqa: E402
+import agy_trials  # noqa: E402
+from record_round import pair  # noqa: E402
 
 H2: Path | None = None  # a Harness² checkout whose ple rollouts are shown too (--h2)
 
@@ -513,6 +515,8 @@ def _is_local_trial(cfg, run_meta, model_full):
   # only submission.yaml env: reaches the serve container and Budget; --env-file does not
   if (run_meta.get("env") or {}).get("MODEL_METERED") == "1":
     return False
+  if has_listed_price(model_full):
+    return False
   if is_local_url(run_meta.get("model_base_url") or ""):
     return True
   exc = kwargs.get("exceptions") or []
@@ -578,7 +582,9 @@ def trial_row(trial: Path, runs: Path, run_info: dict):
   elif log_info.get("live"):
     lv = log_info["live"]
     tin, tcache, tout = lv["tin"], lv["tcache"], lv["tout"]
-    usd = 0.0 if is_local else lv["usd"]
+    # reprice from tokens: the in-container Budget may have run with local=free
+    usd = 0.0 if is_local else max(
+        lv["usd"], cost_usd(model_full, tin or 0, tout or 0, tcache or 0))
     source = "live"
   else:
     usd = tin = tcache = tout = None
@@ -762,7 +768,15 @@ def match_live(rows, live):
   # one eval/run.py call shares its run id across parallel trials: pair exactly only on unique ids
   ids = [item.get("run_id") for item in live]
   by_id = {item["run_id"]: item for item in live if item.get("run_id") and ids.count(item["run_id"]) == 1}
-  exact = [by_id.get(r["serve_run"]) for r in running]
+  # parallel trials start within a second of each other, so a start order pairs them wrongly (pleh-20261214-023434):
+  # the folder names in a trial's /filesystem tell which log is its own
+  worlds = {}
+  if any(ids.count(i) > 1 for i in ids):
+    worlds = {r["rel"]: docker_out(["exec", env, "ls", "/filesystem"]).split()
+              for r in running if (env := live_env_for_trial(r["rel"]))}
+  by_world = pair(worlds, {item["serve"]: json.dumps(item["events"]) for item in live})
+  by_serve = {item["serve"]: item for item in live}
+  exact = [by_id.get(r["serve_run"]) or by_serve.get(by_world.get(r["rel"])) for r in running]
   remaining = sorted((x for x in live if x not in exact), key=lambda x: x["start"])
   fallback = iter(remaining)
   pairs = [(r, item or next(fallback, None)) for r, item in zip(running, exact)]
@@ -777,7 +791,10 @@ def match_live(rows, live):
       r["tin"] = usage.get("input")
       r["tcache"] = usage.get("cached")
       r["tout"] = usage.get("output")
-      r["usd"] = 0.0 if r["is_local"] else round(float(usage.get("usd") or 0.0), 4)
+      # reprice from tokens: the in-container Budget may have run with local=free
+      r["usd"] = 0.0 if r["is_local"] else round(max(
+          float(usage.get("usd") or 0.0),
+          cost_usd(r["model_full"], r["tin"] or 0, r["tout"] or 0, r["tcache"] or 0)), 4)
       r["source"] = "live"
     env = live_env_for_trial(r["rel"])
     r["live"] = {
@@ -789,6 +806,36 @@ def match_live(rows, live):
     _apply_derived(r, item["ok_secs"])
     if any(abs(start - other["start"]) < 60 for other in live if other is not item):
       r["calls_note"] = "~"
+
+
+def _solo_row(d: Path, s: dict, status, stopped_detail, note, graded: Path | None = None, **own):
+  """The row of a trial without pleh, from its session `s`; `own` holds what only its source knows, `graded` is the
+  folder with the checker's output when it is not the trial's."""
+  graded = graded or d
+  score = agy_trials.grader_score(graded / "verifier")
+  v = parse_verifier(graded)
+  funnel = {"verify_pass": 0, "verify_fail": 0, "handovers": 0, "snapshots": 0, "restores": 0, "rescue": 0,
+            "symptoms": [], "money_hard_cap": False, "money_soft_cap": False, "orient_notes": None,
+            "exec_total": s["exec_total"], "exec_fail": s["exec_fail"],
+            "tool_fail_pct": round(100.0 * s["exec_fail"] / s["exec_total"], 1) if s["exec_total"] else None}
+  if status == "stopped":
+    outcome, detail, measured = "STOPPED", stopped_detail, False
+  elif status == "done" and score is None:
+    outcome, detail, measured = "DONE", "not graded", False
+  else:
+    outcome, detail, measured = classify_outcome(status, score, "", v, funnel, None, None, regrade_count=0)
+  row = {
+      "serve_run": "", "git_sha": "", "trial": str(d), "is_local": False, "effort": "", "cap_usd": None,
+      "time_limit_min": None, "status": status, "exc_type": "", "outcome": outcome,
+      "outcome_detail": " · ".join(x for x in (detail, note) if x), "measured": measured, "score": score,
+      "tin": s["tin"], "tcache": s["tcache"], "tout": s["tout"], "calls": len(s["step_secs"]), "calls_note": "",
+      "fail_calls": 0, "retries": 0, "regrade_count": 0, "regrades": [], "graded_from": "", "verifier": v,
+      "funnel": funnel, **own,
+  }
+  if status == "running":
+    row["live"] = {"serve": "", "events": s["live"], "telemetry": row["source"], "workspace": {}}
+  _apply_derived(row, s["step_secs"])
+  return row
 
 
 def h2_row(d: Path, h2: Path):
@@ -809,44 +856,34 @@ def h2_row(d: Path, h2: Path):
   else:
     end = s["last"] / 1000 if s["last"] and not up else dt.datetime.now().timestamp()
     elapsed = (end - first) / 60
-  try:
-    score = float((d / "verifier" / "reward.txt").read_text().strip())
-  except (OSError, ValueError):
-    score = None
-  v = parse_verifier(d)
-  funnel = {"verify_pass": 0, "verify_fail": 0, "handovers": 0, "snapshots": 0, "restores": 0, "rescue": 0,
-            "symptoms": [], "money_hard_cap": False, "money_soft_cap": False, "orient_notes": None,
-            "exec_total": s["exec_total"], "exec_fail": s["exec_fail"],
-            "tool_fail_pct": round(100.0 * s["exec_fail"] / s["exec_total"], 1) if s["exec_total"] else None}
-  if status == "stopped":
-    outcome, detail, measured = "STOPPED", "no metrics.json and no live container", False
-  elif status == "done" and score is None:
-    outcome, detail, measured = "DONE", "not graded", False
-  else:
-    outcome, detail, measured = classify_outcome(status, score, "", v, funnel, None, None, regrade_count=0)
-  if metrics.get("timed_out"):
-    detail = " · ".join(x for x in (detail, f"cut at {metrics.get('timeout_s')} s") if x)
   harness = metrics.get("harness") or "base"
-  row = {
-      "run": "harness2/" + (parts[0] if len(parts) > 1 else "probe"),
-      "run_label": f"harness² {harness[:8]}",
-      "harness_hash": harness[:8], "serve_run": "", "git_sha": "", "attempt": parts[-1],
-      "task": h2_trials.task_of(d, h2), "rel": h2_trials.PREFIX + run_id, "trial": str(d),
-      "started": started.isoformat(), "started_fmt": started.strftime("%m-%d %H:%M"), "_started_dt": started,
-      "elapsed_min": round(elapsed, 1), "model": model_full.split("/", 1)[-1], "model_full": model_full,
-      "is_local": False, "effort": "", "cap_usd": None, "time_limit_min": None,
-      "config_badge": " · ".join(x for x in ("opencode", f"{launch['timeout_s'] // 60}m"
-                                             if launch.get("timeout_s") else "") if x),
-      "status": status, "exc_type": "", "outcome": outcome, "outcome_detail": detail, "measured": measured,
-      "score": score, "usd": round(cost_usd(model_full, s["tin"], s["tout"], s["tcache"]), 4), "source": "opencode",
-      "tin": s["tin"], "tcache": s["tcache"], "tout": s["tout"], "calls": len(s["step_secs"]), "calls_note": "",
-      "fail_calls": 0, "retries": 0, "phase": "opencode", "regrade_count": 0, "regrades": [], "graded_from": "",
-      "verifier": v, "funnel": funnel,
-  }
-  if up:
-    row["live"] = {"serve": "", "events": s["live"], "telemetry": "opencode", "workspace": {}}
-  _apply_derived(row, s["step_secs"])
-  return row
+  return _solo_row(
+      d, s, status, "no metrics.json and no live container",
+      f"cut at {metrics.get('timeout_s')} s" if metrics.get("timed_out") else "",
+      run="harness2/" + (parts[0] if len(parts) > 1 else "probe"), run_label=f"harness² {harness[:8]}",
+      harness_hash=harness[:8], attempt=parts[-1], task=h2_trials.task_of(d, h2), rel=h2_trials.PREFIX + run_id,
+      started=started.isoformat(), started_fmt=started.strftime("%m-%d %H:%M"), _started_dt=started,
+      elapsed_min=round(elapsed, 1), model=model_full.split("/", 1)[-1], model_full=model_full,
+      config_badge=" · ".join(x for x in ("opencode", f"{launch['timeout_s'] // 60}m"
+                                          if launch.get("timeout_s") else "") if x),
+      usd=round(cost_usd(model_full, s["tin"], s["tout"], s["tcache"]), 4), source="opencode", phase="opencode")
+
+
+def agy_row(d: Path, runs: Path):
+  """One scripts/agy_solo.py run as a trial row. It spends subscription quota, so it has no price."""
+  s, ended = agy_trials.session(d / agy_trials.SESSION), agy_trials.result(d)
+  status = "done" if ended else "running" if agy_trials.alive(d) else "stopped"
+  started = dt.datetime.fromtimestamp(s["start"] / 1000).astimezone()
+  end = dt.datetime.now().timestamp() if status == "running" else s["last"] / 1000
+  model = s["model"] or ended.get("model") or "unknown"
+  home, scores = agy_trials.task_dir(d), agy_trials.stage_scores(d)
+  return _solo_row(
+      d, s, status, "no result.json and no live process", " → ".join(f"{k} {v[0]:.3f}" for k, v in scores.items()),
+      graded=[v[1] for v in scores.values()][-1] if scores else None, run=home.parent.name,
+      run_label="agy, no harness" if home == d else "agy-entry stages", harness_hash="agy", attempt="agy", task=home.name,
+      rel=str(d.relative_to(runs)), started=started.isoformat(), started_fmt=started.strftime("%m-%d %H:%M"),
+      _started_dt=started, elapsed_min=ended.get("minutes") or round((end - s["start"] / 1000) / 60, 1),
+      model=model, model_full=model, config_badge="agy", usd=None, source="agy", phase="agy")
 
 
 def trial_path(runs: Path, rel: str) -> Path:
@@ -867,14 +904,14 @@ def scan(runs: Path, exp_path: Path | None = None):
     if trial.is_dir() and (trial / "config.json").exists() and "__" in trial.name:
       raw_rows.append(trial_row(trial, runs, run_info))
   rows = merge_regrades(raw_rows)
-  h2_rows = [h2_row(d, H2) for d in h2_trials.rollouts(H2)]
+  solo_rows = [h2_row(d, H2) for d in h2_trials.rollouts(H2)] + [agy_row(d, runs) for d in agy_trials.trials(runs)]
   if any(r["status"] == "running" for r in rows):
     match_live(rows, live_egress())
     # a killed run never writes finished_at: with no live proxy and no task container it is not running
     for r in rows:
       if r["status"] == "running" and "live" not in r and not live_env_for_trial(r["rel"]):
         r["status"], r["outcome"], r["outcome_detail"] = "stopped", "STOPPED", "no live container"
-  rows += h2_rows
+  rows += solo_rows
   rows.sort(key=lambda r: r["_started_dt"], reverse=True)
   for r in rows:
     r.pop("_started_dt", None)
@@ -1039,9 +1076,15 @@ def inside(base: Path, rel: str) -> Path:
   return p
 
 
+def solo_session(trial: Path):
+  """(session file, its reader) of a trial that ran without pleh, or (None, None)."""
+  return next(((trial / m.SESSION, m.session) for m in (h2_trials, agy_trials) if (trial / m.SESSION).is_file()),
+              (None, None))
+
+
 def files_root(trial: Path) -> Path:
-  """Where a trial's deliverables were captured: a Harness² rollout keeps them at their absolute paths."""
-  return trial / "artifacts" if (trial / h2_trials.SESSION).is_file() else trial / "deliverables" / "files"
+  """Where a trial's deliverables were captured: one without pleh keeps them at their absolute paths."""
+  return trial / "artifacts" if solo_session(trial)[0] else trial / "deliverables" / "files"
 
 
 def deliverables(trial: Path):
@@ -1131,11 +1174,14 @@ def trial_diagnostics(runs: Path, rel: str):
     rg = next((x for x in row.get("regrades", []) if x["attempt"] == row["graded_from"]), None)
     if rg:
       v_trial, v_rel = inside(runs, rg["rel"]), rg["rel"]
+  if graded := agy_trials.stage_scores(trial):
+    v_trial = [v[1] for v in graded.values()][-1]
+    v_rel = str(v_trial.relative_to(runs))
   v_detail = parse_verifier(v_trial, include_details=True)
-  session = trial / h2_trials.SESSION
-  logs = [session] if session.is_file() else sorted((trial / "agent").glob("*.txt"))
+  session, read_session = solo_session(trial)
+  logs = [session] if session else sorted((trial / "agent").glob("*.txt"))
   log = logs[0] if logs else None
-  reports = [] if log == session else extract_verifier_reports(log)
+  reports = [] if session else extract_verifier_reports(log)
   diag_links = []
   if log and log.is_file():
     diag_links.append({"label": log.name, "url": f"/diag_file?t={quote(rel)}&kind=log"})
@@ -1145,8 +1191,8 @@ def trial_diagnostics(runs: Path, rel: str):
       diag_links.append({"label": f"verifier/{fname}", "url": f"/diag_file?t={quote(v_rel)}&kind={kind}"})
   clean_row = {k: v for k, v in row.items() if not k.startswith("_")}
   clean_row["verifier"] = v_detail
-  if log == session:
-    events = h2_trials.session(session)["trace"]
+  if session:
+    events = read_session(session)["trace"]
   else:
     events = trace_events.events(log.read_text(encoding="utf-8", errors="replace")) if log and log.is_file() else []
   if not events and (row.get("live") or {}).get("serve"):
@@ -1162,8 +1208,8 @@ def trial_diagnostics(runs: Path, rel: str):
 def diag_file(runs: Path, rel: str, kind: str):
   trial = trial_path(runs, rel)
   if kind == "log":
-    session = trial / h2_trials.SESSION
-    logs = [session] if session.is_file() else sorted((trial / "agent").glob("*.txt"))
+    session, _ = solo_session(trial)
+    logs = [session] if session else sorted((trial / "agent").glob("*.txt"))
     if not logs:
       raise ValueError("no agent log")
     return logs[0].read_bytes(), "text/plain; charset=utf-8"

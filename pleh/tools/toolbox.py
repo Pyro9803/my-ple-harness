@@ -142,9 +142,9 @@ class Toolbox:
 
   async def run(self, call):
     """Runs one tool call (OpenAI function dict); returns text for the model."""
-    name = call["name"]
+    name = call.get("name") or ""
     try:
-      args = json.loads(call["arguments"] or "{}")
+      args = json.loads(call.get("arguments") or "{}")
       if not isinstance(args, dict):
         raise TypeError("not a JSON object")
       call["arguments"] = json.dumps(args, allow_nan=False)
@@ -184,7 +184,8 @@ class Toolbox:
         server, t = self.mcp[name]
         return clip(await server.call(t["name"], args))
       return f"error: there is no tool named {name}"
-    except (taskbridge.TaskError, KeyError, ValueError, RuntimeError) as exc:
+    except Exception as exc:  # any arg the model typed wrong (new_text: 0.6 raised TypeError through Run.solve and
+      # skipped the best-snapshot restore, interrogate-20261212 F2): the model gets an error, the run survives
       return f"error: {type(exc).__name__}: {exc}"
 
 

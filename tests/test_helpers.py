@@ -57,6 +57,42 @@ def test_conform_reports_what_the_deliverables_miss_from_the_templates(tmp_path,
   assert "every member sits in one folder sub/" in text
 
 
+def register_report(tmp_path, capsys, header, rows):
+  (tmp_path / "task").mkdir()
+  wb = openpyxl.Workbook()
+  for row in [header, *rows]:
+    wb.active.append(row)
+  wb.save(tmp_path / "register.xlsx")
+  listing = tmp_path / "deliverables.txt"
+  listing.write_text(str(tmp_path / "register.xlsx"))
+  conform.main(["conform.py", str(tmp_path / "task"), str(listing)])
+  return capsys.readouterr().out
+
+
+HEADER = ["Requirement", "Document", "Clause", "Value"]
+
+
+def test_conform_lists_register_rows_whose_formula_has_no_number(tmp_path, capsys):
+  open_values = ["q = k*A/(L/2)", "Vmax <= F1/(T(R/I))", "q = k*A; applied: ?", "F = max(0.4*S*k, 0.2*k)*W; k <= 2.0"]
+  text = register_report(tmp_path, capsys, HEADER, [["r", "SPEC", f"9.{i}", v] for i, v in enumerate(open_values)]
+                         + [["r", "SPEC", "8", "12 kW"]])
+  assert "4 of 5 register rows" in text
+  assert all(f"9.{i}: " in text for i in range(4)) and "8: 12 kW" not in text
+
+
+def test_conform_accepts_register_rows_that_carry_their_number(tmp_path, capsys):
+  fine = ["q = k*A/(L/2); applied: 0.42 kW", "q = k*A = 0.42", "k = 1 + L/100: 2.8 for the north wall", "max 18.0 kip/in",
+          "pier P-4/P-5 = 14 ft 6 in", "no openings in zone A/B", "N+1", 0.2, "<= 45 °C"]
+  text = register_report(tmp_path, capsys, HEADER, [["r", "SPEC", str(i), v] for i, v in enumerate(fine)])
+  assert "MISMATCH" not in text
+  assert "register.xlsx: 1 of 9 register rows give words" in text and "no openings in zone A/B" in text
+
+
+def test_conform_leaves_other_tables_alone(tmp_path, capsys):
+  text = register_report(tmp_path, capsys, ["Item", "Formula", "Value"], [["a", "x", "q = k*A/(L/2)"]])
+  assert "register rows" not in text
+
+
 def test_normative_lists_requirements_with_page_and_clause(tmp_path, capsys):
   doc = tmp_path / "spec.txt"
   doc.write_text("--- page 1 ---\nIntroduction and scope of the project.\n\n"
