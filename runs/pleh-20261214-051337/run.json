@@ -1,0 +1,52 @@
+{
+  "run": "pleh-20261214-051337",
+  "date": "2026-12-14T07:10:12Z",
+  "label": "second-teams",
+  "git_sha": "48a381d",
+  "git_dirty": true,
+  "model": "openai-compatible/deepseek-v4.1-flash",
+  "model_base_url": "<redacted>",
+  "env": {
+    "COST_CAP_USD": "2",
+    "TIME_LIMIT_SEC": "7200",
+    "MODEL_METERED": "1"
+  },
+  "mean_score": 0.268698,
+  "cost_usd": 2.2217,
+  "trials": [
+    {
+      "task": "heat-rejection-life-cycle-cost",
+      "score": 0.278571,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 113.0,
+      "cost_usd": 1.1192,
+      "tokens": {
+        "input": 59846224,
+        "cache": 57000448,
+        "output": 868900
+      },
+      "symptoms": [],
+      "digest": "heat-rejection-life-cycle-cost.md",
+      "notes": "heat-rejection-life-cycle-cost.notes.md"
+    },
+    {
+      "task": "seismic-diaphragm-shear",
+      "score": 0.258824,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 114.9,
+      "cost_usd": 1.1025,
+      "tokens": {
+        "input": 38118026,
+        "cache": 35454592,
+        "output": 994345
+      },
+      "symptoms": [],
+      "digest": "seismic-diaphragm-shear.md",
+      "notes": "seismic-diaphragm-shear.notes.md"
+    }
+  ]
+}
