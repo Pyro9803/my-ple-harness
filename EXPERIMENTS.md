@@ -410,3 +410,39 @@ stage stays below 0.40. Main risk: rows filled in bulk, which `check` shows.
 Keep rule for the audit: the mean of the last stage is at least 0.03 above the same run's solve, and no task is more than 0.02 below its solve.
 A leap, the thing the user asks for, is a gain of 0.10 or more. Between 0.03 and 0.10 it is kept but is not a leap.
 Against the earlier scores: context only, because model spread at n = 1 is about 0.04 (mv, v4 to v5 solve).
+
+#### Round 4 results (Hydrogen medium, run 23:17 to 00:00 GMT+7 on 2026-12-14/15, folder hydrogen-round-20261214-161733, entry = commit 4576d43)
+
+| task | earlier | solve | audit | check | check - solve | min |
+|---|---|---|---|---|---|---|
+| heat-rejection-life-cycle-cost | 0.3857 | 0.3786 | 0.6908 | 0.6908 | +0.3122 | 21 |
+| seismic-diaphragm-shear | 0.2706 | 0.2706 | 0.2706 | 0.2706 | 0 | 19 |
+| wind-diaphragm-shear | 0.1508 | 0.1635 | 0.1683 | 0.2127 | +0.0492 | 20 |
+| cooling-water-flush-plan | 0.2833 | 0.2861 | 0.2861 | 0.2861 | 0 | 18 |
+| mean | 0.2726 | 0.2747 | 0.3540 | 0.3651 | +0.0904 | |
+
+No task was cut short, no foreign tools, all 12 stages graded. Five-hour quota 100% to 56%.
+
+Keep rule: met as written (+0.0904 is above 0.03, no task lower). The audit is kept. Not a leap (below 0.10).
+But the gain is one task: without heat the mean goes from 0.2401 to 0.2565 (+0.0164), which would not have met the rule. n = 1.
+
+What moved heat: between solve and audit only constraint_register.csv changed. All drawings, calculations and design_basis.md are byte for byte
+the same. The audit listed a section of a long standard with `clauses.py add`, found a separation clause without a register row, and added it (52 to
+73 rows). The design already met that clause. The scoring rule withholds the credit of a requirement that is met but not registered, so a few
+rows are worth 0.31 here. It is a documentation gain, not better engineering. In wind the check stage changed only the register too.
+In seismic the audit corrected wall-line forces and the cost, in flush the check changed the flow plan; neither score moved.
+
+Predictions:
+- At least one NOT MET row on three of four tasks: failed as recorded. No row was ever marked NOT MET in any task; the verdicts were written
+  once, after the corrections. The final reports of seismic and wind do describe real corrections, so the list did not drive or record them.
+- Check above solve on at least two tasks: held (heat, wind).
+- Mean of the last stage below 0.40: held (0.3651).
+- Rows filled in bulk is the main risk, "which `check` shows": the risk came true and `check` did not show it. All four lists were filled by a
+  script with verdicts per file or per group of ids. With row numbers, brackets and numbers removed from `found`, rows in groups of more than ten:
+  flush 284 of 393, heat 335 of 430, seismic 130 of 300, wind 56 of 131. The final `check` reported zero in all four.
+  In flush it first reported 314 rows, and the model then put the clause, id and line in front of the same text until the note disappeared. In heat
+  the fill script added "(row N)" to the shared text from the start, after the model had read clauses.py.
+
+So the filled list is no evidence that the sentences were read. What seems to have worked is expanding the sections of long documents and
+comparing them with the register. A next version should drop the per-row verdict or check it in a way a suffix cannot pass.
+These tasks are not unseen, so nothing here speaks for the hidden ones. Independent check by Friday: pending.
