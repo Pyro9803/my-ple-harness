@@ -340,16 +340,17 @@ def test_reported_differences_are_judged_by_number_then_by_word():
                                  " **Difference %** | **Tolerance %** |\n|---|---|---|---|---|---|\n") == ([], [])
 
 
-def test_a_utilization_inside_the_margin_is_broken_and_a_fixed_value_is_not():
+def test_a_utilization_near_the_limit_is_met_and_one_over_it_is_broken():
   def row(use):
     return f"## HARD checks\nR1 | zone shear | 842 plf | 852 plf | {use} | n/a | /tmp/harness/verify/a.py\n"
 
-  _, broken, _ = verdict.hard_issues(row("0.988"), "")
-  assert broken == ["R1 zone shear: 842 plf against the limit 852 plf (utilization 0.988, above the 0.95 margin a"
-                    " re-analysis can erase)"]
+  for use in ("0.988", "0.9993", "1.00", "97%"):  # pleh-20261212-094719: the grader passed all of these
+    assert verdict.hard_issues(row(use), "")[1] == [], use
+  _, broken, _ = verdict.hard_issues(row("1.004"), "")
+  assert broken == ["R1 zone shear: 842 plf against the limit 852 plf (utilization 1.004)"]
   assert verdict.hard_issues(row("0.93"), "")[1] == []
   assert verdict.hard_issues(row("met"), "")[1] == []
-  assert len(verdict.hard_issues(row("97%"), "")[1]) == 1
+  assert len(verdict.hard_issues(row("103%"), "")[1]) == 1
 
 
 def test_a_requirement_on_each_member_needs_a_member_count():
@@ -372,8 +373,8 @@ def test_only_a_leading_number_is_a_utilization():
   for use in ("met (25 of 25)", "met for F1/R7", "met (1 of 17 checked)", "**met** (R26)", "met (0 broken)",
               "met, limit not exceeded", "0.82 (does not exceed the limit)", "25 of 25 met", "0 of 25 broken"):
     assert broken(use) == [], use
-  for use in ("1.6", "not met (0.65)", "2 of 25 broken", "97%", "≥ 1.05", "D/C = 1.08", "utilization 1.20",
-              "fail (27 vs 25)", ".98"):
+  for use in ("1.6", "not met (0.65)", "2 of 25 broken", "103%", "≥ 1.05", "D/C = 1.08", "utilization 1.20",
+              "fail (27 vs 25)", "1.02"):
     assert len(broken(use)) == 1, use
   # a cell that starts with neither a number nor met / not met is unclear, not met
   assert verdict.hard_issues("## HARD checks\nR1 | pads | 25 of 25 | 1 | yes | yes | /tmp/v/a.py\n", "")[0] == [
@@ -472,7 +473,7 @@ def test_the_councils_round_5_cells():
   assert len(broken("12 of the 17 marks hold")) == 1 and len(broken("12 out of 17 marks hold")) == 1
   assert broken("18 column bays, 5 exit doors exact") == [] and broken("0 of 17 not exact") == []
   assert broken("17 of 17 hold", "exact integer", "1.00") == []  # an exact count at 1.00 is met, no margin
-  assert len(broken("842 plf", "852 plf", "0.99")) == 1
+  assert broken("842 plf", "852 plf", "0.99") == [] and len(broken("860 plf", "852 plf", "1.01")) == 1
 
 
 def test_the_councils_round_6_cells():
@@ -482,9 +483,20 @@ def test_the_councils_round_6_cells():
   for value in ("5 of 17 do not hold", "2 of 25 not exact", "25 pairs, 23 pairs hold", "28 pairs checked, 27 pairs hold"):
     assert len(broken(value)) == 1, value
   assert broken("0 of 17 do not hold") == []
-  assert len(broken("24 of 25 pairs match", "0.96")) == 1  # only 1.00 on an exact limit is spared the margin
+  assert broken("25 of 25 pairs match", "1.00") == []
   use = {"8 of 8 hold-downs exceed": True, "8 of 8 hold-downs do not hold": True, "8 of 8 metrics fail": True,
          "0 of 8 hold-downs exceed": None}
   for cell, want in use.items():
     assert verdict._use(cell) == want, cell
   assert verdict._unchecked("5/8 in gypsum not verified") == 1
+
+
+def test_one_difference_cell_for_several_items_is_judged_by_the_largest():
+  def judge(cell):
+    return verdict.reported_issues(f"## Reported values\nfan energy | Energy!B3 | a / b / c | d / e / f | {cell} | 5\n")
+
+  assert judge("−0.01 / −0.01 / −0.76") == ([], [])
+  assert judge("−4.99 / −4.80 / −0.01") == ([], [])
+  gaps, broken = judge("−0.01 / −7.2 / −0.76")
+  assert gaps == [] and len(broken) == 1
+  assert len(judge("0.1 / not computed")[0] + judge("0.1 / not computed")[1]) <= 1

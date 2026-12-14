@@ -2,19 +2,22 @@
 
 import re
 
-_LINE = re.compile(r"^\W*VERDICT\W*:?\W*(PASS|FAIL)\b", re.I)
+_LINE = re.compile(r"^\W*(?:\w+\s+)?VERDICT\b\W*:?\s*(.*)", re.I)  # 'Final verdict:', 'Updated verdict:'
+_PASS = re.compile(r"[\s*_`]*PASS\b", re.I)
+_NOT = re.compile(r"[\s*_`]*(?:not|no)\b", re.I)
 
 
 def parse(text):
-  """Returns 'PASS' or 'FAIL' from the last VERDICT line; FAIL when none."""
+  """'PASS' or 'FAIL' from the last VERDICT line; no line, 'NOT PASS' and anything else unclear count as FAIL."""
   for line in reversed((text or "").strip().splitlines()):
     m = _LINE.match(line.strip())
     if m:
-      return m.group(1).upper()
+      rest = m.group(1)
+      return "PASS" if _PASS.match(rest) and not _NOT.match(rest) else "FAIL"
   return "FAIL"
 
 
-_ROW = re.compile(r"^\W*R(\d+)\s*\|")
+_ROW = re.compile(r"^\W*R(\d+)[\s*_`]*\|")  # '**R1** |' counts too
 _RID = re.compile(r"\bR(\d+)\b")
 _HEADING = re.compile(r"^(#+)\s+(.*)")
 _REQUIREMENTS = re.compile(r"(?:[\d.]+\s*)?Requirements\b", re.I)
@@ -36,7 +39,7 @@ def hard_ids(notes, hard_list=""):
   an R id continues the last R item above it; a subheading or a label line ('Hard ones:') that says hard flags every
   R item under it, until the next heading of its level or higher (a label: the next heading or label)."""
   if listed := set(_LIST_ID.findall(hard_list or "")):
-    return listed
+    return {str(int(i)) for i in listed}  # R01 and R1 are the same id
   ids, level, hard_level, label, last = set(), None, None, False, None
   for line in (notes or "").splitlines():
     text = line.strip()
@@ -64,12 +67,14 @@ def hard_ids(notes, hard_list=""):
         hard_level = None
     elif last and _says_hard(text):
       ids.add(last)
-  return ids
+  return {str(int(i)) for i in ids}
 
 
-# a HARD limit used past this is broken: a grader's re-analysis differs by a few percent (pleh-20261208-145929: zone
-# shear at 0.988 and 0.998 audited met, graded 505 > 474 plf; deflection 3.00 in audited met, graded 4.11 > 4.00 in)
-HARD_MARGIN = 0.95
+# past this a HARD limit is near: prompts ask for a second derivation, the audit does not fail. Until 2026-12-14 it
+# counted as broken. Grading pleh-20261212-094719 showed 16 such lines (0.962-1.00), none broken for the grader, while
+# they kept the run from PASS and so from any optimize step. The flips behind the old rule (pleh-20261208-145929: shear
+# graded 505 > 474 plf, deflection 4.11 > 4.00 in, audited 3.00) were wrong derivations, 7-37% off
+NEAR_LIMIT = 0.95
 _SET = re.compile(r"\b(?:each|every|all)\b", re.I)
 _NUM = r"(?<![\w/.,-])(?<!\bvs )(\d+)"  # a whole count: not part of an id, a decimal or 'a vs b'
 _WORDS = r"(?:(?!not\b)[a-z][a-z/-]*\s+){0,2}?"  # up to two words between a count and what it counts, not 'not'
@@ -81,10 +86,13 @@ _MEMBERS = re.compile(r"(?<![\w/-])\d+\s*(?:of|/)\s*\d+(?![\w/-])|\b\d+\s+(?:[\w
                       r"|.*?\b(?:0|no|none)\s+(?:[\w-]+\s+)?(?:mismatch|differ|deficien|broken|fail|exception|violation))",
                       re.I)
 # members that hold, out of how many: fewer than all is not met, whatever the utilization cell says (pleh-20261208-
-# 190743 verify 3: '12 of 17 marks hold' with utilization 0.63, the share that held, read as inside the limit)
-_HOLDS = r"(?:hold|exact|agree)\b(?!-)"
+# 190743 verify 3: '12 of 17 marks hold' with utilization 0.63, the share that held, read as inside the limit).
+# Every verb that means met counts ('15 of 17 piers pass' audited met in interrogate-20261212 F3); verbs that mean
+# checked (confirmed, matched, verified ...) stay out: 'k of N confirmed' leaves members unchecked, not broken
+_HOLDS = r"(?:holds?|exact(?:ly)?|agrees?|pass(?:es|ed)?|ok(?:ay)?|met|meets?|satisf\w*|compl(?:y|ies|iant|ied)|within|correct)\b(?!-)"
 _HOLD = re.compile(_NUM + _OF + r"(\d+)\s+" + _WORDS + _HOLDS
-                   + r"|" + _NUM + r"\s+(?:[a-z][a-z/-]*\s*){0,3}?[,;]\s*(\d+)\s+(?:[a-z][a-z/-]*\s+)?" + _HOLDS,
+                   + r"|" + _NUM + r"\s+(?:[a-z][a-z/-]*\s*){0,3}?[,;]\s*(\d+)\s+(?:[a-z][a-z/-]*\s+)?" + _HOLDS
+                   + r"|" + _HOLDS + r"\s+(?:for|in|on|at)\s+" + _NUM + _OF + r"(\d+)",  # 'holds for 15 of 17 piers'
                    re.I)  # '25 pairs, 23 (pairs) hold'; not '18 bays, 5 exit doors exact'
 _NOT_HOLD = re.compile(_NUM + _OF + r"\d+\s+(?:[a-z][a-z/-]*\s+){0,3}?not\s+" + _HOLDS, re.I)  # '5 of 17 do not hold'
 # a member the verifier did not check may be broken (pleh-20261208-190743: '13 of 17 confirmed, 4 could not be
@@ -150,10 +158,29 @@ def _use(cell):
     return (k > 0 or None) if bad else (k < n or None)
   if re.match(r"\d+" + _OF + r"\d+", cell):  # a member count with no word for how they did
     return "?"
-  if not cell or re.match(r"(?:met\b|n/?a\b|none\b|[-—–]+$)", cell):
+  if not cell:  # an empty cell shows nothing: a gap, not met (interrogate-20261212 F5)
+    return "?"
+  if re.match(r"met\b", cell):
+    # 'met (0.99)' carries its utilization; counts ('met (25 of 25)') and values with a unit ('met, 3.00 in') are not one
+    if m := re.search(r"(\d*\.\d+)\s*/\s*(\d+(?:\.\d+)?)", cell):
+      return float(m.group(1)) / float(m.group(2)) if float(m.group(2)) else None
+    if m := re.search(r"(\d*\.\d+|\d+(?=\s*%))(?![\d/])"
+                      r"(?!\s*(?:mm|cm|m|ft|in|ea|usd|kva|kw|plf|psf|psi|ksi|kips?|lbs?|kn|kpa|mpa)\b)\s*(%)?", cell):
+      return float(m.group(1)) / (100 if m.group(2) else 1)
     return None
+  if re.match(r"(?:n/?a\b|none\b|[-—–]+$)", cell):
+    return None
+  # '0.98/1.0' written without spaces: value over limit ('465/474' whole counts stay a member count above)
+  if m := re.match(r"[~≈<>=≤≥ ]*(\d*\.\d+)\s*/\s*(\d+(?:\.\d+)?)", cell):
+    return float(m.group(1)) / float(m.group(2)) if float(m.group(2)) else "?"
   m = re.match(r"(?:(?:d/c|dcr|ratio|util\w*|approx\w*|max)\s*[=:]?\s*)?[~≈<>=≤≥ ]*(\d*\.\d+|\d+)(?![\d/])\s*(%)?", cell)
   return float(m.group(1)) / (100 if m.group(2) else 1) if m else "?"
+
+
+# the registered cell must say the quantity is in the register, or that no register applies: 'missing', 'absent',
+# 'false' and an empty cell all passed before (interrogate-20261212 F5), and 'not required' failed as broken (F6)
+_REG_OK = re.compile(r"(?:yes|y|✓|n/?a|none|registered|added|included|present|listed|exempt"
+                     r"|not?\s+regist\w+\s+(?:is\s+)?(?:required|needed)|not\s+(?:required|applicable|needed))\b", re.I)
 
 
 def hard_issues(report, notes, hard_list=""):
@@ -165,11 +192,17 @@ def hard_issues(report, notes, hard_list=""):
   rows, inside = {}, False
   for line in (report or "").splitlines():
     if line.lstrip().startswith("#"):  # only lines under a ## HARD checks heading: other tables also start with R<n>
-      inside = bool(re.match(r"^\s*#+\s*HARD checks", line, re.I))
+      # numbered ('## 3. HARD checks') and bold ('## **HARD checks**') headings count (interrogate-20261212 F6)
+      inside = bool(re.match(r"^\s*#+\s*(?:[\d.]+\s*)?[*_]*\s*HARD checks", line, re.I))
+    elif re.fullmatch(r"\*\*[^|]+\*\*:?", line.strip()):  # a bold line as the heading ('**HARD checks**')
+      if re.match(r"\*\*\s*(?:[\d.]+\s*)?HARD checks", line.strip(), re.I):
+        inside = True
+      elif re.match(r"\*\*\s*(?:[\d.]+\s*)?Reported values", line.strip(), re.I):
+        inside = False  # any other bold line is a label inside the section, not its end
     m = inside and _ROW.match(line.strip())
     if m:  # a later line for the same id (a completed audit) replaces the earlier one
       line = re.sub("[‐‑‒–]", "-", line)  # 're‑derived' with a non-breaking hyphen
-      rows[m.group(1)] = [c.strip() for c in line.strip().strip("|").split("|")]
+      rows[str(int(m.group(1)))] = [c.strip() for c in line.strip().strip("|").split("|")]
   gaps = [f"R{n}: no line in ## HARD checks" for n in sorted(hard_ids(notes, hard_list) - set(rows), key=int)]
   broken, scripts = [], []
   for n, cells in sorted(rows.items(), key=lambda r: int(r[0])):
@@ -179,13 +212,10 @@ def hard_issues(report, notes, hard_list=""):
     # a '|' inside the value ('max |ext - q*up|') splits it: the last four fields are counted from the right
     quantity, value, (limit, use, registered, script) = cells[1], " | ".join(cells[2:-4]), cells[-4:]
     u = _use(use)
-    short = any(int(m[3]) < int(m[2]) if m[2] else int(m[0]) < int(m[1]) for m in _HOLD.findall(value)) or any(
-        int(k) for k in _NOT_HOLD.findall(value))
+    short = any((int(m[3]) < int(m[2])) if m[2] else (int(m[0]) < int(m[1])) if m[0] else (int(m[4]) < int(m[5]))
+                for m in _HOLD.findall(value)) or any(int(k) for k in _NOT_HOLD.findall(value))
     if u is True or (isinstance(u, float) and u > 1.0) or short:
       broken.append(f"R{n} {quantity}: {value} against the limit {limit} (utilization {use})")
-    elif isinstance(u, float) and u > HARD_MARGIN and not (u == 1.0 and re.match(r"\W*exact", limit, re.I)):  # 1.00: exact
-      broken.append(f"R{n} {quantity}: {value} against the limit {limit} (utilization {use}, above the"
-                    f" {HARD_MARGIN} margin a re-analysis can erase)")
     elif u == "?":
       gaps.append(f"R{n}: utilization '{use}' starts with neither a number nor met / not met")
     if left := _unchecked(value + " ; " + use, bool(broken) and broken[-1].startswith(f"R{n} ")):
@@ -194,7 +224,7 @@ def hard_issues(report, notes, hard_list=""):
     # opening had no strut)
     if _SET.search(quantity) and not _MEMBERS.search(value):
       gaps.append(f"R{n}: {quantity} applies to each member: check every one and give 'k of N' in the value")
-    if re.match(r"(?:no|not)\b", registered, re.I):  # 'none' and 'n/a' are not a missing row
+    if not _REG_OK.match(registered.strip(" *_`")):
       broken.append(f"R{n} {quantity}: missing from the register")
     if script.startswith("/"):
       scripts.append(script.split()[0].rstrip(",;"))
@@ -222,7 +252,7 @@ def reported_issues(report):
       if len(m.group(1)) > level > 0:  # a deeper heading (### Scenario S05) stays inside the section
         under = [h for h in under if h[0] < len(m.group(1))] + [(len(m.group(1)), m.group(2).strip().lower())]
       else:
-        level = len(m.group(1)) if re.match(r"Reported values", m.group(2), re.I) else 0
+        level = len(m.group(1)) if re.match(r"(?:[\d.]+\s*)?[*_]*\s*Reported values", m.group(2), re.I) else 0
         under, seen = [], seen or level > 0
       continue
     cells = [c.strip(" \t*_`") for c in line.strip().strip("|").split("|")]
@@ -232,9 +262,17 @@ def reported_issues(report):
       rows[(tuple(under), *(c.lower() for c in cells[:3]))] = cells + [""]  # a tolerance left blank
   broken = []
   for quantity, where, reported, own, diff, tolerance in (c[:6] for c in rows.values()):
-    low = diff.lower().lstrip("~≈<>=+-± ")
+    # one line for several items ('−0.01 / −0.01 / -0.76', one per plant): the largest difference is judged
+    parts = re.split(r"\s+/\s+", diff.replace("−", "-"))
+    if len(parts) > 1 and all(re.match(r"[~≈<>=+\-± ]*\d", p) for p in parts):
+      diff = max(parts, key=lambda p: float(_NUMBER.search(p.replace(",", "")).group()))
+    low = diff.lower().lstrip("~≈<>=+-−± ")
     d, t = re.match(_NUMBER, low.replace(",", "")), _NUMBER.search(tolerance.replace(",", ""))
-    if low.startswith("difference") or not re.search(r"[^\s:-]", quantity + where + reported):
+    # header vocab: 'Diff %', 'Δ %', '% diff', 'Delta %', 'Diff (%)' are the header of a table, not a judged
+    # difference (interrogate-20261212 F6); 'differs' is data and must not match
+    if (low.startswith("difference")
+        or re.match(r"(?:difference|diff\.?|delta|δ|%)[\s()%.]*(?:difference|diff\.?|delta|δ|%)?\s*$", low)
+        or not re.search(r"[^\s:-]", quantity + where + reported)):
       continue  # the header of a table, or its |---| line
     # only how the cell starts counts, as the prompt asks: a number, match, or differs. Guessing at free wording
     # passed "unable to compare within tolerance" and "differs (own value is 0)"

@@ -1,19 +1,19 @@
 """Role prompts and follow-up messages, read from roles/*.md and followups/*.md. Generic across engineering tasks:
 nothing names a task.
 
-A prompt file names the state files as {HOME}, {NOTES}, {HARD_FILE} ... (paths.py) and the audit's margin as
-{HARD_MARGIN} (verdict.py), filled in here. Lowercase fields
+A prompt file names the state files as {HOME}, {NOTES}, {HARD_FILE} ... (paths.py) and the near-limit
+threshold as {NEAR_LIMIT} (verdict.py), filled in here. Lowercase fields
 such as {workdir}, {mcp} and {report} are filled in where the message is sent, with str.format."""
 
 import re
 from pathlib import Path
 
-from ..phases.verdict import HARD_MARGIN
+from ..phases.verdict import NEAR_LIMIT
 from .paths import BIN, DELIVERABLES, HANDOVER_FILE, HARD_FILE, HOME, NORMATIVE, NOTES
 
 _HERE = Path(__file__).parent
 _PATHS = {"HOME": HOME, "NOTES": NOTES, "DELIVERABLES": DELIVERABLES, "HANDOVER_FILE": HANDOVER_FILE,
-          "HARD_FILE": HARD_FILE, "BIN": BIN, "NORMATIVE": NORMATIVE, "HARD_MARGIN": str(HARD_MARGIN)}
+          "HARD_FILE": HARD_FILE, "BIN": BIN, "NORMATIVE": NORMATIVE, "NEAR_LIMIT": str(NEAR_LIMIT)}
 
 
 def _read(name):
