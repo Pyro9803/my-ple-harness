@@ -6,6 +6,8 @@ from pathlib import Path
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
 import dashboard  # noqa: E402
 
+import pytest
+
 
 def _write_json(path: Path, obj):
   path.parent.mkdir(parents=True, exist_ok=True)
@@ -206,8 +208,11 @@ def test_parallel_trials_sharing_a_run_id_pair_in_start_order(monkeypatch):
 def test_metered_remote_model_behind_local_proxy_is_not_local(tmp_path):
   cfg = {"agent": {"kwargs": {"exceptions": ["host.docker.internal:11435"]}}}
   model = "openai-compatible/deepseek-v4.1-flash"
-  assert dashboard._is_local_trial(cfg, {}, model)
+  # a model with a PRICES entry is paid even behind a local proxy, with or without MODEL_METERED
+  assert not dashboard._is_local_trial(cfg, {}, model)
   assert not dashboard._is_local_trial(cfg, {"env": {"MODEL_METERED": "1"}}, model)
+  # a genuinely local model (no PRICES entry) stays free
+  assert dashboard._is_local_trial(cfg, {}, "openai-compatible/qwen3:4b-instruct")
 
 
 def test_running_metered_trial_behind_local_proxy_shows_live_spend(tmp_path, monkeypatch):
@@ -232,9 +237,10 @@ def test_running_metered_trial_behind_local_proxy_shows_live_spend(tmp_path, mon
   monkeypatch.setattr(dashboard, "docker_out", fake_docker)
   row = dashboard.scan(tmp_path, exp_path=tmp_path / "EXPERIMENTS.md")[0]
   assert row["usd"] == 0.1 and not row["is_local"]
+  # without the env flag, the priced model is still repriced from tokens, never $0
   metered["value"] = ""
   row = dashboard.scan(tmp_path, exp_path=tmp_path / "EXPERIMENTS.md")[0]
-  assert row["usd"] == 0.0 and row["is_local"]
+  assert row["usd"] == 0.1 and not row["is_local"]
 
 
 def test_a_killed_run_with_no_live_container_shows_stopped_not_running(tmp_path, monkeypatch):
@@ -298,7 +304,7 @@ def test_a_running_trial_gets_its_trace_from_the_serve_container(monkeypatch):
 
 
 def _h2_rollout(h2: Path, run_id: str, *, finished: bool):
-  d = dashboard.h2_trials.results_root(h2) / run_id
+  d = dashboard.h2_trials.results_root(h2) / run_id.replace("/", "__")
   d.mkdir(parents=True)
   shell = {"status": "completed", "input": {"command": "python3 calc.py"}, "output": "Traceback",
            "metadata": {"metadata": {"exit": 1}}, "time": {"start": 1_000_002_000, "end": 1_000_003_000}}
@@ -310,7 +316,7 @@ def _h2_rollout(h2: Path, run_id: str, *, finished: bool):
        "part": {"tokens": {"input": 900, "output": 80, "reasoning": 20, "cache": {"read": 100, "write": 0}}}},
   ]
   (d / "opencode_session.jsonl").write_text("\n".join(json.dumps(x) for x in lines) + '\n{"type":"step_sta')
-  _write_json(d / "rollout.json", {"task": "heat-rejection-life-cycle-cost",
+  _write_json(d / "rollout.json", {"task": "heat-rejection-life-cycle-cost", "run_id": run_id,
                                    "model": "opencode-go/deepseek-v4.1-flash", "timeout_s": 7200})
   if finished:
     _write_json(d / "metrics.json", {"task": "heat-rejection-life-cycle-cost", "model": "opencode-go/deepseek-v4.1-flash",
@@ -348,6 +354,24 @@ def test_a_harness2_rollout_is_a_trial_with_its_score_trace_and_files(tmp_path, 
     pass
   else:
     raise AssertionError("a rel outside the Harness² results must be refused")
+
+
+def test_a_running_flattened_harness2_rollout_uses_the_canonical_run_id(tmp_path, monkeypatch):
+  h2 = tmp_path / "harness2"
+  monkeypatch.setattr(dashboard, "H2", h2)
+  flat = _h2_rollout(h2, "ple-oc-agg1/seismic-diaphragm-shear/inv1", finished=False)
+  assert flat.name == "ple-oc-agg1__seismic-diaphragm-shear__inv1"
+
+  def docker_out(args, timeout=10):
+    return "abc123\n" if args[-1] == "name=^h2-ple-ple-oc-agg1-seismic-diaphragm-shear-inv1$" else ""
+
+  monkeypatch.setattr(dashboard, "docker_out", docker_out)
+  runs = tmp_path / "runs"
+  runs.mkdir()
+  (row,) = dashboard.scan(runs)
+  assert row["rel"] == "h2/ple-oc-agg1/seismic-diaphragm-shear/inv1"
+  assert (row["status"], row["outcome"]) == ("running", "RUNNING") and "live" in row
+  assert dashboard.trial_path(runs, row["rel"]) == flat
 
 
 def test_a_running_harness2_rollout_streams_its_tool_calls_and_a_dead_one_is_stopped(tmp_path, monkeypatch):
@@ -420,3 +444,92 @@ def test_h2_method_state_shows_pipeline_and_active_proposer(tmp_path, monkeypatc
   prop = item["active_proposers"][0]
   assert prop["stage"] == "inv1" and prop["isolated"] and prop["stats"]["blind_ok"]
   assert prop["calls"] == 1 and prop["tin"] == 12 and prop["tout"] == 3
+
+
+def test_a_harness2_rollout_shows_the_harness_it_ran_with(tmp_path, monkeypatch):
+  h2 = tmp_path / "harness2"
+  monkeypatch.setattr(dashboard, "H2", h2)
+  d = _h2_rollout(h2, "ple-oc-agg1/heat/inv1", finished=True)
+  (d / "AGENTS.md").write_text("rules as installed")
+  tree = h2 / "runs" / "ple" / "adapt" / "ple-oc-agg1" / "heat" / "harnesses" / "inv1"
+  (tree / "skills" / "artifacts").mkdir(parents=True)
+  (tree / "systemprompt.md").write_text("You are an engineer.")
+  (tree / "skills" / "artifacts" / "SKILL.md").write_text("reserve every deliverable early")
+  runs = tmp_path / "runs"
+  runs.mkdir()
+  rel = "h2/ple-oc-agg1/heat/inv1"
+  labels = [x["label"] for x in dashboard.trial_diagnostics(runs, rel)["diag_links"]]
+  assert labels[1:] == ["AGENTS.md (installed)", "harness/skills/artifacts/SKILL.md", "harness/systemprompt.md"]
+  assert dashboard.diag_file(runs, rel, "harness", "harness/skills/artifacts/SKILL.md")[0] == b"reserve every deliverable early"
+  for name in ("harness/../../../../../../etc/passwd", "../AGENTS.md"):
+    try:
+      dashboard.diag_file(runs, rel, "harness", name)
+    except ValueError:
+      pass
+    else:
+      raise AssertionError("only a listed harness file is served")
+  # a base rollout (base1) ran the tree named base
+  base = _h2_rollout(h2, "ple-oc-agg1/heat/base1", finished=True)
+  (tree.parent / "base").mkdir()
+  (tree.parent / "base" / "guardrails.md").write_text("g")
+  assert list(dashboard.h2_trials.harness_files(base, h2)) == ["harness/guardrails.md"]
+
+
+def test_a_harness2_call_is_timed_from_the_previous_step_to_its_reply():
+  # timing step_start to step_finish gave deepseek 3783 tok/s: behind a buffering proxy step_start comes with the
+  # whole reply, and the step then runs its tools
+  lines = [{"type": "step_start", "timestamp": 0, "part": {}},
+           {"type": "step_finish", "timestamp": 100, "part": {"tokens": {"output": 50}}},
+           {"type": "step_start", "timestamp": 600, "part": {}},  # the first token; the reply streams until its tool
+           {"type": "tool_use", "timestamp": 6100, "part": {"type": "tool", "tool": "shell",
+                                                          "state": {"time": {"start": 2100, "end": 6100}}}},
+           {"type": "step_finish", "timestamp": 9100, "part": {"tokens": {"output": 200, "reasoning": 100}}}]
+  import tempfile
+  with tempfile.TemporaryDirectory() as d:
+    p = Path(d) / "s.jsonl"
+    p.write_text("\n".join(json.dumps(x) for x in lines))
+    s = dashboard.h2_trials.session(p)
+  assert s["calls"] == 2 and s["step_secs"] == [2.0]  # the first call's start is not logged
+
+
+def test_an_agy_run_is_a_trial_live_while_its_process_runs_and_graded_after(tmp_path, monkeypatch):
+  d = tmp_path / "neon-solo-1" / "heat"
+  (d / "empty" / ".agents").mkdir(parents=True)
+  tool = {"step_type": "tool", "tool_name": "call_mcp_tool", "duration_seconds": 2.0}
+  box = {"ToolName": "bash", "Arguments": {"command": "ls"}}
+  steps = [{"step_type": "agent_response", "state": "ACTIVE", "text_delta": "Look first."},
+           {"step_type": "agent_response", "state": "DONE", "duration_seconds": 5.0,
+            "usage": {"input_tokens": 100, "output_tokens": 20, "cache_read_tokens": 900}},
+           {**tool, "state": "ACTIVE", "tool_info": {"parameters": box}},
+           {**tool, "state": "DONE", "tool_info": {"parameters": box, "output": "a\n[exit code 1]"}}]
+  lines = [{"event": "init", "init": {"model": "gemini-4-neon-high"}}] + [{"step_update": s} for s in steps]
+  (d / "stream.jsonl").write_text("\n".join(json.dumps(x) for x in lines) + '\n{"half')
+  monkeypatch.setattr(dashboard, "H2", None)
+  monkeypatch.setattr(dashboard.agy_trials, "alive", lambda p: p == d)
+  [row] = dashboard.scan(tmp_path)
+  assert (row["status"], row["model"], row["tin"], row["tcache"], row["usd"]) == (
+      "running", "gemini-4-neon-high", 1000, 900, None)
+  assert [e["event"] for e in row["live"]["events"]] == ["log", "exec_start", "exec_end"]
+  assert row["funnel"]["exec_fail"] == 1
+
+  (d / "result.json").write_text('{"model": "gemini-4-neon-high", "exit": 0, "minutes": 9.5}')
+  (d / "verifier").mkdir()
+  (d / "verifier" / "reward.txt").write_text("0.31")
+  [row] = dashboard.scan(tmp_path)
+  assert (row["status"], row["score"], row["elapsed_min"], "live" in row) == ("done", 0.31, 9.5, False)
+
+
+@pytest.mark.parametrize("name, text", [("reward.txt", "{}"), ("reward.json", '{{"reward": {}}}')])
+def test_a_round_shows_its_tasks_with_the_score_of_each_stage(tmp_path, monkeypatch, name, text):
+  d = tmp_path / "round-1" / "heat" / "run"
+  (d / "empty" / ".agents").mkdir(parents=True)
+  (d / "stream.jsonl").write_text('{"event": "init"}\n')
+  (d / "result.json").write_text('{"minutes": 9.5}')
+  for stage, score in (("solve", "0.2"), ("review", "0.5")):
+    v = d.parent / f"grade_{stage}" / "attempt1" / "jobs" / "dev" / "heat__x" / "verifier"
+    v.mkdir(parents=True)
+    (v / name).write_text(text.format(score))
+  monkeypatch.setattr(dashboard, "H2", None)
+  [row] = dashboard.scan(tmp_path)
+  assert (row["run"], row["task"], row["score"]) == ("round-1", "heat", 0.5)
+  assert "solve 0.200 → review 0.500" in row["outcome_detail"]

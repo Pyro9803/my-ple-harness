@@ -1,5 +1,6 @@
 """Compares the deliverables with the templates the task supplied: sheets and header rows, JSON keys, DXF layers,
-Markdown headings, CSV headers, and archives wrapped in one folder.
+Markdown headings, CSV headers, and archives wrapped in one folder. Also lists the rows of a requirement register that
+hold a formula but not the number applied.
 
 Usage: python3 conform.py <task folder> <deliverables list file>
 Runs in the task container (python3; openpyxl and ezdxf when installed). Prints one line per check:
@@ -132,12 +133,69 @@ def compare(ext, tpl, got):
   return []
 
 
+def tables(ext, data):
+  """The rows of a deliverable's tables as lists of text, one list per sheet."""
+  if ext == ".csv":
+    return [list(csv.reader(io.StringIO(data.decode("utf-8-sig", "replace"))))]
+  if ext == ".xlsx":
+    import openpyxl
+    wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    return [[["" if v is None else str(v).strip() for v in row] for row in ws.iter_rows(values_only=True)]
+            for ws in wb.worksheets]
+  return []
+
+
+QUANTITY = re.compile(r"\d[\d.,]*\s*[A-Za-z°%$]+(?:[/·][A-Za-z0-9²³]+)*")  # '18.0 kip/in': its slash is no formula
+FORMULA = re.compile(r"[^\W\d][\w'’]*\s*[*/^×·²³]\s*[\w(]|[\d)]\s*[*×·/^]\s*\(?\s*[^\W\d]|(?:sqrt|max|min)\s*\(|√", re.I)
+
+
+def unapplied(value):
+  """Whether a register value is a formula, or a blank left for one, without the number the design applied."""
+  stated, marker, number = value.lower().rpartition("applied:")
+  if marker:
+    return not re.search(r"\d", number)
+  if ";" in value:  # 'F = max(a*b, c); k <= 2': the number of one part says nothing about the other
+    return any(unapplied(part) for part in value.split(";"))
+  text = QUANTITY.sub("1", value)
+  if not re.search(r"[=≤≥<>]|\b(?:max|min|sqrt)\s*\(", text) or not FORMULA.search(text):
+    return False
+  # 'Cs = SDS/(R/Ie) = 0.1375' and 'ka = 1 + Lf/100: 2.8 for S' give a number that no operator or variable follows
+  return not re.search(r"[=≤≥<>≈:]\s*[-+$]?\d[\d.,]*(?=\s*(?:$|[;,)(]|\d|[a-z]{2}))", text)
+
+
+def register_rows(rows):
+  """The (clause, value) cells of a requirement register, or [] for any other table."""
+  for i, row in enumerate(rows[:10]):
+    head = [c.lower() for c in row]
+    find = lambda *words: next((j for j, c in enumerate(head) if any(w in c for w in words)), None)  # noqa: E731
+    document, clause, value = find("document", "source"), find("clause", "section"), find("value", "limit")
+    if None not in (document, clause, value) and len({document, clause, value}) == 3:
+      return [(r[clause], r[value]) for r in rows[i + 1:] if len(r) > max(clause, value) and r[value]]
+  return []
+
+
+def register_issues(have):
+  lines = []
+  for (ext, _), (label, data) in have.items():
+    try:
+      rows = [r for t in tables(ext, data) for r in register_rows(t)]
+    except Exception:  # compare() reports an unreadable file
+      continue
+    if open_rows := [f"{clause}: {value}"[:110] for clause, value in rows if unapplied(value)]:
+      lines.append(f"MISMATCH {label}: {len(open_rows)} of {len(rows)} register rows hold a formula or a blank without"
+                   " the number applied: " + " | ".join(open_rows[:40]))
+    if words := [f"{clause}: {value}"[:80] for clause, value in rows if not re.search(r"\d", value)]:
+      lines.append(f"NOTE {label}: {len(words)} of {len(rows)} register rows give words and no number; right for a"
+                   " prohibition or a choice, wrong where the clause states or leads to a number: " + " | ".join(words[:40]))
+  return lines
+
+
 def main(argv):
   if len(argv) != 3:
     print(__doc__)
     return 2
   have, notes = deliverables(argv[2])
-  lines = list(notes)
+  lines = notes + register_issues(have)
   for tpl in templates(argv[1]):
     ext, key = os.path.splitext(tpl)[1].lower(), norm(tpl)
     if (ext, key) not in have:

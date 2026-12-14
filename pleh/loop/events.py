@@ -6,6 +6,7 @@ Every event carries `event`, `seq`, `t` (seconds since the task started) and `ph
 """
 
 import contextlib
+import itertools
 import json
 
 PREFIX = "EVENT "
@@ -21,13 +22,13 @@ def clip(text, limit=TEXT):
 class Events:
 
   def __init__(self, session, budget):
-    self.session, self.budget, self.phase, self.seq = session, budget, "start", 0
+    self.session, self.budget, self.phase = session, budget, "start"
+    self.seq = itertools.count(1)  # one order for every role of a task: parallel roles share it (Run.helper)
 
   async def __call__(self, name, **fields):
     """Logs one event. Never raises: a trace must not end a task."""
     with contextlib.suppress(Exception):
-      self.seq += 1
-      head = {"event": name, "seq": self.seq, "t": round(self.budget.clock() - self.budget.start, 1),
+      head = {"event": name, "seq": next(self.seq), "t": round(self.budget.clock() - self.budget.start, 1),
               "phase": self.phase}
       line = json.dumps({**head, **fields}, separators=(",", ":"), default=str)
       if len(line) > MAX_CHARS:

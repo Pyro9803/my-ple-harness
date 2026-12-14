@@ -1,106 +1,158 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="vi">
 <head>
 <meta charset="utf-8">
-<title>PLE Benchmark Dashboard</title>
+<title>PLE Bench · Dashboard</title>
 <style>
 :root {
-  --bg: #f6f7f9; --card: #ffffff; --border: #e5e7eb; --border-strong: #d1d5db;
-  --text: #111827; --muted: #6b7280; --subtle: #9ca3af; --accent: #2563eb;
-  --ok-bg: #ecfdf5; --ok-fg: #065f46; --ok-bd: #a7f3d0;
-  --warn-bg: #fffbeb; --warn-fg: #92400e; --warn-bd: #fde68a;
-  --err-bg: #fef2f2; --err-fg: #991b1b; --err-bd: #fecaca;
-  --run-bg: #eff6ff; --run-fg: #1d4ed8; --run-bd: #bfdbfe;
-  --grad-bg: #f5f3ff; --grad-fg: #5b21b6; --grad-bd: #ddd6fe;
-  --mut-bg: #f3f4f6; --mut-fg: #374151; --mut-bd: #e5e7eb;
+  --bg: #0e1117; --bg-soft: #12161f; --card: #161b26; --card-2: #1b2130;
+  --border: #242b3a; --border-strong: #2f3850;
+  --text: #e7eaf2; --muted: #98a2b8; --subtle: #5d6678;
+  --accent: #8b9cf9; --accent-2: #6ee7c8;
+  --ok-bg: rgba(52,211,153,.12); --ok-fg: #4ade80; --ok-bd: rgba(52,211,153,.35);
+  --warn-bg: rgba(251,191,36,.12); --warn-fg: #fbbf24; --warn-bd: rgba(251,191,36,.35);
+  --err-bg: rgba(248,113,113,.12); --err-fg: #f87171; --err-bd: rgba(248,113,113,.35);
+  --run-bg: rgba(96,165,250,.14); --run-fg: #60a5fa; --run-bd: rgba(96,165,250,.4);
+  --grad-bg: rgba(167,139,250,.12); --grad-fg: #a78bfa; --grad-bd: rgba(167,139,250,.35);
+  --mut-bg: rgba(148,163,184,.12); --mut-fg: #94a3b8; --mut-bd: rgba(148,163,184,.3);
 }
 * { box-sizing: border-box; }
-body { margin: 0; font: 13px/1.45 system-ui, -apple-system, sans-serif; color: var(--text); background: var(--bg); }
-.wrap { max-width: 1780px; margin: 0 auto; padding: 18px 22px 40px; }
-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-h1 { font-size: 18px; margin: 0; letter-spacing: -0.01em; }
-.sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+html { color-scheme: dark; }
+body { margin: 0; font: 13px/1.5 "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+       color: var(--text); background: radial-gradient(1200px 500px at 70% -10%, #1a2238 0%, var(--bg) 55%) fixed; }
+.wrap { max-width: 1780px; margin: 0 auto; padding: 20px 24px 48px; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.brand { display: flex; align-items: center; gap: 12px; }
+.logo { width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg, #8b9cf9, #6ee7c8);
+        display: grid; place-items: center; font-weight: 800; font-size: 15px; color: #0e1117; letter-spacing: -0.5px; }
+h1 { font-size: 17px; margin: 0; letter-spacing: -0.01em; font-weight: 700; }
+.sub { color: var(--muted); font-size: 11.5px; margin-top: 1px; }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.kpis { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-.kpi { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; display: flex; align-items: baseline; gap: 6px; }
-.kpi b { font-size: 15px; font-variant-numeric: tabular-nums; }
-.kpi span { font-size: 12px; color: var(--muted); }
 .btn, select, input[type="search"] {
-  font: inherit; font-size: 12px; padding: 5px 9px; border: 1px solid var(--border-strong);
-  border-radius: 6px; background: var(--card); color: var(--text); text-decoration: none; cursor: pointer;
+  font: inherit; font-size: 12px; padding: 6px 11px; border: 1px solid var(--border-strong);
+  border-radius: 8px; background: var(--card); color: var(--text); text-decoration: none; cursor: pointer;
 }
-.btn:hover { background: #f3f4f6; }
+.btn:hover, select:hover { border-color: var(--accent); }
+input[type="search"] { cursor: text; min-width: 190px; }
+input[type="search"]::placeholder { color: var(--subtle); }
 label.chk { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; }
-.card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 18px; overflow: hidden; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
+
+/* ---- tabs ---- */
+nav.tabs { display: flex; gap: 4px; margin: 14px 0 18px; border-bottom: 1px solid var(--border); }
+.tab { font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); background: none; border: none;
+       padding: 9px 16px 11px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px;
+       display: inline-flex; align-items: center; gap: 7px; }
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--text); border-bottom-color: var(--accent); }
+.tab .cnt { font-size: 10.5px; font-weight: 700; background: var(--card-2); border: 1px solid var(--border);
+            border-radius: 999px; padding: 1px 7px; color: var(--muted); }
+.tab .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--run-fg); box-shadow: 0 0 0 0 rgba(96,165,250,.6); animation: pulse 1.6s infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(96,165,250,.5); } 70% { box-shadow: 0 0 0 7px rgba(96,165,250,0); } 100% { box-shadow: 0 0 0 0 rgba(96,165,250,0); } }
+.view { display: none; }
+.view.active { display: block; }
+
+/* ---- KPI cards ---- */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; position: relative; overflow: hidden; }
+.kpi::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--kc, var(--accent)); opacity: .8; }
+.kpi b { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; display: block; letter-spacing: -0.02em; }
+.kpi span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+
+/* ---- cards / tables ---- */
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; margin-bottom: 18px; overflow: hidden;
+        box-shadow: 0 1px 0 rgba(255,255,255,.02) inset, 0 10px 30px rgba(0,0,0,.25); }
 .card-hd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-           padding: 10px 14px; border-bottom: 1px solid var(--border); background: #fbfcfd; }
-.card-hd h2 { font-size: 14px; margin: 0; }
-.card-hd .hint { font-size: 12px; color: var(--muted); }
+           padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--bg-soft); }
+.card-hd h2 { font-size: 13.5px; margin: 0; font-weight: 700; letter-spacing: .01em; }
+.card-hd .hint { font-size: 11.5px; color: var(--muted); }
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; }
-th, td { padding: 7px 9px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; vertical-align: middle; }
-th { background: #f9fafb; font-size: 11.5px; font-weight: 600; color: #374151; position: sticky; top: 0; z-index: 1; }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; vertical-align: middle; }
+th { background: var(--bg-soft); font-size: 10.5px; font-weight: 600; color: var(--muted); text-transform: uppercase;
+     letter-spacing: .04em; position: sticky; top: 0; z-index: 1; }
 th.sort { cursor: pointer; user-select: none; }
-th.sort:hover { background: #f3f4f6; color: var(--text); }
+th.sort:hover { color: var(--text); }
 th.n, td.n { text-align: right; font-variant-numeric: tabular-nums; }
 th.c, td.c { text-align: center; }
-tbody tr:hover td { background: #f9fafb; }
-tr.row-run td { background: #f0f7ff; }
-tr.row-err td { background: #fff7f7; }
-tr.row-base td { background: #fefce8 !important; }
-a.tlink { color: var(--accent); text-decoration: none; font-weight: 500; }
+tbody tr:hover td { background: rgba(139,156,249,.04); }
+tr.row-run td { background: rgba(96,165,250,.06); }
+tr.row-err td { background: rgba(248,113,113,.05); }
+tr.row-base td { background: rgba(251,191,36,.08) !important; }
+a.tlink { color: var(--accent); text-decoration: none; font-weight: 600; }
 a.tlink:hover { text-decoration: underline; }
-.badge { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid transparent; }
-.b-FEASIBLE { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-bd); }
-.b-DONE { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-bd); }
+.badge { display: inline-block; padding: 1.5px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; border: 1px solid transparent; letter-spacing: .02em; }
+.b-FEASIBLE, .b-DONE { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-bd); }
 .b-INFEASIBLE { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bd); }
 .b-PARSE_ERR, .b-NO_SUBMISSION, .b-ERROR { background: var(--err-bg); color: var(--err-fg); border-color: var(--err-bd); }
 .b-GRADER_FAIL { background: var(--grad-bg); color: var(--grad-fg); border-color: var(--grad-bd); }
 .b-CANCELLED, .b-STOPPED { background: var(--mut-bg); color: var(--mut-fg); border-color: var(--mut-bd); }
 .b-RUNNING { background: var(--run-bg); color: var(--run-fg); border-color: var(--run-bd); }
-.pill { display: inline-block; padding: 0 5px; border-radius: 4px; font-size: 10.5px; background: #f3f4f6; color: #4b5563; border: 1px solid #e5e7eb; margin-right: 3px; }
+.pill { display: inline-block; padding: 0 6px; border-radius: 5px; font-size: 10.5px; background: var(--card-2); color: var(--muted); border: 1px solid var(--border); margin-right: 3px; }
 .pill-warn { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bd); }
 .pill-err { background: var(--err-bg); color: var(--err-fg); border-color: var(--err-bd); }
 .pill-ok { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-bd); }
-.micro { display: block; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
-.mcell { display: inline-block; padding: 3px 7px; border-radius: 6px; text-decoration: none; color: inherit; min-width: 72px; text-align: right; border: 1px solid transparent; }
-.mcell:hover { filter: brightness(0.96); }
+.micro { display: block; font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+.mcell { display: inline-block; padding: 4px 8px; border-radius: 8px; text-decoration: none; color: inherit; min-width: 78px; text-align: right; border: 1px solid transparent; }
+.mcell:hover { filter: brightness(1.2); }
 .mc-FEASIBLE, .mc-DONE { background: var(--ok-bg); border-color: var(--ok-bd); color: var(--ok-fg); }
 .mc-INFEASIBLE { background: var(--warn-bg); border-color: var(--warn-bd); color: var(--warn-fg); }
 .mc-PARSE_ERR, .mc-NO_SUBMISSION, .mc-ERROR { background: var(--err-bg); border-color: var(--err-bd); color: var(--err-fg); }
 .mc-GRADER_FAIL { background: var(--grad-bg); border-color: var(--grad-bd); color: var(--grad-fg); }
 .mc-CANCELLED, .mc-STOPPED { background: var(--mut-bg); border-color: var(--mut-bd); color: var(--mut-fg); }
 .mc-RUNNING { background: var(--run-bg); border-color: var(--run-bd); color: var(--run-fg); }
-.pos { color: #059669; font-weight: 600; }
-.neg { color: #dc2626; font-weight: 600; }
-.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); background: #fcfcfd; }
-.pareto-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 14px; }
+.sbar { display: block; height: 3px; border-radius: 2px; background: rgba(255,255,255,.08); margin-top: 3px; overflow: hidden; }
+.sbar i { display: block; height: 100%; border-radius: 2px; background: currentColor; opacity: .9; }
+.pos { color: var(--ok-fg); font-weight: 700; }
+.neg { color: var(--err-fg); font-weight: 700; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--bg-soft); }
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--border); background: var(--bg-soft); }
+.pager .btn[disabled] { opacity: .4; cursor: default; }
+.pager .btn[disabled]:hover { border-color: var(--border-strong); }
+
+/* ---- charts ---- */
+.viz-grid { display: grid; grid-template-columns: 300px 1fr; gap: 14px; padding: 14px 16px; }
+@media (max-width: 980px) { .viz-grid { grid-template-columns: 1fr; } }
+.pareto-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 14px 16px; }
 @media (max-width: 960px) { .pareto-grid { grid-template-columns: 1fr; } }
-.chart-box { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: #fff; position: relative; }
-.chart-box h3 { font-size: 12.5px; margin: 0 0 6px; color: #374151; }
-.legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11.5px; color: var(--muted); padding: 0 14px 12px; }
+.chart-box { border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px; background: var(--card-2); position: relative; }
+.chart-box h3 { font-size: 11.5px; margin: 0 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11.5px; color: var(--muted); padding: 0 16px 14px; }
 .leg-item { display: inline-flex; align-items: center; gap: 5px; }
 .leg-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-.tip { position: fixed; pointer-events: none; background: #111827; color: #fff; padding: 6px 9px; border-radius: 6px;
-       font-size: 11.5px; line-height: 1.4; max-width: 300px; z-index: 99; display: none; box-shadow: 0 4px 14px rgba(0,0,0,.22); }
-.empty { text-align: center; color: var(--muted); padding: 20px; }
-.live-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(600px, 1fr)); gap: 12px; padding: 14px; }
-.live-card { border: 1px solid var(--border); border-radius: 9px; background: #fff; overflow: hidden; }
-.live-head { padding: 9px 11px; border-bottom: 1px solid var(--border); background: #f8fbff; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.donut-wrap { display: flex; align-items: center; gap: 14px; }
+.donut-leg { font-size: 11.5px; display: grid; gap: 4px; }
+.donut-leg .leg-item b { font-variant-numeric: tabular-nums; margin-left: 4px; color: var(--text); }
+.hbars { display: grid; gap: 7px; }
+.hbar { display: grid; grid-template-columns: 140px 1fr 52px; align-items: center; gap: 8px; font-size: 11.5px; }
+.hbar .nm { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.hbar .tr { height: 9px; border-radius: 5px; background: rgba(255,255,255,.06); overflow: hidden; }
+.hbar .tr i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #8b9cf9, #6ee7c8); }
+.hbar .vl { font-variant-numeric: tabular-nums; color: var(--text); font-weight: 600; }
+.tip { position: fixed; pointer-events: none; background: #0b0e14; color: #e7eaf2; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border-strong);
+       font-size: 11.5px; line-height: 1.45; max-width: 300px; z-index: 99; display: none; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+.empty { text-align: center; color: var(--muted); padding: 26px; }
+
+/* ---- live ---- */
+.live-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(600px, 1fr)); gap: 12px; padding: 14px 16px; }
+.live-card { border: 1px solid var(--border); border-radius: 11px; background: var(--card-2); overflow: hidden; }
+.live-head { padding: 10px 12px; border-bottom: 1px solid var(--border); background: rgba(96,165,250,.06); display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .live-head b { font-size: 13px; }
 .live-stats { display: flex; flex-wrap: wrap; gap: 6px; padding: 9px 11px; border-bottom: 1px solid var(--border); }
-.live-stat { background: #f3f4f6; border-radius: 6px; padding: 4px 7px; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.live-stat { background: var(--card); border: 1px solid var(--border); border-radius: 7px; padding: 4px 8px; font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.live-stat b { color: var(--text); }
 .live-body { display: grid; grid-template-columns: 1fr; }
 .live-body.with-files { grid-template-columns: 1fr 220px; }
 /* column-reverse anchors the scroll at the newest line, even when the page renders hidden */
 .eventlog { display: flex; flex-direction: column-reverse; margin: 0; padding: 10px 12px; height: 62vh; min-height: 360px; overflow: auto;
-            background: #0b1220; color: #cbd5e1; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-word; }
-.filelist { border-left: 1px solid var(--border); padding: 9px 11px; font-size: 11.5px; color: #374151; overflow: auto; height: 62vh; min-height: 360px; }
-.filelist h4 { margin: 0 0 5px; font-size: 11.5px; color: var(--muted); }
+            background: #0a0e16; color: #cbd5e1; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-word; }
+.filelist { border-left: 1px solid var(--border); padding: 9px 11px; font-size: 11.5px; color: var(--muted); overflow: auto; height: 62vh; min-height: 360px; }
+.filelist h4 { margin: 0 0 5px; font-size: 11px; color: var(--subtle); text-transform: uppercase; letter-spacing: .05em; }
 .filelist div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .live-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.live-legend { display: inline-flex; gap: 12px; background: #0b1220; border-radius: 6px; padding: 4px 10px; font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.live-legend { display: inline-flex; gap: 12px; background: #0a0e16; border: 1px solid var(--border); border-radius: 7px; padding: 4px 10px; font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
 /* one colour per meaning */
 .ln { padding: 1px 0 1px 8px; border-left: 3px solid transparent; }
 .ln .tm { color: #64748b; margin-right: 10px; }
@@ -133,93 +185,135 @@ a.tlink:hover { text-decoration: underline; }
 <body>
 <div class="wrap">
   <header>
-    <div>
-      <h1>PLE Benchmark Dashboard</h1>
-      <div class="sub" id="subtitle"></div>
+    <div class="brand">
+      <div class="logo">P</div>
+      <div>
+        <h1>PLE Bench · Bảng phân tích</h1>
+        <div class="sub" id="subtitle"></div>
+      </div>
     </div>
     <div class="controls">
-      <label class="chk"><input type="checkbox" id="autoRefresh"> Auto-refresh (15s)</label>
-      <label class="chk"><input type="checkbox" id="showPareto" checked> Pareto charts</label>
-      <button class="btn" id="refreshNow">Refresh</button>
-      <a class="btn" href="/api/csv">Export CSV</a>
-      <a class="btn" href="/api" target="_blank">JSON API</a>
+      <label class="chk"><input type="checkbox" id="autoRefresh"> Tự làm mới (15s)</label>
+      <button class="btn" id="refreshNow">Làm mới</button>
+      <a class="btn" href="/api/csv">CSV</a>
+      <a class="btn" href="/api" target="_blank">JSON</a>
     </div>
   </header>
 
-  <div class="kpis" id="kpis"></div>
+  <nav class="tabs" id="tabs">
+    <button class="tab" data-view="overview">Tổng quan</button>
+    <button class="tab" data-view="live">Live <span id="liveDot" class="dot" style="display:none"></span><span class="cnt" id="liveCnt">0</span></button>
+    <button class="tab" data-view="trials">Nhật ký trials <span class="cnt" id="trialCnt">0</span></button>
+  </nav>
 
-  <section class="card" id="h2PipeCard" style="display:none">
-    <div class="card-hd">
-      <div>
-        <h2>Harness² Propose–Probe–Compose</h2>
-        <span class="hint">Method stages plus isolated proposer sessions. Solver rollouts remain in the trial table below.</span>
+  <!-- ============ TAB 1: TỔNG QUAN ============ -->
+  <div class="view" data-view="overview">
+    <div class="kpis" id="kpis"></div>
+
+    <section class="card">
+      <div class="card-hd"><h2>Bức tranh chung</h2>
+        <span class="hint">Trái: phân bố kết quả của mọi trial · Phải: điểm tốt nhất từng task (trial đã đo)</span></div>
+      <div class="viz-grid">
+        <div class="chart-box"><h3>Phân bố kết quả</h3><div id="chartDonut"></div></div>
+        <div class="chart-box"><h3>Điểm tốt nhất theo task</h3><div id="chartTasks"></div></div>
       </div>
-    </div>
-    <div class="h2pipe" id="h2Pipeline"></div>
-  </section>
+    </section>
 
-  <section class="card" id="liveCard" style="display:none">
-    <div class="card-hd">
-      <h2>Live Operations</h2>
-      <div class="live-tools">
-        <span class="live-legend"><span class="k-cmd">$ command</span><span class="k-out">output</span><span class="k-file">file</span><span class="k-mile">phase · round</span><span class="k-good">pass</span><span class="k-bad">fail · symptom</span></span>
-        <label class="chk"><input type="checkbox" id="liveMiles"> Milestones only</label>
+    <section class="card">
+      <div class="card-hd">
+        <div>
+          <h2>Ma trận Harness × Model</h2>
+          <span class="hint" id="matrixHint">Chọn một dòng làm mốc (Base) để so Δ trên đúng các task cùng đo. Bấm ô bất kỳ để xem chẩn đoán chi tiết.</span>
+        </div>
+        <div class="controls">
+          <button class="btn" id="clearBase" style="display:none">Bỏ mốc so sánh</button>
+        </div>
       </div>
-    </div>
-    <div class="live-grid" id="liveGrid"></div>
-  </section>
+      <div class="scroll"><table id="matrixTable"></table></div>
+    </section>
 
-  <section class="card">
-    <div class="card-hd">
-      <div>
-        <h2>Harness × Model Benchmark Matrix</h2>
-        <span class="hint" id="matrixHint">Select any row as Baseline to compute paired Δ strictly on shared measured tasks. Click any cell for diagnostics &amp; 3D deliverables.</span>
+    <section class="card" id="paretoCard">
+      <div class="card-hd">
+        <h2>Biên Pareto (điểm so với chi phí / thời gian)</h2>
+        <span class="hint">Đường đứt nét = biên không bị trội · Bấm điểm để mở trial</span>
       </div>
-      <div class="controls">
-        <button class="btn" id="clearBase" style="display:none">Clear baseline</button>
+      <div class="pareto-grid">
+        <div class="chart-box"><h3>Điểm vs Chi phí (USD)</h3><div id="chartCost"></div></div>
+        <div class="chart-box"><h3>Điểm vs Thời gian (phút)</h3><div id="chartTime"></div></div>
       </div>
-    </div>
-    <div class="scroll"><table id="matrixTable"></table></div>
-  </section>
+      <div class="legend" id="paretoLegend"></div>
+    </section>
+  </div>
 
-  <section class="card" id="paretoCard">
-    <div class="card-hd">
-      <h2>Pareto Frontier (Measured Trials)</h2>
-      <span class="hint">Dashed line = non-dominated frontier · Click any point to inspect trial</span>
-    </div>
-    <div class="pareto-grid">
-      <div class="chart-box"><h3>Score vs Cost (USD)</h3><div id="chartCost"></div></div>
-      <div class="chart-box"><h3>Score vs Wall Time (min)</h3><div id="chartTime"></div></div>
-    </div>
-    <div class="legend" id="paretoLegend"></div>
-  </section>
+  <!-- ============ TAB 2: LIVE ============ -->
+  <div class="view" data-view="live">
+    <section class="card" id="h2PipeCard" style="display:none">
+      <div class="card-hd">
+        <div>
+          <h2>Harness² Propose–Probe–Compose</h2>
+          <span class="hint">Các bước của phương pháp và phiên proposer tách riêng. Rollout của solver nằm ở Nhật ký trials.</span>
+        </div>
+      </div>
+      <div class="h2pipe" id="h2Pipeline"></div>
+    </section>
 
-  <section class="card">
-    <div class="card-hd">
-      <h2>Trials Log <span class="hint" id="trialCountHint"></span></h2>
-      <span class="hint">Regrade replays are merged into their parent trial · Speed excludes dropped calls (bytes_down=0) · Hover badges for details</span>
-    </div>
-    <div class="filters">
-      <select id="fModel"><option value="">All models</option></select>
-      <select id="fTask"><option value="">All tasks</option></select>
-      <select id="fRun"><option value="">All runs / harnesses</option></select>
-      <select id="fOutcome">
-        <option value="">All outcomes</option>
-        <option value="__measured">Measured only</option>
-        <option value="RUNNING">Running</option>
-        <option value="FEASIBLE">Feasible</option>
-        <option value="INFEASIBLE">Infeasible</option>
-        <option value="PARSE_ERR">Parse error</option>
-        <option value="NO_SUBMISSION">No submission</option>
-        <option value="GRADER_FAIL">Grader fail</option>
-        <option value="CANCELLED">Cancelled</option>
-        <option value="ERROR">Error</option>
-      </select>
-      <input type="search" id="fSearch" placeholder="Filter detail, phase, hash…">
-      <button class="btn" id="fReset">Reset</button>
-    </div>
-    <div class="scroll"><table id="trialTable"></table></div>
-  </section>
+    <section class="card" id="liveCard">
+      <div class="card-hd">
+        <h2>Đang chạy trực tiếp</h2>
+        <div class="live-tools">
+          <span class="live-legend"><span class="k-cmd">$ lệnh</span><span class="k-out">output</span><span class="k-file">file</span><span class="k-mile">phase · round</span><span class="k-good">pass</span><span class="k-bad">fail · symptom</span></span>
+          <label class="chk"><input type="checkbox" id="liveMiles"> Chỉ mốc chính</label>
+        </div>
+      </div>
+      <div class="live-grid" id="liveGrid"></div>
+      <div class="empty" id="liveEmpty" style="display:none">Không có trial nào đang chạy. Khi một run bắt đầu, log trực tiếp sẽ hiện ở đây.</div>
+    </section>
+  </div>
+
+  <!-- ============ TAB 3: TRIALS ============ -->
+  <div class="view" data-view="trials">
+    <section class="card">
+      <div class="card-hd">
+        <h2>Nhật ký trials <span class="hint" id="trialCountHint"></span></h2>
+        <span class="hint">Regrade được gộp vào trial gốc · Tốc độ bỏ qua call rớt (bytes_down=0) · Rê chuột lên badge để xem chi tiết</span>
+      </div>
+      <div class="filters">
+        <select id="fModel"><option value="">Mọi model</option></select>
+        <select id="fTask"><option value="">Mọi task</option></select>
+        <select id="fRun"><option value="">Mọi run / harness</option></select>
+        <select id="fOutcome">
+          <option value="">Mọi kết quả</option>
+          <option value="__measured">Chỉ trial đã đo</option>
+          <option value="RUNNING">Đang chạy</option>
+          <option value="FEASIBLE">Feasible</option>
+          <option value="INFEASIBLE">Infeasible</option>
+          <option value="PARSE_ERR">Lỗi parse</option>
+          <option value="NO_SUBMISSION">Không nộp bài</option>
+          <option value="GRADER_FAIL">Grader lỗi</option>
+          <option value="CANCELLED">Đã hủy</option>
+          <option value="ERROR">Lỗi</option>
+        </select>
+        <input type="search" id="fSearch" placeholder="Lọc theo chi tiết, phase, hash…">
+        <button class="btn" id="fReset">Xóa lọc</button>
+      </div>
+      <div class="scroll"><table id="trialTable"></table></div>
+      <div class="pager">
+        <span class="hint" id="pageInfo"></span>
+        <span style="flex:1"></span>
+        <label class="chk">Mỗi trang
+          <select id="pageSize">
+            <option value="25">25</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+            <option value="0">Tất cả</option>
+          </select>
+        </label>
+        <button class="btn" id="pgPrev">‹ Trước</button>
+        <span class="hint" id="pageNum"></span>
+        <button class="btn" id="pgNext">Sau ›</button>
+      </div>
+    </section>
+  </div>
 </div>
 <div class="tip" id="tip"></div>
 
@@ -232,7 +326,13 @@ const STATE = (() => {
 })();
 const saveState = () => { try { sessionStorage.setItem("ple_dash_state", JSON.stringify(STATE)); } catch {} };
 
-const COLORS = ["#2563eb", "#059669", "#d97706", "#7c3aed", "#dc2626", "#0891b2", "#db2777", "#4f46e5"];
+const COLORS = ["#8b9cf9", "#6ee7c8", "#fbbf24", "#f472b6", "#60a5fa", "#f87171", "#a78bfa", "#34d399"];
+const OUTCOME_META = {
+  FEASIBLE: ["Feasible", "#4ade80"], DONE: ["Done", "#4ade80"], INFEASIBLE: ["Infeasible", "#fbbf24"],
+  RUNNING: ["Đang chạy", "#60a5fa"], GRADER_FAIL: ["Grader lỗi", "#a78bfa"],
+  PARSE_ERR: ["Lỗi parse", "#f87171"], NO_SUBMISSION: ["Không nộp", "#fb923c"], ERROR: ["Lỗi", "#f87171"],
+  CANCELLED: ["Đã hủy", "#94a3b8"], STOPPED: ["Dừng", "#94a3b8"],
+};
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const fmtTok = (n) => n == null ? "-" : n >= 1e6 ? (n / 1e6).toFixed(2) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n);
 const fmtUsd = (u, src) => u == null ? "-" : "$" + u.toFixed(2) + (src === "live" ? "*" : "");
@@ -248,21 +348,90 @@ function modelColorMap(trials) {
   return map;
 }
 
+/* ---------- tabs ---------- */
+function setView(v) {
+  STATE.view = v; saveState();
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === v));
+  document.querySelectorAll(".view").forEach((s) => s.classList.toggle("active", s.dataset.view === v));
+}
+document.querySelectorAll(".tab").forEach((t) => { t.onclick = () => setView(t.dataset.view); });
+
+function renderTabBadges() {
+  const running = DATA.trials.filter((r) => r.outcome === "RUNNING").length;
+  document.getElementById("liveCnt").textContent = running;
+  document.getElementById("liveDot").style.display = running ? "" : "none";
+  document.getElementById("trialCnt").textContent = DATA.trials.length;
+}
+
+/* ---------- KPIs ---------- */
 function renderKPIs() {
   const tot = DATA.summary.totals;
   document.getElementById("subtitle").textContent =
-    `${DATA.runs_dir} · updated ${DATA.generated_at} · * live estimate · ~ paired live proxies started together`;
+    `${DATA.runs_dir} · cập nhật ${DATA.generated_at} · * = ước tính live`;
+  const measured = DATA.trials.filter((t) => t.measured && t.score != null);
+  const meanScore = measured.length ? (measured.reduce((a, t) => a + t.score, 0) / measured.length) : null;
   const pills = [
-    [tot.runs, "harness runs"],
-    [tot.trials, "trials (regrades merged)"],
-    [tot.running, "running"],
-    [tot.measured, "measured"],
-    [tot.grader_fail, "grader-fail (unmeasured)"],
-    ["$" + tot.total_usd.toFixed(2), "total spend"],
+    [meanScore != null ? meanScore.toFixed(3) : "-", "điểm TB (đã đo)", "#6ee7c8"],
+    [tot.runs, "run harness", "#8b9cf9"],
+    [tot.trials, "trials", "#8b9cf9"],
+    [tot.running, "đang chạy", "#60a5fa"],
+    [tot.measured, "đã đo", "#4ade80"],
+    [tot.grader_fail, "grader lỗi", "#a78bfa"],
+    ["$" + tot.total_usd.toFixed(2), "tổng chi phí", "#fbbf24"],
   ];
-  document.getElementById("kpis").innerHTML = pills.map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+  document.getElementById("kpis").innerHTML = pills.map(([v, l, c]) =>
+    `<div class="kpi" style="--kc:${c}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
 }
 
+/* ---------- overview charts ---------- */
+function renderDonut() {
+  const el = document.getElementById("chartDonut");
+  const counts = {};
+  DATA.trials.forEach((t) => { counts[t.outcome] = (counts[t.outcome] || 0) + 1; });
+  const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const total = DATA.trials.length;
+  if (!total) { el.innerHTML = `<div class="empty">Chưa có trial</div>`; return; }
+  const R = 52, C = 2 * Math.PI * R;
+  let off = 0, segs = "";
+  for (const [k, n] of entries) {
+    const frac = n / total;
+    const col = (OUTCOME_META[k] || [k, "#94a3b8"])[1];
+    segs += `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${col}" stroke-width="16"
+      stroke-dasharray="${(frac * C).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off * C).toFixed(2)}"
+      transform="rotate(-90 70 70)"/>`;
+    off += frac;
+  }
+  const leg = entries.map(([k, n]) => {
+    const [label, col] = OUTCOME_META[k] || [k, "#94a3b8"];
+    return `<span class="leg-item"><span class="leg-dot" style="background:${col}"></span>${esc(label)}<b>${n}</b></span>`;
+  }).join("");
+  el.innerHTML = `<div class="donut-wrap">
+    <svg viewBox="0 0 140 140" style="width:130px;height:130px;flex:none">${segs}
+      <text x="70" y="66" text-anchor="middle" font-size="22" font-weight="700" fill="#e7eaf2">${total}</text>
+      <text x="70" y="84" text-anchor="middle" font-size="10" fill="#98a2b8">trials</text></svg>
+    <div class="donut-leg">${leg}</div></div>`;
+}
+
+function renderTaskBars() {
+  const el = document.getElementById("chartTasks");
+  const best = new Map();
+  for (const t of DATA.trials) {
+    if (!t.measured || t.score == null) continue;
+    const cur = best.get(t.task);
+    if (!cur || t.score > cur.score) best.set(t.task, t);
+  }
+  if (!best.size) { el.innerHTML = `<div class="empty">Chưa có trial nào được đo điểm</div>`; return; }
+  const rows = [...best.values()].sort((a, b) => b.score - a.score);
+  el.innerHTML = `<div class="hbars">` + rows.map((t) => {
+    const pct = Math.max(1.5, Math.min(100, t.score * 100));
+    return `<div class="hbar" title="${esc(`${t.task} · ${t.run_label} · ${t.model} · ${fmtUsd(t.usd, t.source)}`)}">
+      <a class="nm tlink" href="/trial?t=${encodeURIComponent(t.rel)}">${esc(shortTask(t.task))}</a>
+      <span class="tr"><i style="width:${pct}%"></i></span>
+      <span class="vl">${t.score.toFixed(3)}</span></div>`;
+  }).join("") + `</div>`;
+}
+
+/* ---------- matrix ---------- */
 function pairedDelta(row, base, tasks) {
   const shared = tasks.filter((t) => row.cells[t]?.measured && base.cells[t]?.measured);
   if (!shared.length) return null;
@@ -281,8 +450,8 @@ function renderMatrix() {
   const baseRow = matrix.find((m) => m.key === baseKey) || null;
   document.getElementById("clearBase").style.display = baseRow ? "" : "none";
   document.getElementById("matrixHint").textContent = baseRow
-    ? `Baseline: ${baseRow.run_label} (${baseRow.model}) · Δ columns compare strictly on shared measured tasks.`
-    : "Select any row as Baseline to compute paired Δ strictly on shared measured tasks. Click any cell for diagnostics & 3D deliverables.";
+    ? `Mốc: ${baseRow.run_label} (${baseRow.model}) · Cột Δ so trên đúng các task cùng đo.`
+    : "Chọn một dòng làm mốc (Base) để so Δ trên đúng các task cùng đo. Bấm ô bất kỳ để xem chẩn đoán chi tiết.";
 
   const sortCol = STATE.mSortCol || "started";
   const sortDir = STATE.mSortDir || -1;
@@ -299,17 +468,17 @@ function renderMatrix() {
     return `<th class="sort ${cls}" data-mcol="${col}">${label}${arrow}</th>`;
   };
 
-  let head = `<thead><tr><th class="c" title="Set as baseline">Base</th>`
+  let head = `<thead><tr><th class="c" title="Đặt làm mốc so sánh">Base</th>`
     + thSort("started", "Harness / Run")
-    + thSort("model", "Model & Config")
+    + thSort("model", "Model & Cấu hình")
     + tasks.map((t) => `<th class="n" title="${esc(t)}">${esc(shortTask(t))}</th>`).join("")
-    + thSort("mean_score", "Mean (Cov)", "n")
-    + (baseRow ? `<th class="n" title="Paired delta vs baseline on shared measured tasks">Δ vs Base</th>` : "")
+    + thSort("mean_score", "Điểm TB (phủ)", "n")
+    + (baseRow ? `<th class="n" title="Δ ghép cặp so với mốc trên các task cùng đo">Δ vs mốc</th>` : "")
     + thSort("n_feasible", "Feas", "c")
-    + thSort("total_usd", "Cost", "n")
-    + thSort("tok_per_s", "Speed", "n")
+    + thSort("total_usd", "Chi phí", "n")
+    + thSort("tok_per_s", "Tốc độ", "n")
     + thSort("cache_pct", "Cache%", "n")
-    + thSort("tool_fail_pct", "Tool Fail", "n")
+    + thSort("tool_fail_pct", "Tool lỗi", "n")
     + `</tr></thead>`;
 
   const rowsHtml = sorted.map((m) => {
@@ -334,25 +503,27 @@ function renderMatrix() {
         c.score != null ? `score=${c.score.toFixed(4)}` : "",
         c.outcome_detail || "",
         c.mean_p != null ? `p=${fmtNum(c.mean_p)} h=${fmtNum(c.mean_h)} O_raw=${fmtNum(c.o_raw)}` : "",
-        c.usd != null ? `$${c.usd.toFixed(2)} · ${Math.round(c.elapsed_min)} min` : `${Math.round(c.elapsed_min)} min`,
-        c.attempts > 1 ? `${c.attempts} attempts` : "",
+        c.usd != null ? `$${c.usd.toFixed(2)} · ${Math.round(c.elapsed_min)} phút` : `${Math.round(c.elapsed_min)} phút`,
+        c.attempts > 1 ? `${c.attempts} lần thử` : "",
       ].filter(Boolean).join(" | ");
+      const bar = c.measured && c.score != null
+        ? `<span class="sbar"><i style="width:${Math.max(2, Math.min(100, c.score * 100))}%"></i></span>` : "";
       return `<td class="n"><a class="mcell mc-${c.outcome}" href="/trial?t=${encodeURIComponent(c.rel)}" title="${esc(title)}">`
-           + `<b>${esc(main)}</b>${sub ? `<span class="micro">${esc(sub)}</span>` : ""}</a></td>`;
+           + `<b>${esc(main)}</b>${sub ? `<span class="micro">${esc(sub)}</span>` : ""}${bar}</a></td>`;
     }).join("");
 
     let deltaHtml = "";
     if (baseRow) {
-      if (isBase) deltaHtml = `<td class="n"><span class="pill">BASE</span></td>`;
+      if (isBase) deltaHtml = `<td class="n"><span class="pill">MỐC</span></td>`;
       else {
         const d = pairedDelta(m, baseRow, tasks);
-        if (!d) deltaHtml = `<td class="n" style="color:var(--subtle)">no overlap</td>`;
+        if (!d) deltaHtml = `<td class="n" style="color:var(--subtle)">không trùng task</td>`;
         else {
           const sCls = d.dScore > 1e-4 ? "pos" : d.dScore < -1e-4 ? "neg" : "";
           const sSign = d.dScore >= 0 ? "+" : "";
           const uSign = d.dUsd >= 0 ? "+" : "";
           deltaHtml = `<td class="n"><span class="${sCls}">${sSign}${d.dScore.toFixed(3)}</span>`
-                    + `<span class="micro">${d.n} shared · ${uSign}$${d.dUsd.toFixed(2)}</span></td>`;
+                    + `<span class="micro">${d.n} task chung · ${uSign}$${d.dUsd.toFixed(2)}</span></td>`;
         }
       }
     }
@@ -369,7 +540,7 @@ function renderMatrix() {
       + `<td class="n">${meanStr}<span class="micro">${esc(covStr)}</span></td>`
       + deltaHtml
       + `<td class="c">${m.n_measured ? `${m.n_feasible}/${m.n_measured}` : "-"}</td>`
-      + `<td class="n">${m.total_usd != null ? "$" + m.total_usd.toFixed(2) : "-"}<span class="micro">${Math.round(m.mean_elapsed_min)}m avg</span></td>`
+      + `<td class="n">${m.total_usd != null ? "$" + m.total_usd.toFixed(2) : "-"}<span class="micro">TB ${Math.round(m.mean_elapsed_min)} phút</span></td>`
       + `<td class="n">${m.tok_per_s != null ? Math.round(m.tok_per_s) + " tok/s" : "-"}</td>`
       + `<td class="n">${m.cache_pct != null ? m.cache_pct.toFixed(0) + "%" : "-"}</td>`
       + `<td class="n">${m.tool_fail_pct != null ? m.tool_fail_pct.toFixed(1) + "%" : "-"}</td>`
@@ -377,7 +548,7 @@ function renderMatrix() {
   }).join("");
 
   const tbl = document.getElementById("matrixTable");
-  tbl.innerHTML = head + `<tbody>${rowsHtml || `<tr><td colspan="12" class="empty">No runs yet</td></tr>`}</tbody>`;
+  tbl.innerHTML = head + `<tbody>${rowsHtml || `<tr><td colspan="12" class="empty">Chưa có run nào</td></tr>`}</tbody>`;
   tbl.querySelectorAll("input[name='baseRow']").forEach((el) => {
     el.onchange = () => { STATE.baseKey = el.value; saveState(); renderMatrix(); };
   });
@@ -391,10 +562,8 @@ function renderMatrix() {
   });
 }
 
+/* ---------- pareto ---------- */
 function renderPareto() {
-  const show = STATE.showPareto !== false;
-  document.getElementById("paretoCard").style.display = show ? "" : "none";
-  if (!show) return;
   const pts = DATA.trials.filter((t) => t.measured && t.score != null);
   const cmap = modelColorMap(DATA.trials);
   document.getElementById("paretoLegend").innerHTML = [...cmap.entries()]
@@ -403,7 +572,7 @@ function renderPareto() {
   function drawScatter(elId, xKey, xLabel, xFmt) {
     const el = document.getElementById(elId);
     const valid = pts.filter((p) => p[xKey] != null);
-    if (!valid.length) { el.innerHTML = `<div class="empty">No measured trials yet</div>`; return; }
+    if (!valid.length) { el.innerHTML = `<div class="empty">Chưa có trial được đo</div>`; return; }
     const W = 520, H = 200, pad = { l: 44, r: 16, t: 14, b: 30 };
     const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
     const xMax = Math.max(...valid.map((p) => p[xKey]), 1) * 1.1;
@@ -422,23 +591,23 @@ function renderPareto() {
     let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">`;
     for (let i = 0; i <= 4; i++) {
       const yv = (yMax * i) / 4, yy = sy(yv);
-      svg += `<line x1="${pad.l}" y1="${yy}" x2="${W - pad.r}" y2="${yy}" stroke="#f0f1f3"/>`
-           + `<text x="${pad.l - 6}" y="${yy + 3}" text-anchor="end" font-size="10" fill="#6b7280">${yv.toFixed(2)}</text>`;
+      svg += `<line x1="${pad.l}" y1="${yy}" x2="${W - pad.r}" y2="${yy}" stroke="rgba(255,255,255,.05)"/>`
+           + `<text x="${pad.l - 6}" y="${yy + 3}" text-anchor="end" font-size="10" fill="#98a2b8">${yv.toFixed(2)}</text>`;
       const xv = (xMax * i) / 4, xx = sx(xv);
-      svg += `<line x1="${xx}" y1="${pad.t}" x2="${xx}" y2="${H - pad.b}" stroke="#f5f6f8"/>`
-           + `<text x="${xx}" y="${H - pad.b + 14}" text-anchor="middle" font-size="10" fill="#6b7280">${xFmt(xv)}</text>`;
+      svg += `<line x1="${xx}" y1="${pad.t}" x2="${xx}" y2="${H - pad.b}" stroke="rgba(255,255,255,.04)"/>`
+           + `<text x="${xx}" y="${H - pad.b + 14}" text-anchor="middle" font-size="10" fill="#98a2b8">${xFmt(xv)}</text>`;
     }
-    svg += `<line x1="${pad.l}" y1="${H - pad.b}" x2="${W - pad.r}" y2="${H - pad.b}" stroke="#d1d5db"/>`;
-    svg += `<line x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${H - pad.b}" stroke="#d1d5db"/>`;
-    svg += `<text x="${W / 2}" y="${H - 3}" text-anchor="middle" font-size="10.5" fill="#6b7280">${xLabel}</text>`;
+    svg += `<line x1="${pad.l}" y1="${H - pad.b}" x2="${W - pad.r}" y2="${H - pad.b}" stroke="#2f3850"/>`;
+    svg += `<line x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${H - pad.b}" stroke="#2f3850"/>`;
+    svg += `<text x="${W / 2}" y="${H - 3}" text-anchor="middle" font-size="10.5" fill="#98a2b8">${xLabel}</text>`;
     if (frontier.length > 1) {
       const d = frontier.map((p, i) => `${i ? "L" : "M"}${sx(p[xKey]).toFixed(1)},${sy(p.score).toFixed(1)}`).join(" ");
-      svg += `<path d="${d}" fill="none" stroke="#10b981" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+      svg += `<path d="${d}" fill="none" stroke="#6ee7c8" stroke-width="1.5" stroke-dasharray="4 3"/>`;
     }
     valid.forEach((p, idx) => {
       const cx = sx(p[xKey]).toFixed(1), cy = sy(p.score).toFixed(1);
-      const col = cmap.get(p.model) || "#2563eb";
-      svg += `<circle cx="${cx}" cy="${cy}" r="5.5" fill="${col}" fill-opacity="0.85" stroke="#fff" stroke-width="1.5" style="cursor:pointer" data-pidx="${idx}"/>`;
+      const col = cmap.get(p.model) || "#8b9cf9";
+      svg += `<circle cx="${cx}" cy="${cy}" r="5.5" fill="${col}" fill-opacity="0.9" stroke="#0e1117" stroke-width="1.5" style="cursor:pointer" data-pidx="${idx}"/>`;
     });
     svg += `</svg>`;
     el.innerHTML = svg;
@@ -448,9 +617,9 @@ function renderPareto() {
       c.onmouseenter = (ev) => {
         const v = p.verifier || {};
         tip.innerHTML = `<b>${esc(p.task)}</b><br>${esc(p.run_label)} · ${esc(p.model)}<br>`
-          + `Score: <b>${p.score.toFixed(3)}</b> (${esc(p.outcome)})<br>`
+          + `Điểm: <b>${p.score.toFixed(3)}</b> (${esc(p.outcome)})<br>`
           + `p/h/O: ${fmtNum(v.mean_p)} / ${fmtNum(v.mean_h)} / ${fmtNum(v.o_raw)}<br>`
-          + `Cost: ${fmtUsd(p.usd)} · Time: ${Math.round(p.elapsed_min)} min`;
+          + `Chi phí: ${fmtUsd(p.usd)} · Thời gian: ${Math.round(p.elapsed_min)} phút`;
         tip.style.display = "block";
       };
       c.onmousemove = (ev) => { tip.style.left = (ev.clientX + 12) + "px"; tip.style.top = (ev.clientY + 12) + "px"; };
@@ -458,10 +627,11 @@ function renderPareto() {
       c.onclick = () => { location.href = `/trial?t=${encodeURIComponent(p.rel)}`; };
     });
   }
-  drawScatter("chartCost", "usd", "Cost (USD)", (x) => "$" + x.toFixed(x < 2 ? 1 : 0));
-  drawScatter("chartTime", "elapsed_min", "Elapsed (min)", (x) => Math.round(x) + "m");
+  drawScatter("chartCost", "usd", "Chi phí (USD)", (x) => "$" + x.toFixed(x < 2 ? 1 : 0));
+  drawScatter("chartTime", "elapsed_min", "Thời gian (phút)", (x) => Math.round(x) + "m");
 }
 
+/* ---------- trials ---------- */
 function populateFilters() {
   const fill = (id, vals, cur) => {
     const sel = document.getElementById(id);
@@ -495,7 +665,7 @@ function renderTrials() {
     return true;
   });
 
-  document.getElementById("trialCountHint").textContent = `(${filtered.length} of ${DATA.trials.length})`;
+  document.getElementById("trialCountHint").textContent = `(${filtered.length} / ${DATA.trials.length})`;
 
   const sCol = STATE.tSortCol || "started";
   const sDir = STATE.tSortDir || -1;
@@ -512,43 +682,58 @@ function renderTrials() {
     return (typeof av === "string" ? av.localeCompare(bv) : av - bv) * sDir;
   });
 
+  // pagination: slice after filter + sort
+  const pageSize = STATE.pageSize != null ? STATE.pageSize : 25;
+  const nPages = pageSize ? Math.max(1, Math.ceil(filtered.length / pageSize)) : 1;
+  const page = Math.min(Math.max(1, STATE.tPage || 1), nPages);
+  STATE.tPage = page;
+  const pageRows = pageSize ? filtered.slice((page - 1) * pageSize, page * pageSize) : filtered;
+  const from = filtered.length ? (pageSize ? (page - 1) * pageSize + 1 : 1) : 0;
+  const to = pageSize ? Math.min(page * pageSize, filtered.length) : filtered.length;
+  document.getElementById("pageInfo").textContent = filtered.length
+    ? `Hiển thị ${from}–${to} / ${filtered.length} trial` : "Không có trial";
+  document.getElementById("pageNum").textContent = `Trang ${page}/${nPages}`;
+  document.getElementById("pageSize").value = String(pageSize);
+  document.getElementById("pgPrev").disabled = page <= 1;
+  document.getElementById("pgNext").disabled = page >= nPages;
+
   const thS = (col, label, cls = "", tip = "") => {
     const arr = sCol === col ? (sDir > 0 ? " ▲" : " ▼") : "";
     return `<th class="sort ${cls}" data-tcol="${col}" title="${esc(tip)}">${label}${arr}</th>`;
   };
 
   const head = `<thead><tr>`
-    + thS("started", "Started")
+    + thS("started", "Bắt đầu")
     + thS("run_label", "Harness")
     + thS("task", "Task")
     + thS("model", "Model")
-    + thS("outcome", "Outcome")
-    + thS("score", "Score", "n")
-    + thS("mean_p", "p / h / O", "n", "PLE decomposition: mean_p / mean_h / O_raw (+ register recall if present)")
-    + thS("tool_fail_pct", "Harness Funnel", "", "Verify Pass/Fail · Snapshots · Rescue · Handovers · Exec fail %")
-    + thS("elapsed_min", "Elapsed", "n")
-    + thS("usd", "Cost", "n")
-    + thS("calls", "Calls", "n", "Egress model requests (+ retries / failed calls)")
-    + thS("tok_per_s", "Speed (p50/p95)", "n", "Output tok/s on succeeded calls · median / p95 seconds per call")
+    + thS("outcome", "Kết quả")
+    + thS("score", "Điểm", "n")
+    + thS("mean_p", "p / h / O", "n", "Phân rã điểm PLE: mean_p / mean_h / O_raw (+ register recall nếu có)")
+    + thS("tool_fail_pct", "Phễu harness", "", "Verify Pass/Fail · Snapshot · Rescue · Handover · % lệnh lỗi")
+    + thS("elapsed_min", "Thời gian", "n")
+    + thS("usd", "Chi phí", "n")
+    + thS("calls", "Calls", "n", "Số request model qua egress (+ retry / call lỗi)")
+    + thS("tok_per_s", "Tốc độ (p50/p95)", "n", "Tok/s output trên call thành công · median / p95 giây mỗi call")
     + thS("tin", "In (Cache%)", "n")
     + thS("tout", "Out", "n")
-    + thS("avg_ctx_tok", "Ctx/call", "n", "Average input prompt tokens per call")
+    + thS("avg_ctx_tok", "Ctx/call", "n", "Số token prompt trung bình mỗi call")
     + `</tr></thead>`;
 
-  const body = filtered.map((r) => {
+  const body = pageRows.map((r) => {
     const v = r.verifier || {}, f = r.funnel || {};
     const rCls = r.outcome === "RUNNING" ? "row-run"
                : ["PARSE_ERR", "NO_SUBMISSION", "ERROR"].includes(r.outcome) ? "row-err" : "";
 
     const attBadge = r.attempt && r.attempt !== "attempt1" ? `<span class="pill">${esc(r.attempt)}</span>` : "";
-    const rgBadge = r.regrade_count ? `<span class="pill" title="${esc(r.regrade_count + ' regrade attempt(s) merged')}">↻${r.regrade_count}</span>` : "";
+    const rgBadge = r.regrade_count ? `<span class="pill" title="${esc(r.regrade_count + ' lần regrade đã gộp')}">↻${r.regrade_count}</span>` : "";
 
     // p / h / O cell
     let pho = "-";
     let phoSub = "";
     if (v.mean_p != null || v.o_raw != null) {
       pho = `${fmtNum(v.mean_p)} / ${fmtNum(v.mean_h)} / ${fmtNum(v.o_raw)}`;
-      if (v.partial) pho = `<span style="color:var(--muted)" title="Partial metrics from grade.failed.json">~${pho}</span>`;
+      if (v.partial) pho = `<span style="color:var(--muted)" title="Chỉ số một phần từ grade.failed.json">~${pho}</span>`;
     }
     if (v.reg_recall_hard != null) {
       phoSub = `reg ${Math.round(v.reg_recall_hard * 100)}%` + (v.reg_precision != null ? ` · pr ${Math.round(v.reg_precision * 100)}%` : "");
@@ -570,26 +755,26 @@ function renderTrials() {
     if (f.snapshots) fPills.push(`<span class="pill pill-ok">S:${f.snapshots}</span>`);
     if (f.restores) fPills.push(`<span class="pill pill-warn">RST:${f.restores}</span>`);
     if (f.rescue) fPills.push(`<span class="pill pill-warn">RESC</span>`);
-    for (const code of f.symptoms || []) fPills.push(`<span class="pill pill-err" title="harness SYMPTOM line in the agent log">${code}</span>`);
+    for (const code of f.symptoms || []) fPills.push(`<span class="pill pill-err" title="dòng SYMPTOM của harness trong log agent">${code}</span>`);
     if (f.handovers) fPills.push(`<span class="pill">HO:${f.handovers}</span>`);
-    if (f.orient_notes === false) fPills.push(`<span class="pill pill-err" title="notes.md was never written during orient">no-notes</span>`);
+    if (f.orient_notes === false) fPills.push(`<span class="pill pill-err" title="notes.md không được ghi trong orient">no-notes</span>`);
     if (f.tool_fail_pct != null) {
       const tfCls = f.tool_fail_pct >= 20 ? "pill-err" : f.tool_fail_pct >= 10 ? "pill-warn" : "";
-      fPills.push(`<span class="pill ${tfCls}" title="${f.exec_fail}/${f.exec_total} shell commands exited non-zero">TF:${f.tool_fail_pct.toFixed(0)}%</span>`);
+      fPills.push(`<span class="pill ${tfCls}" title="${f.exec_fail}/${f.exec_total} lệnh shell thoát khác 0">TF:${f.tool_fail_pct.toFixed(0)}%</span>`);
     }
     const funnelHtml = (fPills.join("") || `<span style="color:var(--subtle)">-</span>`)
       + (r.phase ? `<span class="micro">${esc(r.phase)}</span>` : "");
 
     const errCalls = Math.max(r.fail_calls || 0, r.retries || 0);
     const callsHtml = r.calls == null ? "-"
-      : `${r.calls}${esc(r.calls_note)}` + (errCalls ? `<span class="micro" style="color:#dc2626">${errCalls} retry/err</span>` : "");
+      : `${r.calls}${esc(r.calls_note)}` + (errCalls ? `<span class="micro" style="color:var(--err-fg)">${errCalls} retry/lỗi</span>` : "");
 
     let spdHtml = "-";
     if (r.p50_sec != null) {
       const tps = r.tok_per_s != null ? `${Math.round(r.tok_per_s)} tok/s` : "";
       spdHtml = `${tps ? `<b>${tps}</b>` : ""}<span class="micro">${Math.round(r.p50_sec)}s / p95 ${Math.round(r.p95_sec)}s</span>`;
     }
-    const spdTip = r.max_sec != null ? `max ${r.max_sec.toFixed(0)}s/call · model time ${r.model_time_min} min` : "";
+    const spdTip = r.max_sec != null ? `tối đa ${r.max_sec.toFixed(0)}s/call · thời gian model ${r.model_time_min} phút` : "";
 
     const inHtml = r.tin == null ? "-" : `${fmtTok(r.tin)}<span class="micro">${r.cache_pct != null ? r.cache_pct.toFixed(0) + "% cache" : ""}</span>`;
     const outHtml = r.tout == null ? "-" : `${fmtTok(r.tout)}<span class="micro">${r.avg_out_tok != null ? fmtTok(r.avg_out_tok) + "/call" : ""}</span>`;
@@ -604,7 +789,7 @@ function renderTrials() {
       + `<td class="n"><b>${r.score != null ? r.score.toFixed(3) : "-"}</b></td>`
       + `<td class="n" title="${esc(phoTip)}">${pho}${phoSub ? `<span class="micro">${esc(phoSub)}</span>` : ""}</td>`
       + `<td>${funnelHtml}</td>`
-      + `<td class="n" title="${r.model_time_min != null ? 'Model wait: ' + r.model_time_min + ' min' : ''}">${Math.round(r.elapsed_min)}m</td>`
+      + `<td class="n" title="${r.model_time_min != null ? 'Chờ model: ' + r.model_time_min + ' phút' : ''}">${Math.round(r.elapsed_min)}m</td>`
       + `<td class="n">${fmtUsd(r.usd, r.source)}${r.is_local ? `<span class="micro">local</span>` : ""}</td>`
       + `<td class="n">${callsHtml}</td>`
       + `<td class="n" title="${esc(spdTip)}">${spdHtml}</td>`
@@ -615,7 +800,7 @@ function renderTrials() {
   }).join("");
 
   const tbl = document.getElementById("trialTable");
-  tbl.innerHTML = head + `<tbody>${body || `<tr><td colspan="15" class="empty">No matching trials</td></tr>`}</tbody>`;
+  tbl.innerHTML = head + `<tbody>${body || `<tr><td colspan="15" class="empty">Không có trial nào khớp bộ lọc</td></tr>`}</tbody>`;
   tbl.querySelectorAll("th[data-tcol]").forEach((th) => {
     th.onclick = () => {
       const c = th.dataset.tcol;
@@ -626,6 +811,7 @@ function renderTrials() {
   });
 }
 
+/* ---------- live ---------- */
 // a harness log line that repeats a tool call: the exec/read/write events already show it
 const TOOL_ECHO = /^[\w.-]+ \{/;
 const MILE = /^(phase |reasoning effort|model refused images|round \d+:|final check|step ends|restored best|snapshot:|rescue:|deliverables missing|handover|checkpoint:|done:|symptoms:|stopped early)/;
@@ -642,7 +828,7 @@ function liveClock(sec) {
 function clipLines(text, n) {
   const lines = String(text).replace(/\s+$/, "").split("\n");
   const head = lines.slice(0, n).map((l) => (l.length > 240 ? l.slice(0, 240) + "…" : l));
-  return head.join("\n") + (lines.length > n ? `\n… ${lines.length - n} more lines` : "");
+  return head.join("\n") + (lines.length > n ? `\n… còn ${lines.length - n} dòng` : "");
 }
 
 // a trace event (pleh/loop/events.py) riding in the log: only what the plain log lines do not already show
@@ -656,10 +842,10 @@ function traceEventLine(json, elapsed) {
       + ((ev.tools || []).length ? ` -> ${ev.tools.join(", ")}` : "") + (ev.text ? ": " + clipLines(ev.text, 6) : "");
   } else if (ev.event === "call_failed") {
     kind = "note k-bad";
-    text = `model call failed after ${ev.seconds}s: ${ev.error || ""}`;
+    text = `model call lỗi sau ${ev.seconds}s: ${ev.error || ""}`;
   } else if (ev.event === "audit_start") {
     kind = "mile";
-    text = `audit covers ${(ev.hard_ids || []).length} HARD ids, ${Object.keys(ev.deliverables || {}).length} deliverables`;
+    text = `audit phủ ${(ev.hard_ids || []).length} HARD id, ${Object.keys(ev.deliverables || {}).length} deliverable`;
   } else {
     return "";
   }
@@ -682,11 +868,11 @@ function liveEventLine(e) {
   } else if (e.event === "exec_end") {
     const ok = e.exit_code === 0 && !e.timed_out;
     kind = ok ? "out" : "out k-bad";
-    text = (ok ? "" : `exit ${e.exit_code ?? "?"}${e.timed_out ? " (timed out)" : ""}\n`) + clipLines(e.output || e.error || "", 14);
+    text = (ok ? "" : `exit ${e.exit_code ?? "?"}${e.timed_out ? " (hết giờ)" : ""}\n`) + clipLines(e.output || e.error || "", 14);
     if (!text.trim()) return "";
   } else if (e.event === "read_end" || e.event === "write_end") {
     kind = e.error && e.event === "write_end" ? "file k-bad" : "file";  // the harness reads optional files, such as a handover
-    text = `${e.event === "read_end" ? "read" : "wrote"} ${e.path || ""}${e.bytes != null ? ` (${fmtTok(e.bytes)}B)` : ""}${e.error ? " " + e.error : ""}`;
+    text = `${e.event === "read_end" ? "đọc" : "ghi"} ${e.path || ""}${e.bytes != null ? ` (${fmtTok(e.bytes)}B)` : ""}${e.error ? " " + e.error : ""}`;
   } else {
     return "";  // usage, read_start, write_start: the stats above hold the totals and the _end event the result
   }
@@ -735,7 +921,7 @@ function renderH2Method() {
 
 function renderLive() {
   const running = DATA.trials.filter((r) => r.outcome === "RUNNING" && r.live);
-  document.getElementById("liveCard").style.display = running.length ? "" : "none";
+  document.getElementById("liveEmpty").style.display = running.length ? "none" : "";
   const grid = document.getElementById("liveGrid");
   // a stream the reader scrolled up keeps its distance from the top; scrollTop is 0 at the bottom, negative above
   const tops = {};
@@ -745,12 +931,12 @@ function renderLive() {
   grid.innerHTML = running.map((r) => {
     const live = r.live || {}, ws = live.workspace || {}, events = live.events || [];
     const stats = [
-      [`${Math.round(r.elapsed_min)}m`, "elapsed"], [`${r.calls ?? "-"}`, "calls"], [fmtUsd(r.usd, r.source), "cost"],
-      [`${fmtTok(r.tin)} in`, `${r.cache_pct != null ? Math.round(r.cache_pct) + "% cached" : "input"}`],
+      [`${Math.round(r.elapsed_min)}m`, "đã chạy"], [`${r.calls ?? "-"}`, "calls"], [fmtUsd(r.usd, r.source), "chi phí"],
+      [`${fmtTok(r.tin)} in`, `${r.cache_pct != null ? Math.round(r.cache_pct) + "% cache" : "input"}`],
       [`${fmtTok(r.tout)} out`, "output"], [live.telemetry === "docker-fallback" ? "fallback" : live.telemetry === "opencode" ? "opencode" : "structured", "telemetry"],
     ].map(([v, l]) => `<span class="live-stat"><b>${esc(v)}</b> ${esc(l)}</span>`).join("");
     const stream = events.length ? events.map(liveEventLine).join("")
-      : `<div class="ln k-note">No structured event stream in this pre-telemetry container. Workspace fallback is shown at right; new runs stream tool starts, exits, reads, writes, phase logs, and usage here.</div>`;
+      : `<div class="ln k-note">Container này chưa có luồng sự kiện có cấu trúc. Danh sách file workspace ở bên phải; run mới sẽ stream lệnh, exit, đọc/ghi file, log phase và usage tại đây.</div>`;
     const files = fileGroup("Outputs", ws.output) + fileGroup("Harness", ws.harness) + fileGroup("Build", ws.build) + fileGroup("Verify", ws.verify);
     return `<div class="live-card"><div class="live-head"><b><a class="tlink" href="/trial?t=${encodeURIComponent(r.rel)}">${esc(r.task)}</a></b><span class="micro">${esc(r.run_label)} · ${esc(r.model)}</span></div>`
       + `<div class="live-stats">${stats}</div><div class="live-body${files ? " with-files" : ""}">`
@@ -764,8 +950,11 @@ function renderLive() {
 }
 
 function renderAll() {
+  renderTabBadges();
   renderKPIs();
   renderH2Method();
+  renderDonut();
+  renderTaskBars();
   renderLive();
   renderMatrix();
   renderPareto();
@@ -796,10 +985,6 @@ const syncTimer = () => {
 arEl.onchange = () => { STATE.autoRefresh = arEl.checked; saveState(); syncTimer(); };
 syncTimer();
 
-const spEl = document.getElementById("showPareto");
-spEl.checked = STATE.showPareto !== false;
-spEl.onchange = () => { STATE.showPareto = spEl.checked; saveState(); renderPareto(); };
-
 const lmEl = document.getElementById("liveMiles");
 lmEl.checked = !!STATE.liveMiles;
 lmEl.onchange = () => { STATE.liveMiles = lmEl.checked; saveState(); renderLive(); };
@@ -809,14 +994,23 @@ document.getElementById("clearBase").onclick = () => { STATE.baseKey = ""; saveS
 
 [["fModel", "change"], ["fTask", "change"], ["fRun", "change"], ["fOutcome", "change"], ["fSearch", "input"]].forEach(([id, ev]) => {
   document.getElementById(id).addEventListener(ev, (e) => {
-    STATE[id] = e.target.value; saveState(); renderTrials();
+    STATE[id] = e.target.value; STATE.tPage = 1; saveState(); renderTrials();
   });
 });
 document.getElementById("fReset").onclick = () => {
   ["fModel", "fTask", "fRun", "fOutcome", "fSearch"].forEach((k) => { STATE[k] = ""; });
+  STATE.tPage = 1;
   saveState(); populateFilters(); renderTrials();
 };
 
+document.getElementById("pageSize").onchange = (e) => {
+  STATE.pageSize = Number(e.target.value); STATE.tPage = 1; saveState(); renderTrials();
+};
+document.getElementById("pgPrev").onclick = () => { STATE.tPage = (STATE.tPage || 1) - 1; saveState(); renderTrials(); };
+document.getElementById("pgNext").onclick = () => { STATE.tPage = (STATE.tPage || 1) + 1; saveState(); renderTrials(); };
+
+// default view: Live when something runs, else Tổng quan
+setView(STATE.view || (DATA.summary.totals.running > 0 ? "live" : "overview"));
 renderAll();
 </script>
 </body>
