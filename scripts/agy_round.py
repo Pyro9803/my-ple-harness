@@ -122,7 +122,8 @@ def one(spec, a, stop):
   d = out / spec["id"] / "run"
   with open(out / f"{spec['id']}.solo.log", "w") as log:
     subprocess.run([sys.executable, str(HERE / "agy_solo.py"), "--model", a.model, "--image", image, "--workdir", workdir,
-                    "--instruction", str(task / "instruction.md"), "--minutes", str(minutes), "--out", str(d)],
+                    "--instruction", str(task / "instruction.md"), "--minutes", str(minutes), "--out", str(d),
+                    *(["--after-solve", str(a.after_solve.resolve() / spec["id"] / "run")] if a.after_solve else [])],
                    stdin=subprocess.DEVNULL, stdout=log, stderr=log)
   result = json.loads((d / "result.json").read_text()) if (d / "result.json").exists() else {}
   say(out, f"ran {spec['id']} quota {quota()}% {json.dumps(result)}")
@@ -159,6 +160,7 @@ def main():
   p.add_argument("--leave-out", nargs="*", default=[], help="tasks to pass over; the round's log names them")
   p.add_argument("--only", nargs="*", help="run these tasks in this order, as EXPERIMENTS.md named them before the run")
   p.add_argument("--grade", metavar="TASK", help="grade one finished task of the round --out again")
+  p.add_argument("--after-solve", type=pathlib.Path, metavar="ROUND", help="run only the check, on what the solve stages of this finished round left")
   p.add_argument("--prepare", action="store_true", help="print the order, download the tasks and build their images")
   a = p.parse_args()
   dev = yaml.safe_load((PLE / "eval" / "dev_set.yaml").read_text())

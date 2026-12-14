@@ -19,6 +19,7 @@ import base64
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -141,6 +142,21 @@ def output(box, workdir, command):
   return r.stdout.strip()[:12_000] if r.returncode == 0 else stages.NO_SCRIPT
 
 
+def restore(box, run):
+  """Puts the files an earlier run's solve stage left into the new box, as old as they were; returns that conversation's id."""
+  with open(os.path.join(run, "work_solve.tar.gz"), "rb") as f:
+    subprocess.run(["docker", "exec", "-i", box, "tar", "-xzpf", "-", "-C", "/"], stdin=f, check=True)
+  # clauses.py goes: without an audit the check never had it. The marker must be older than every restored file.
+  subprocess.run(["docker", "exec", box, "sh", "-c", f"rm -f {stages.BOX}/clauses.py && touch -d @$(($(stat -c %Y {stages.BOX}/start) - 1)) /.agy_start"],
+                 check=True)
+  return solve_conversation(os.path.join(run, "stream.jsonl"))
+
+
+def solve_conversation(stream):
+  with open(stream, encoding="utf-8", errors="replace") as f:
+    return next(json.loads(line)["conversation_id"] for line in f if '"init"' in line and json.loads(line).get("event") == "init")
+
+
 def save_work(box, path):
   with open(path, "wb") as f:
     f.write(subprocess.run(["docker", "exec", box, "bash", "-c",
@@ -155,9 +171,14 @@ def main():
   p.add_argument("--workdir", default="/workspace")
   p.add_argument("--minutes", type=int, default=120)
   p.add_argument("--stages", default="solve,audit,check", help="the next ones of stages.py also need enough time left")
+  p.add_argument("--after-solve", metavar="RUN", help="take the files and the conversation of this finished run's solve stage, and run only the check")
   a = p.parse_args()
   out, box = os.path.abspath(a.out), f"agy-solo-{uuid.uuid4().hex[:10]}"
   cwd = os.path.join(out, "empty")
+  os.makedirs(out)
+  if a.after_solve:  # agy reads the tools of a resumed conversation from the folder it began in: lend that folder this run's, then put its own back
+    cwd = os.path.join(os.path.abspath(a.after_solve), "empty")
+    os.rename(os.path.join(cwd, ".agents"), os.path.join(cwd, ".agents.first"))
   os.makedirs(os.path.join(cwd, ".agents"))
   with open(a.instruction, encoding="utf-8") as f:
     task = f.read()
@@ -173,10 +194,16 @@ def main():
   subprocess.run(["docker", "run", "-d", "--rm", "--network", "none", "--name", box, "--entrypoint", "sleep", a.image,
                   str(a.minutes * 60 + 1800)], check=True, stdout=subprocess.DEVNULL)
   subprocess.run(["docker", "exec", box, "touch", "/.agy_start"], check=True)
-  subprocess.run(["docker", "exec", box, "mkdir", "-p", stages.BOX], check=True)
-  for name, data in (*((n, open(os.path.join(ENTRY, n), "rb").read()) for n in stages.SCRIPTS), ("task.md", task.encode()), ("start", b"")):
-    subprocess.run(["docker", "exec", "-i", box, "sh", "-c", f"cat > {stages.BOX}/{name}"], input=data, check=True)
-  start, stream, done, error, code = time.time(), os.path.join(out, "stream.jsonl"), {}, None, None
+  talk, stage, wanted, before = None, "solve", a.stages.split(","), {}
+  if a.after_solve:
+    talk, stage, wanted, before = restore(box, a.after_solve), "check", ["check"], {"solve": 0}
+    save_work(box, os.path.join(out, "work_solve.tar.gz"))  # graded again: it must score what the first run's solve scored
+    shutil.copy(os.path.join(a.after_solve, "final_solve.md"), out)
+  else:
+    subprocess.run(["docker", "exec", box, "mkdir", "-p", stages.BOX], check=True)
+    for name, data in (*((n, open(os.path.join(ENTRY, n), "rb").read()) for n in stages.SCRIPTS), ("task.md", task.encode()), ("start", b"")):
+      subprocess.run(["docker", "exec", "-i", box, "sh", "-c", f"cat > {stages.BOX}/{name}"], input=data, check=True)
+  start, stream, done, error, code = time.time(), os.path.join(out, "stream.jsonl"), before, None, None
 
   def agy(text, *flags):
     left = a.minutes * 60 - (time.time() - start)
@@ -188,7 +215,6 @@ def main():
                             input=(json.dumps({"event": "user", "message": {"role": "user", "content": text}}) + "\n").encode(),
                             cwd=cwd, stdout=so, stderr=se, timeout=left + 300).returncode
     return code, *last_run(stream, offset)
-  talk, stage, wanted = None, "solve", a.stages.split(",")
   try:
     while stage in wanted:
       found = output(box, a.workdir, {"audit": stages.LIST, "check": stages.FINDINGS}[stage]) if done else ""
@@ -212,6 +238,9 @@ def main():
   finally:
     save_work(box, os.path.join(out, "work_last.tar.gz"))  # also what a stage cut short left
     subprocess.run(["docker", "rm", "-f", box], stdout=subprocess.DEVNULL)
+    if a.after_solve:
+      shutil.move(os.path.join(cwd, ".agents"), os.path.join(out, "agents_used"))
+      os.rename(os.path.join(cwd, ".agents.first"), os.path.join(cwd, ".agents"))
   result = {"model": a.model, "exit": code, "error": str(error)[:300] if error else None, "minutes": round((time.time() - start) / 60, 1),
             "stages_done_at_min": done, "foreign_tools": foreign_tools(stream)}
   with open(os.path.join(out, "result.json"), "w", encoding="utf-8") as f:

@@ -463,3 +463,18 @@ Corrections to the results above:
 - "No foreign tools" means none finished. Flush tried read_file four times and the hook denied all four.
 Not checked: whether heat repeats (n = 1), and the earlier bare-model scores.
 The clause type that moved heat is graded knowledge about a development task. It stays out of RULES, AUDIT, CHECK, docstrings and tests.
+
+### Round 5: the v5 check on the solves of round 4 (written and committed before the run, 2026-12-15 GMT+7, with the user's permission for one round of four tasks)
+
+Question: does the audit earn its place, or would the v5 flow (solve, then check in the same conversation) have gained the same?
+Arm: the files and the conversation each solve stage of round 4 left, then only the check. The CHECK text is the same in v5 and v6. selfcheck.py
+differs only in examples in comments and docstrings. clauses.py is removed from the box. Same model (Hydrogen medium), two at a time.
+`agy_solo.py --after-solve` restores files and conversation. Tried first with a toy task (two pairs of tiny model calls; the first pair showed that a
+resumed conversation uses the tool settings of its first folder, now handled). The four real restores were compared file by file without a model.
+Control: the restored solve is graded again and must give 0.3786, 0.2706, 0.1635 and 0.2861. If one differs, that task does not count.
+
+Decision rule, against the last stage of round 4 (heat 0.6908, seismic 0.2706, wind 0.2127, flush 0.2861, mean 0.3651):
+- The audit stays only if its mean is at least 0.03 above the mean of this round's check. Otherwise it is dropped, because it costs about 7 minutes a task more.
+- If heat reaches 0.60 or more here, the audit is dropped whatever the mean says: its one large gain was then not its own.
+Prediction (a guess): heat stays below 0.60, the mean lands between 0.28 and 0.32, and the audit stays.
+Limits: n = 1 per arm. Heat alone can decide it. One check of one solve says how often nothing. The tasks are not unseen.
