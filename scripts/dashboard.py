@@ -808,6 +808,228 @@ def match_live(rows, live):
       r["calls_note"] = "~"
 
 
+def h2_model_env(h2: Path, key: str) -> str:
+  try:
+    m = re.search(rf"^{re.escape(key)}=(\S+)", (h2 / ".env").read_text(), re.M)
+  except OSError:
+    return ""
+  return m.group(1) if m else ""
+
+
+def h2_context_index(h2: Path) -> list[dict]:
+  root = h2 / "runs" / "ple" / "adapt"
+  out = []
+  if not root.is_dir():
+    return out
+  for task_md in root.glob("*/*/context/*/task.md"):
+    try:
+      rel = task_md.relative_to(root)
+      namespace, task_dir, _, stage = rel.parts[:4]
+      text = task_md.read_text(errors="replace")
+    except (OSError, ValueError):
+      continue
+    out.append({"namespace": namespace, "task_dir": task_dir, "stage": stage, "text": text,
+                "path": task_md})
+  return out
+
+
+def _h2_stage_plan(namespace: str) -> list[dict]:
+  m = re.search(r"-(agg|seq)(\d+)$", namespace)
+  mode, k = (m.group(1), int(m.group(2))) if m else ("agg", 1)
+  stages = [{"key": "base1", "kind": "probe", "label": "base probe"}]
+  if mode == "agg":
+    for i in range(1, k + 1):
+      stages += [
+          {"key": f"inv{i}", "kind": "propose", "label": f"INV{i} propose"},
+          {"key": f"inv{i}", "kind": "probe", "label": f"INV{i} probe"},
+          {"key": f"dom{i}", "kind": "propose", "label": f"DOM{i} propose"},
+          {"key": f"dom{i}", "kind": "probe", "label": f"DOM{i} probe"},
+          {"key": f"agg{i}", "kind": "compose", "label": f"AGG{i} compose"},
+          {"key": f"agg{i}", "kind": "probe", "label": f"AGG{i} probe"},
+      ]
+  else:
+    for i in range(1, k + 1):
+      stages += [
+          {"key": f"inv{i}", "kind": "propose", "label": f"INV{i} propose"},
+          {"key": f"inv{i}", "kind": "probe", "label": f"INV{i} probe"},
+          {"key": f"dom{i}", "kind": "propose", "label": f"DOM{i} propose"},
+          {"key": f"dom{i}", "kind": "probe", "label": f"DOM{i} probe"},
+          {"key": f"c{i}", "kind": "compose", "label": f"C{i} compose"},
+          {"key": f"c{i}", "kind": "probe", "label": f"C{i} probe"},
+      ]
+  stages.append({"key": "selection", "kind": "select", "label": "select"})
+  return stages
+
+
+def _h2_rollout_state(h2: Path, namespace: str, task_id: str, label: str) -> dict:
+  run_id = f"{namespace}/{task_id}/{label}"
+  d = h2_trials.results_root(h2) / run_id.replace("/", "__")
+  exists = (d / h2_trials.SESSION).is_file() or (d / "rollout.json").is_file()
+  launch = h2_trials.read_json(d / "rollout.json")
+  complete = (d / ".adapt_complete").is_file()
+  up = bool(docker_out(["ps", "-q", "--filter", f"name=^{h2_trials.container(run_id)}$"]).strip()) if exists else False
+  status = "done" if complete else "running" if up else "stopped" if exists else "pending"
+  started = launch.get("started_at")
+  finished = launch.get("finished_at")
+  now = dt.datetime.now().timestamp()
+  elapsed = None
+  if isinstance(started, (int, float)):
+    elapsed = round(((finished if isinstance(finished, (int, float)) else now) - started) / 60, 1)
+  return {"status": status, "elapsed_min": elapsed, "exit_code": launch.get("exit_code"),
+          "artifacts": len(launch.get("artifacts_copied") or []), "run_id": run_id}
+
+
+def _h2_workspace_stats(workspace: Path) -> dict:
+  def size(path: Path) -> int:
+    try:
+      return path.stat().st_size
+    except OSError:
+      return 0
+
+  context = workspace / "context"
+  rollouts = list((context / "rollouts").glob("*")) if (context / "rollouts").is_dir() else []
+  harness_files = [p for p in (context / "harness").rglob("*") if p.is_file()] if (context / "harness").is_dir() else []
+  source_files = [p for p in (context / "source").rglob("*") if p.is_file()] if (context / "source").is_dir() else []
+  forbidden = []
+  if context.is_dir():
+    for p in context.rglob("*"):
+      if not p.is_file():
+        continue
+      rel = str(p.relative_to(context)).replace("\\", "/").lower()
+      if rel.startswith(("tests/", "reference/", "grader/", "verifier/")) or p.name == "metrics.json":
+        forbidden.append(rel)
+  return {
+      "mission_bytes": size(workspace / "MISSION.md"),
+      "rollout_bytes": sum(size(p) for p in rollouts if p.is_file()),
+      "harness_files": len(harness_files),
+      "source_files": len(source_files),
+      "answer_bytes": size(workspace / "output" / "answer.md"),
+      "forbidden": forbidden[:8],
+      "blind_ok": not forbidden,
+  }
+
+
+def h2_active_proposers(h2: Path, contexts: list[dict]) -> list[dict]:
+  names = docker_out(["ps", "--format", "{{.Names}}", "--filter", "name=h2-prop-"]).split()
+  out = []
+  for name in sorted(names):
+    raw = docker_out(["inspect", name])
+    try:
+      infos = json.loads(raw)
+      info = infos[0] if infos else {}
+    except (ValueError, IndexError, TypeError):
+      continue
+    workspace_src = ""
+    for mount in info.get("Mounts") or []:
+      if mount.get("Destination") == "/work":
+        workspace_src = mount.get("Source") or ""
+    workspace = Path(workspace_src) if workspace_src else None
+    if not workspace or not (workspace / "context" / "task.md").is_file():
+      continue
+    try:
+      task_text = (workspace / "context" / "task.md").read_text(errors="replace")
+    except OSError:
+      continue
+    mission = ""
+    try:
+      mission = (workspace / "MISSION.md").read_text(errors="replace")[:4000]
+    except OSError:
+      pass
+    if "YOUR DIMENSION: INVARIANT" in mission:
+      dimension = "inv"
+    elif "YOUR DIMENSION: DOMAIN" in mission:
+      dimension = "dom"
+    elif "You are composing THE final harness" in mission:
+      dimension = "agg"
+    else:
+      dimension = ""
+    candidates = [c for c in contexts if c["text"] == task_text]
+    preferred = [c for c in candidates
+                 if dimension and (c["stage"].startswith(dimension)
+                                   or (dimension == "agg" and c["stage"].startswith("c")))]
+    match = (preferred or candidates or [{}])[0]
+    stage = match.get("stage") or (dimension + "1" if dimension else "")
+    logs = docker_out(["logs", name], timeout=20)
+    sess = h2_trials.session_text(logs)
+    first = sess["start"] / 1000 if sess["start"] else workspace.stat().st_ctime
+    elapsed = round((dt.datetime.now().timestamp() - first) / 60, 1)
+    networks = sorted((info.get("NetworkSettings") or {}).get("Networks") or {})
+    stats = _h2_workspace_stats(workspace)
+    events = sess["live"]
+    latest = ""
+    for event in reversed(events):
+      latest = event.get("text") or event.get("command") or event.get("path") or ""
+      if latest:
+        break
+    out.append({
+        "container": name,
+        "namespace": match.get("namespace") or "",
+        "task_dir": match.get("task_dir") or "",
+        "stage": stage or "proposer",
+        "elapsed_min": elapsed,
+        "calls": sess["calls"],
+        "tin": sess["tin"], "tcache": sess["tcache"], "tout": sess["tout"],
+        "exec_total": sess["exec_total"], "exec_fail": sess["exec_fail"],
+        "events": events[-160:], "latest": h2_trials.clip(latest, 220),
+        "workspace": str(workspace), "stats": stats,
+        "isolated": networks == ["h2-ple-internal"],
+        "networks": networks,
+    })
+  return out
+
+
+def h2_method_state(h2: Path | None) -> dict:
+  if not h2:
+    return {"items": [], "active_proposers": 0}
+  adapt = h2 / "runs" / "ple" / "adapt"
+  contexts = h2_context_index(h2)
+  active = h2_active_proposers(h2, contexts)
+  keys = {(c["namespace"], c["task_dir"]) for c in contexts}
+  if adapt.is_dir():
+    for ns_dir in adapt.iterdir():
+      if not ns_dir.is_dir() or ns_dir.name.startswith("_"):
+        continue
+      for task_dir in ns_dir.iterdir():
+        if task_dir.is_dir():
+          keys.add((ns_dir.name, task_dir.name))
+  items = []
+  for namespace, task_dirname in sorted(keys):
+    task_path = adapt / namespace / task_dirname
+    task_id = task_dirname.replace("__", "/")
+    active_here = [p for p in active if p["namespace"] == namespace and p["task_dir"] == task_dirname]
+    summary = h2_trials.read_json(task_path / "summary.json")
+    stages = []
+    for spec in _h2_stage_plan(namespace):
+      key, kind = spec["key"], spec["kind"]
+      state = {"status": "pending"}
+      if kind == "probe":
+        state = _h2_rollout_state(h2, namespace, task_id, key)
+      elif kind in ("propose", "compose"):
+        act = next((p for p in active_here if p["stage"] == key), None)
+        done = (task_path / "harnesses" / key).is_dir()
+        state = {"status": "running" if act else "done" if done else "pending"}
+        if act:
+          state.update({"elapsed_min": act["elapsed_min"], "container": act["container"]})
+      elif kind == "select":
+        state = {"status": "done" if summary else "pending"}
+      stages.append({**spec, **state})
+    running = sum(1 for s in stages if s["status"] == "running")
+    done = sum(1 for s in stages if s["status"] == "done")
+    items.append({
+        "namespace": namespace,
+        "task": task_id,
+        "stages": stages,
+        "active_proposers": active_here,
+        "running": running,
+        "done": done,
+        "total": len(stages),
+        "solver_model": h2_model_env(h2, "HARNESS2_SOLVER_MODEL"),
+        "proposer_model": h2_model_env(h2, "HARNESS2_IMPROVER_MODEL"),
+    })
+  items.sort(key=lambda x: (x["running"] == 0, x["namespace"], x["task"]))
+  return {"items": items, "active_proposers": len(active)}
+
+
 def _solo_row(d: Path, s: dict, status, stopped_detail, note, graded: Path | None = None, **own):
   """The row of a trial without pleh, from its session `s`; `own` holds what only its source knows, `graded` is the
   folder with the checker's output when it is not the trial's."""
@@ -1243,6 +1465,7 @@ def page(runs: Path):
       "generated_at": dt.datetime.now().astimezone().strftime("%H:%M:%S"),
       "summary": build_matrix(rows),
       "trials": _strip_internal(rows),
+      "h2method": h2_method_state(H2),
   }
   return DASHBOARD_HTML.read_text().replace(
       "__DATA__", json.dumps(payload, default=str).replace("</", "<\\/"))
@@ -1300,6 +1523,9 @@ def main():
           ctype = "application/json"
         elif url.path == "/api/summary":
           data = json.dumps(build_matrix(scan(runs)), default=str).encode()
+          ctype = "application/json"
+        elif url.path == "/api/h2":
+          data = json.dumps(h2_method_state(H2), default=str).encode()
           ctype = "application/json"
         elif url.path == "/api/csv":
           data = to_csv(scan(runs)).encode("utf-8")

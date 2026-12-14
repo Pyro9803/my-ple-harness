@@ -85,7 +85,7 @@ def clip(text, limit=CLIP):
   return text if len(text) <= limit else text[:limit] + f"...[{len(text) - limit} chars cut]"
 
 
-def session(path: Path) -> dict:
+def session_text(text: str) -> dict:
   """Totals, step lengths, live-card events and trace events from one OpenCode stream."""
   start = last = None
   tin = tcache = tout = 0
@@ -93,10 +93,7 @@ def session(path: Path) -> dict:
   exec_total = exec_fail = 0
   step = {"t": None, "tools": [], "text": [], "asked": None}
   finished = None
-  try:
-    lines = path.read_text(errors="replace").splitlines()
-  except OSError:
-    lines = []
+  lines = text.splitlines()
   for line in lines:
     try:
       e = json.loads(line)
@@ -160,6 +157,14 @@ def session(path: Path) -> dict:
   return {"start": start, "last": last, "tin": tin, "tcache": tcache, "tout": tout, "step_secs": step_secs,
           "calls": sum(e["event"] == "call" for e in trace),
           "live": live[-400:], "trace": trace, "exec_total": exec_total, "exec_fail": exec_fail}
+
+
+def session(path: Path) -> dict:
+  try:
+    text = path.read_text(errors="replace")
+  except OSError:
+    text = ""
+  return session_text(text)
 
 
 def files(d: Path) -> list[Path]:
