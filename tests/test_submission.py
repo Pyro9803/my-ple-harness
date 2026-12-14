@@ -44,3 +44,14 @@ def test_guard_catches_local_settings_on_a_remote_or_metered_model():
   assert misplaced(local.replace("openai-compatible/qwen", "google-cloud/gemini-3.8-flash")) == [
       "STOP_ON_SYMPTOMS", "HANDOVER_TOKENS"]
   assert misplaced(local + '  MODEL_METERED: "1"\n') == ["STOP_ON_SYMPTOMS", "HANDOVER_TOKENS"]
+
+
+def test_dev_budget_goes_into_the_staged_copy_only():
+  import sys
+  sys.path.insert(0, os.path.join(ROOT, "scripts"))
+  from stage_env import with_env
+  with open(os.path.join(ROOT, "submission.yaml")) as f:
+    entry = f.read()
+  assert not {"COST_CAP_USD", "TIME_LIMIT_SEC"} & set(parse(entry)[1])
+  staged = with_env(with_env(entry, {"COST_CAP_USD": "9"}), {"COST_CAP_USD": "2", "TIME_LIMIT_SEC": "7200"})
+  assert parse(staged)[1] == {**parse(entry)[1], "COST_CAP_USD": "2", "TIME_LIMIT_SEC": "7200"}

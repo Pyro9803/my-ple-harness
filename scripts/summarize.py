@@ -15,7 +15,7 @@ try:
   meta = json.load(open(os.path.join(run, "run_meta.json")))
 except (OSError, ValueError):
   meta = {}
-local = free_run(r.get("model_base_url"), meta.get("env"))
+local = free_run(r.get("model_base_url"), meta.get("env"), r.get("model"))
 rows, total = [], 0.0
 
 

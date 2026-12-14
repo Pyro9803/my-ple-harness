@@ -24,3 +24,357 @@ One row per task per dev round (`scripts/dev3.sh "<label>"`). Cost is estimated 
 | local qwen3.5:4b-np thinking, doc extraction + symptoms | **mean** | **0.000** | $0.00 | | pleh-20261206-165124 |
 | local qwen3.5:4b-np thinking 48k, context-full fix | seismic-diaphragm-shear | 0.000 | $0.00 | 31 min | ok; bad_deliverables_list, context_full, no_notes, nothing_built, reply_cut |
 | local qwen3.5:4b-np thinking 48k, context-full fix | **mean** | **0.000** | $0.00 | | pleh-20261206-172656 |
+| deepseek-v4.1-flash baseline | seismic-diaphragm-shear | 0.000 | $0.00 | 0 min | evaluator: RuntimeError |
+| deepseek-v4.1-flash baseline | data-hall-device-takeoff | 0.000 | $0.00 | 0 min | evaluator: RuntimeError |
+| deepseek-v4.1-flash baseline | heat-rejection-life-cycle-cost | 0.000 | $0.00 | 0 min | evaluator: RuntimeError |
+| deepseek-v4.1-flash baseline | **mean** | **0.000** | $0.00 | | pleh-20261212-011625 |
+
+## deepseek-v4.1-flash baseline (pleh-20261212-011948) — chấm tay sau khi run bị ngắt ở ~4h55/6h
+Run bị SIGINT (session teardown) lúc 06:21; trial CANCELLED nhưng cả 3 submission.zip còn trên đĩa; chấm bằng verifier image của từng task (script: /tmp/manual_grade.sh, log: /tmp/manual_grade.log).
+| task | final score (0.4p+0.6[h=1]O') | grader combined | ghi chú |
+|---|---|---|---|
+| heat-rejection-life-cycle-cost | 0.364 | 0.250 | 2 plants: p 0.964/0.857, h 0.933/0.8 → HARD chưa đủ, mất trọn 0.6·O'; package_ok=False |
+| seismic-diaphragm-shear | 0.294 | 0.216 | mean_p 0.735, h-rate 0.81, hard_feasible_all=False → O' bị khóa |
+| data-hall-device-takeoff | 0.191 | 0.091 | p=11/23, h=5/14, O'=1 nhưng bị khóa vì h<1 |
+Trung bình final ≈ 0.283. Chi phí ~$5.0 (cap $2/task KHÔNG hoạt động vòng này: Budget trong container chạy code trước bản vá has_listed_price). Log container (SYMPTOM/hard checks) mất theo container khi Harbor hủy; quan sát live: reply_cut 16k ≥1 lần (orient, heat-rejection), 1 handover (heat-rejection ~4h10). Khớp interrogate: cả 3 task đều rớt vì HARD không đạt đủ mà verifier trong run vẫn cho qua (F3/F5 — PASS giả) và sót requirement (data-hall p=11/23, D3).
+| fixes-F1-F6 | heat-rejection-life-cycle-cost | 0.300 | $0.66 | 117 min | ok |
+| fixes-F1-F6 | data-hall-device-takeoff | 0.191 | $0.67 | 111 min | ok |
+| fixes-F1-F6 | **mean** | **0.246** | $1.34 | | pleh-20261212-074207 |
+
+### Phân tích fixes-F1-F6 (pleh-20261212-074207, 2 task / $2 / 2h)
+- Các fix chạy đúng ý: verifier trong run KHÔNG còn PASS giả — cả 4 lượt audit heat-rejection đều FAIL trung thực (13→9→7 broken, final 10), restore-best lấy đúng bản ít lỗi nhất (round 3); không crash, không mất snapshot; cap $2 hoạt động ($0.66+$0.67).
+- Điểm chưa tăng vì nút thắt giờ là GIẢI cho hết HARD trong ngân sách: hard_pass_rate vẫn 0 ở cả 2 task. heat-rejection 0.300 < baseline 0.364 chủ yếu do 2h thay vì ~5h (phase shares co theo tổng thời gian).
+- Bằng chứng chính (verifier cuối, heat-rejection): nhiều HARD chạy sát trần 0.95–0.99 utilization (R22 0.993, R23 0.979, R26 0.986, R27 0.998, R45 0.984) — re-analysis của grader lật được; register thiếu nửa sau của 2 requirement 2-tài-liệu (R26/R36) + id R22b trùng.
+- data-hall: census thiết bị không xong trong 2h (round 1 chỉ 5/14 type mark; đến round 3 mới có census v2 bằng template-match); thiếu keyed-note devices và F5. p = 0.191 giữ nguyên baseline.
+- Cả 2 task đều mất nguyên lượt fix vì gộp nhiều sửa rồi hết step budget giữa chừng, để lại build aborted ("candidate screening returned zero feasible designs", "ran out of step budget mid-fix") → đổi fix.md sang sửa-từng-issue-rồi-rebuild.
+| fix-one-at-a-time | heat-rejection-life-cycle-cost | 0.000 | $0.65 | 132 min | evaluator: CancelledError |
+| fix-one-at-a-time | data-hall-device-takeoff | 0.000 | $0.93 | 132 min | evaluator: CancelledError |
+| fix-one-at-a-time | **mean** | **0.000** | $1.58 | | pleh-20261212-094719 |
+
+### Đính chính + chấm tay fix-one-at-a-time (2026-12-14)
+- Chấm tay 2 submission.zip cứu từ pleh-20261212-094719 (bị dừng ở ~2h15; chạy theo lịch 6h vì cap 2h không vào container, nên KHÔNG so sánh ngang với vòng 2h): heat-rejection **0.357**, data-hall **0.278** (p=16/23, 14/15 type mark đúng).
+- SAI ở phân tích fixes-F1-F6: "HARD sát trần 0.95–0.99 bị grader lật". Chấm lại cho thấy grader cho qua mọi mục sát trần (0.962–1.00); cái rớt là lỗi cách tính (nước vượt 11%) và H14 (net savings phải ≥ 0.99 mức tốt nhất đã biết), tức là thiếu tối ưu.
+- Luật "utilization > 0.95 = broken" tạo 16/16 lỗi giả ở audit 2 của heat-rejection (verifier nói PASS), nên vòng chạy chưa từng tới bước optimize. Đã đổi: ≤ 1 là đạt; > 0.95 thì verifier phải tính lại bằng đường thứ hai. Phát lại 10 audit cũ: lỗi thật vẫn bị bắt.
+- Cap $2 / 2h giờ do dev3.sh ghi vào bản staged của submission.yaml (đã thấy trong env container của pleh-20261214-023434).
+- pleh-20261214-023434 chạy heat-rejection + seismic: seismic là task sinh ra luật 0.95, nên là phép thử phản bác cho thay đổi này.
+
+| near-limit-is-met | heat-rejection-life-cycle-cost | 0.293 | $0.63 | 114 min | ok; verifier_edited |
+| near-limit-is-met | seismic-diaphragm-shear | 0.259 | $0.62 | 114 min | ok |
+| near-limit-is-met | **mean** | **0.276** | $1.25 | | pleh-20261214-023434 |
+
+Chấm lại từng bản lưu của pleh-20261214-023434 (`live/<task>/*.tar.gz`, cùng trình chấm, cùng file cho cùng điểm):
+
+| bản | heat-rejection | seismic |
+|---|---|---|
+| đang sửa lần 1 (phút 38) | 0.264 | 0.224 |
+| sau sửa 1 | 0.307 | 0.259 |
+| sau sửa 2 | 0.314 | 0.259 |
+| đang sửa 3 (heat) / sau kiểm tra 3 (seismic) | 0.321 | 0.259 |
+| sau sửa 3 | 0.293 | 0.259 |
+| harness khôi phục | 0.307 | 0.224 |
+| **nộp thật** | **0.293** | **0.259** |
+
+- Reporter ghi đè file nộp ở cả hai task bằng bản khác nó tìm thấy trong thư mục nháp, dù prompt cấm.
+- 4/8 lần audit bị cắt giờ nên không có hạng; seismic chỉ còn audit đầu (62) để chọn và lấy lại bản tệ nhất. Tính hạng lại từ báo cáo bị cắt: heat lần 3 = 6, seismic lần 3 = 24, lần 4 = 33.
+- Cả hai task vẫn rớt HARD nên phần 0.6 điểm bằng 0; điểm hiện chỉ là 0.4·p.
+
+## Vòng tiếp: chosen-version-kept (heat-rejection + seismic)
+
+Thay đổi: (1) khoá file nộp trong bước report, đổi thì trả lại; (2) audit bị cắt giờ nhưng có báo cáo đủ phần vẫn được xếp hạng; (3) builder được báo danh sách code orient đã viết.
+Dự đoán ghi trước khi chạy: file nộp trùng mã băm với bản được chọn ở cả hai task; seismic không quay về bản audit đầu nếu có audit sau tốt hơn; builder đọc file trong build/ trước khi viết. Điểm: chỉ chờ tăng nhẹ (khoảng 0.01-0.03), nằm trong nhiễu, nên không dùng điểm một vòng này để kết luận.
+
+### Friday kiểm tra độc lập near-limit-is-met (2026-12-14)
+
+- Điểm 0.293 / 0.259 và 14 bản chụp giữa chừng: Friday chấm lại, khớp hết.
+- Luật "≤ 1 là đạt": chỉ chứng minh được là hết báo động giả (77 dòng 0.95-1, 0 dòng bị đánh hỏng). CHƯA chứng minh tăng điểm: heat cùng ngân sách 0.300 → 0.293, mỗi bên 1 lần; vòng đó cũng gộp nhiều thay đổi và không có ngưỡng ghi trước.
+- Đính chính: reporter ghi đè không phải lý do điểm thấp. Giữ đúng bản harness chọn thì trung bình 0.266, thấp hơn bản đã nộp 0.276. Khoá file nộp chỉ có ích khi khâu chọn bản cũng đúng.
+- Ở heat reporter còn sửa một dòng trong `design_basis.md`, nên bản nộp chưa qua audit nào.
+- `git_sha` trong run_meta.json của vòng đó đọc lúc kết thúc, không phải lúc chạy. Từ vòng sau dev3.sh ghi lúc bắt đầu và giữ `code-as-run.tar.gz` trong thư mục vòng (pleh-20261214-051337 đã được chép tay).
+
+Vòng chosen-version-kept (pleh-20261214-043405) bị huỷ theo yêu cầu sau ~15 phút, không có điểm.
+
+## Đầu dò (2026-12-14): nhiều người làm song song, không nhìn nhau
+
+Một vai chạy riêng trong container của task (`scripts/probe.py`), chấm bằng trình chấm thật. Cỡ mẫu 1 mỗi dòng.
+
+| đầu dò | kết quả | chi phí, phút |
+|---|---|---|
+| seismic, đội 1 làm độc lập | 0.224; đủ 21/21 nhóm HARD về kỹ thuật, register chỉ 45% | $0.106, 12 |
+| seismic, đội 2 | hết giờ, không có file nào để chấm | $0.157, 20 |
+| seismic, đội 3 | 0.239; sai 2 nhóm HARD (đếm cột tường, neo chân) | $0.131, 18 |
+| thiết kế đội 1 + register vòng 3 | 0.271 | |
+| thiết kế đội 1 + chỉ register của thư ký 1 / 2 | 0.282 / 0.306 | $0.067 / $0.071, 13 |
+| thiết kế đội 1 + register đội 1 + cả hai thư ký | 0.318; 90% yêu cầu HARD có trong register | |
+| heat, soát công thức 1 và 3 | cả hai bắt được công suất chiller nhân PLR hai lần; cả hai bỏ sót nước vào/ra | $0.073 / $0.092, 12 |
+| heat, soát công thức 2 | lạc sang thiết kế lại, không có báo cáo | $0.122, 20 |
+| heat, soát cả biểu thức lẫn đối số, 2 lần | 1 trong 2 bắt được PLR; chưa thấy lần nào nói rõ nước vào/ra | $0.135 / $0.089, 13 |
+
+- Các đội sai ở chỗ khác nhau, nên chỗ lệch chỉ ra lỗi. Bản vòng 3 sai cả ba giá trị mà đội 1 đúng.
+- Với seismic, phần 0.6 vẫn khoá kể cả khi gộp hết: còn thiếu R15 (chiều cao tường quy đổi) và R29. R29 đòi ô giá trị chứa chữ "table", một nét riêng của trình chấm; không đưa vào prompt vì đó là học từ đáp án.
+
+## Vòng tiếp: second-teams (heat-rejection + seismic)
+
+Thay đổi: (1) 2 đội thứ hai làm trọn bài song song với orient và build; (2) 2 thư ký register; (3) bước reconcile sau bản dựng đầu: so từng giá trị, chỗ lệch thì quyết theo nguyên văn tài liệu; (4) hai người soát công thức (một soát biểu thức, một soát đối số) song song với audit đầu, có DIFFERS thì sửa chứ không tối ưu.
+Dự đoán ghi trước khi chạy: seismic có `wall_trib_height_ft` ≈ 17.16, neo tường ≈ 755 plf, trụ N 6 / E 5; register đủ ≥ 80% yêu cầu HARD; điểm 0.28-0.32 (mốc 0.259). Heat: công suất chiller không còn nhân PLR hai lần; điểm trên 0.293 nhưng không đoán số. Sai nếu seismic ≤ 0.26 hoặc lỗi PLR vẫn còn trong bản nộp.
+
+### second-teams giữa vòng (phút 50, chấm từ bản lưu, chưa phải điểm cuối)
+
+| bản | heat | seismic |
+|---|---|---|
+| trước reconcile (phút 25) | 0.264 | 0.235 |
+| bắt đầu / giữa reconcile (phút 40) | 0.279 | 0.259 |
+| sau reconcile (phút 50) | 0.271 | 0.259 |
+
+- Heat: bản của đội chính đã ĐÚNG (công suất × EIR × EIRFPLR). Hai đội phụ cùng nhân PLR hai lần, reconcile theo số đông và đổi đúng thành sai. Lỗi này trong vòng là do cơ chế mới đưa vào.
+- Seismic: w_px của hai đội phụ gần giá trị chấm hơn, reconcile giữ bản sai; chiều cao tường quy đổi thì cả ba đội cùng sai (31 ft).
+- Tiền đề "chỗ lệch chỉ ra lỗi, cùng model sẽ phân xử đúng" hỏng ở cả hai task: các đội là một model nên sai giống nhau. Đã bỏ câu "hai đội cùng ngược ý là dấu hiệu mạnh" khỏi reconcile.md (chưa chạy thử).
+
+## neon-solo: Gemini 4 Neon một mình qua Antigravity CLI (viết trước khi chạy, 2026-12-14)
+- Câu hỏi: điểm thấp do DeepSeek Flash hay do harness? `scripts/agy_solo.py`, gemini-4-neon-high, không pleh, 120 phút, heat + seismic, cùng đề bài và cùng máy làm việc không mạng.
+- Mốc so sánh (DeepSeek): seismic một mình 0.224 / 0.239; harness vòng 3 heat 0.293, seismic 0.259.
+- Đọc kết quả: Neon một mình cao hơn harness + DeepSeek từ 0.05 trở lên ở cả hai bài thì model là nút thắt. Chênh dưới 0.05 thì cách làm (đề cương, kiểm tra HARD) mới là nút thắt. Mỗi bài chỉ một lần chạy, nên chỉ chênh lớn mới đáng tin.
+- Web search của agy không bị luật quyền chặn; đã chặn bằng hook và thử lại thấy bị từ chối. `result.json` ghi `foreign_tools` nếu có lọt.
+- **Đã huỷ** theo yêu cầu người dùng lúc 06:31 UTC, sau khoảng 9,5 trên 120 phút, vì tốn quota. Chưa có file nào trong thư mục bài nộp, không chấm. Không kết luận được gì về model hay harness.
+
+## hydrogen-solo: Gemini 4 Hydrogen (medium) một mình qua Antigravity CLI (viết trước khi chạy, 2026-12-14)
+- Chỉ bài heat, một lần, không pleh, tối đa 120 phút, `agy_solo.py --model gemini-4-hydrogen-medium`. Mốc: harness vòng 3 + DeepSeek 0.293.
+- Đọc kết quả: từ 0.343 trở lên thì có dấu hiệu model là nút thắt. Thấp hơn thì không kết luận được, vì có thể do model nhỏ hoặc do cách làm.
+- Canh quota 5 giờ của Gemini: tự dừng nếu tụt quá 6 điểm trong 10 phút đầu, hoặc còn dưới 20% ở bất kỳ lúc nào. Bị dừng thì ghi là chạy dở.
+- **Kết quả: 0.386** (thang paper_score, cùng thang với 0.293). Tự xong sau 16,6 phút, 102 lần gọi công cụ, `foreign_tools` rỗng. Quota 5 giờ 81 → 72%, tuần 91 → 87%. Quy ra giá API khoảng $1.0-2.0, tuỳ bảng giá nào đúng.
+- p 0.964 ở cả ANNEX và LAB, chỉ trượt H14_net_savings (ANNEX -0.884, LAB 0.985, cần ≥ 0.99 của thiết kế tốt nhất đã biết). Harness vòng 3 trượt 7 và 8 mục. Harness + DeepSeek theo lịch 6 giờ trước đây được 0.364 / 0.357.
+- Đọc theo luật: vượt 0.343, có dấu hiệu model là nút thắt ở bài heat. Mới một lần, một bài. Khác cả model lẫn cách làm, nên chưa tách được harness góp hay cản bao nhiêu.
+
+### hydrogen-solo seismic (viết trước khi chạy, 2026-12-14)
+- Cùng cấu hình, bài seismic, một lần. Mốc: harness vòng 3 + DeepSeek 0.259; DeepSeek một mình 0.224 / 0.239.
+- Từ 0.309 trở lên thì kết quả heat lặp lại ở bài thứ hai. Thấp hơn thì lợi thế của Hydrogen chưa chắc có ngoài bài heat.
+
+### neon-solo heat (viết trước khi chạy, 2026-12-14)
+- Người dùng yêu cầu đúng một lần Neon, bài heat. `gemini-4-neon-medium`, cùng mức suy luận và cùng cấu hình với Hydrogen (0.386). Chạy ngay sau khi Hydrogen seismic xong, để đo quota riêng.
+- Trên 0.4 tức là có khu qua hết HARD: model mạnh hơn mở được phần 0.6. Từ 0.4 trở xuống: Neon không hơn Hydrogen đáng kể ở bài này. Một lần chạy.
+- Chỉ tự dừng khi quota 5 giờ dưới 20%. Không chạy lại dù kết quả thế nào.
+
+Kết quả hydrogen-solo seismic: **0.271**, tự xong sau 8,1 phút, `foreign_tools` rỗng. Dưới ngưỡng 0.309: lợi thế ở heat KHÔNG lặp lại ở seismic.
+- **Phát hiện chính (đo):** thiết kế của Hydrogen đạt HẾT mục HARD về kỹ thuật (`hard_feasible_all_scenarios` True; harness vòng 3: False). Vẫn mất phần 0.6 vì 7 mục HARD thiếu dòng yêu cầu tương ứng trong register. Trượt 11/34 mục: 8 chỉ do register thiếu, 3 sai thật (D2, D6, D7).
+- Ước tính nếu register đủ cho 8 mục đó, thiết kế giữ nguyên: 0.4·31/34 + 0.6·0.821 = **0.857**. Đây là phép tính, chưa phải điểm chạy được.
+- Recall register: Hydrogen 48 dòng 0.60, harness 131 dòng 0.60. Viết nhiều dòng hơn không phủ thêm yêu cầu. Hướng tiếp: kiểm tra độ phủ register, bằng cách tổng quát, không dùng danh sách của bộ chấm.
+
+## Sửa register: ghi con số đã áp dụng (viết trước khi chạy, 2026-12-14)
+- **Nguyên nhân (đo trên register seismic đã chấm):** phần lớn mục HARD bị trượt vẫn có dòng đúng tài liệu và điều khoản, nhưng ô giá trị chỉ có công thức hoặc chữ. `build.md` và `register.md` cấm ghi kết quả tự tính, trong khi đề đòi giá trị của yêu cầu đã áp dụng. Kết luận cũ "đọc sót yêu cầu" đúng một phần: có mục sót hẳn (Hydrogen: R12, R30, R32, R35).
+- Recall: Hydrogen 48 dòng 0.60; register cuối của vòng second-teams (chưa xong) 494 dòng 0.85, hai người ghi register 0.72 và 0.75.
+- **Sửa:** ô giá trị theo mẫu `<lời nguồn>; applied: <số và đơn vị>` ở build, register, reconcile, verify. `conform.py` báo MISMATCH cho dòng công thức thiếu số, NOTE cho dòng chỉ có chữ.
+- **Dự đoán (seismic, DeepSeek):** recall HARD của register từ 0.87 lên ít nhất 0.93. Sai nếu dưới 0.90.
+- Không đưa vào lời nhắc: R29 (HARD, họ F1) chỉ khớp khi ô giá trị có đúng chữ "table". Chỉ biết điều này nhờ file chấm. Vì vậy ước tính 0.857 ở trên KHÔNG đạt được chỉ bằng sửa này: cổng HARD của seismic còn phụ thuộc R29.
+| second-teams | heat-rejection-life-cycle-cost | 0.279 | $1.12 | 113 min | ok |
+| second-teams | seismic-diaphragm-shear | 0.259 | $1.10 | 115 min | ok |
+| second-teams | **mean** | **0.269** | $2.22 | | pleh-20261214-051337 |
+
+### second-teams: kết quả và kết luận (2026-12-14)
+- 0.279 heat, 0.259 seismic, trung bình 0.269 ($2.22). Vòng trước 0.276. Không tăng; chênh 0.007 với một lần chạy mỗi bài không nói lên gì.
+- Dự đoán seismic **sai** (≤ 0.26): `wall_trib_height_ft` 31.0 (cần 17.16), trụ N 7 / E 7 (bản vẽ 6 / 5), chi phí 415870 > trần 395000. Chỉ phần register đúng dự đoán: recall HARD 0.867.
+- Heat: register đủ, hỏng ở thiết kế (H08, H14 cả hai khu; H06, H07 ở ANNEX; H11 ở LAB).
+- Các vòng harness gần đây với DeepSeek đều quanh 0.27, trong khi Hydrogen một mình được 0.386 / 0.271. Thêm quy trình quanh DeepSeek chưa tạo ra khác biệt đo được.
+- **Đã bỏ** hai đội phụ. Giữ hai người ghi register, bước nhập sổ và soát công thức. Dự đoán register ở mục trên giữ nguyên cho vòng tới.
+
+### neon-solo heat: kết quả (2026-12-14)
+- **0.983** (thang paper_score; `grader_reward` 0.727). Tự xong sau 19,5 phút, 77 lệnh, `foreign_tools` rỗng. Quota 5 giờ còn 58%, tuần còn 85%.
+- Cả hai khu qua HẾT mục HARD, lần đầu tiên. Tiết kiệm 0.997 (ANNEX) và 0.993 (LAB) của thiết kế tốt nhất đã biết. Trượt duy nhất S20 (một câu trong design_basis).
+- Đọc theo luật viết trước (> 0.4): model mạnh mở được phần 0.6. Mốc cùng bài: DeepSeek + harness 0.279, Hydrogen một mình 0.386. Một bài, một lần.
+- Soát rò rỉ: đã đọc cả 77 lệnh; chỉ chạm thư mục đề và `/tmp` trong container, không có mạng. Không thấy file chấm hay bài cũ.
+- Cách làm khác biệt: tự viết mô phỏng, quét lưới thô rồi lưới mịn toàn dải, kiểm biên, mở lại file nộp để kiểm. Tất cả trong một mạch, không chia vai.
+- Biên sát giới hạn (điện 571/590 và 635/641 kW; nước 12589/12600), nên chạy lần khác có thể trượt HARD.
+
+### second-teams: đính chính sau khi Friday kiểm tra (2026-12-14)
+- Điểm khớp. Phần quy trách nhiệm ở trên SAI. Công thức chiller đúng là của đội phụ 1; bước reconcile đổi nó thành sai, lỗi còn tới bản nộp cuối (đã kiểm trong bản lưu 040, 050, 110).
+- Ở cả hai bài, file nộp đầu tiên do đội phụ 1 ghi; đội chính hết ngân sách bước mà chưa ra bài. "Đội phụ không giúp" là chưa chứng minh được, bằng chứng nghiêng ngược lại. Câu "cả ba đội cùng sai 31 ft" cũng sai: đội phụ 2 ra số khác (vẫn sai).
+- Hai người soát công thức trích đúng dòng nguồn rồi vẫn ghi SAME. Heat bỏ bản sau fix 2 (0.286) để nộp bản sau fix 1 (0.279).
+- Đọc lại: một người làm trọn một mạch ra được bài, dây chuyền nhiều vai thì không. Hướng gọn một mạch hợp với bằng chứng này hơn là chỉ bỏ đội phụ. Code đội phụ còn trong code-as-run.tar.gz của vòng.
+- Từ nay dự đoán viết theo loại lỗi, không viết bằng số hay mã mục của bộ chấm.
+
+### neon-solo heat: Friday kiểm tra độc lập (2026-12-14)
+- Chấm lại bản nộp thật ra 0.982682, khớp. 77 lệnh khớp ở ba bản ghi; đầu ra đầy đủ của cả 77 lệnh đã quét, không thấy file chấm, bài cũ hay dấu vết harness. Token đầu vào bước đầu 15 623 so với 15 622 ở phiên trước: không thấy dấu hiệu chèn bộ nhớ.
+- Chưa chứng minh được: model có gặp bộ đề công khai lúc huấn luyện hay không; nội dung chính xác của image đã xoá; mục neon-solo heat được viết trước hay sau khi chạy (file chưa commit, không có mốc thời gian).
+- n=1, vài mục HARD qua với biên rất mỏng: lần khác có thể rớt về khoảng 0.39. agy là một khung tác tử có lời nhắc riêng, nên điểm này là của model cộng khung, không phải của riêng model.
+- agy lưu mọi phiên trên máy: kiểm lại việc chèn bộ nhớ ở mỗi lần chạy sau.
+
+### neon-solo seismic + bước soát (viết trước khi chạy, bắt đầu 14:39 GMT+7, 2026-12-14)
+- Người dùng cho phép đúng một lần. `gemini-4-neon-medium`, bài seismic, tối đa 120 phút, cùng cấu hình các lần solo trước. Xong bài thì gửi một lời nhắc soát chung (`CHECK` của `agy-entry/serve.py`) trong cùng cuộc trò chuyện. Chấm cả bản trước (`work_before`) và sau khi soát.
+- Mốc: Hydrogen một mình 0.271; DeepSeek một mình 0.224 / 0.239; harness + DeepSeek 0.259.
+- Trên 0.4: Neon mở được phần 0.6 ở bài thứ hai. Từ 0.4 trở xuống: 0.983 ở heat chưa lặp lại.
+- Bước soát: sau cao hơn trước thì giữ; bằng thì chưa thấy ích; thấp hơn thì bỏ. n=1.
+- Chỉ tự dừng khi quota 5 giờ dưới 20%. Không chạy lại dù kết quả thế nào.
+
+### neon-solo seismic + bước soát: kết quả (2026-12-14, `neon-solo-20261214-073930`)
+- **0.306 trước khi soát, 0.306 sau khi soát.** 19,2 phút làm bài + 1,5 phút soát, 51 lệnh, `foreign_tools` rỗng. Quota 5 giờ 58 → 47%, tuần 85 → 82%.
+- Theo luật viết trước (≤ 0.4): 0.983 ở heat CHƯA lặp lại ở seismic. Cao nhất trong các lần solo của bài này, nhưng chỉ hơn harness + DeepSeek 0.05.
+- Đo: thiết kế qua hết HARD về kỹ thuật (`hard_feasible_all` True). Mất phần 0.6 vì 4/21 nhóm HARD thiếu dòng yêu cầu trong register. 38 dòng, recall HARD 0.70. Ba nhóm khác sai thật (không HARD).
+- Ước tính: nếu chỉ các nhóm thiếu dòng được ghi đủ, 0.4·31/34 + 0.6·0.78 ≈ 0.83.
+- Đọc register: nhiều dòng gộp 2-4 tài liệu, điều khoản và giá trị. Lời nhắc soát có đòi mỗi yêu cầu một dòng nhưng Neon tự cho là đạt.
+- Bước soát chỉ sửa một lỗi làm tròn. Bản này chưa có ích đo được (n=1).
+- Sửa `agy-entry`: luật tách dòng đưa vào lời nhắc từ đầu, và bước soát phải đi theo từng điều khoản. Luật chung, không có nội dung của bài hay bộ chấm. Chưa chạy thử.
+
+### Correction after Friday's independent check (Neon seismic, neon-solo-20261214-073930)
+
+- Confirmed by regrade: 0.305882 before and after the check step. No leak found within what could be checked.
+- **Wrong above:** bundled rows are not the main cause. Nine HARD requirements were not credited, and all nine have a related row. Of the five that lock the score, one is a truly bundled row. The others are an applied intermediate number left out (1), value wording (2) and clause format (1).
+- Counterfactual on a copy: splitting rows alone leaves HARD recall at 0.70 and the same 4 families locked. The one-row-per-requirement rule is therefore not expected to move this task.
+- 0.83 (0.8327 with the register filled to the grader's form) is a ceiling, not a forecast. All five must be credited together; missing one family caps the score near 0.353. Adding applied numbers and plain number formats alone gives 0.329.
+- One of the five depends on the grader's own wording, and all five seismic submissions so far miss it. Do not tune prompts to it.
+- Unproven: training exposure, agy's hidden system prompt, repeatability (n=1).
+- Decision: the proposed Hydrogen seismic run to test the splitting rule is withdrawn.
+
+## agy-round: Hydrogen (medium) qua agy, ba chặng solve → check → review (viết trước khi chạy, 2026-12-14)
+
+- Người dùng cho chạy liên tục bằng Hydrogen đến khi hết hạn mức 5 giờ hiện tại (reset 18:16 GMT+7), rồi dừng chờ phép. Không dùng Neon.
+- **Chọn bài:** mọi bài dev chấm hoàn toàn bằng code (12 bài). Thứ tự do `sha256("agy-20261214:" + id)`; 9 bài chưa từng dùng để phát triển harness đứng trước, 3 bài đã dùng (heat, seismic, takeoff) đứng sau. Script: `scripts/agy_round.py`. Không ai chọn bài theo điểm. Bài nào đã bắt đầu đều được ghi, kể cả dở dang.
+- **Giới hạn của mẫu:** 17 bài còn lại cần giám khảo LLM, không có tiền API để chấm, nên kết quả không nói gì về nhóm đó.
+- **So sánh ghép cặp:** mỗi bài chấm ba lần, sau từng chặng, trong cùng một lần chạy. Chặng check có thêm kết quả của `selfcheck.py`. Chặng review là hội thoại mới.
+- **Luật giữ/bỏ:** giữ một chặng khi trung bình chênh lệch của nó dương và số bài tăng nhiều hơn số bài giảm, tính trên các bài đã xong cả hai mốc. Nếu không, bỏ hoặc sửa. Mỗi bài một lần chạy, nên mọi kết luận là dấu hiệu.
+- **Dự đoán:** check cộng trung bình 0 đến 0.03; review cộng 0.02 đến 0.10, chủ yếu ở bài có mục HARD; ít nhất một bài giảm điểm sau review.
+- Sửa giữa chừng chỉ theo kiểu lỗi chung, có hiệu lực từ bài kế tiếp trong thứ tự; ghi bài nào chạy bản nào.
+
+Version log of the agy-round (hydrogen-medium, started 08:17Z):
+
+- v1 (wind-diaphragm-shear, data-hall-mep-routing-offset, data-center-site-model): stages.py and selfcheck.py as first written.
+- wind v1: solve 0.1508, check 0.1508, review 0.1571. Measured: the design cost would have earned 0.79 of the objective, paid 0
+  because hard checks failed. 23 requirements had no credited row; 18 of them are clauses that print no number, and the register held almost only
+  numbers. Inferred cause: our own rule asked for "that one value with units" and the checker noted rows without a number. Other
+  causes: a clause on spacing read the loose way (in all three stages), and reactions on two lines wrong in a way the review repeated.
+- v2 (08:37Z, every task started after that): the rules ask for rows for binding clauses that print no number; a clause with two
+  readings must meet both, else the stricter; selfcheck notes a register that holds only numbers. Nothing in it names a task.
+- site-model v1: solve 1.0, check 1.0, review 1.0, 7.9 min. All 17 listed constraints passed; the command log shows no verifier contact (it only
+  read the bundled oracle_client.py). The round script said "not graded" because the scorer could not open reward.json while the
+  trial was still closing; agy_round.py now reads the file itself.
+- cooling-water-flush-plan started 08:41:11Z on v2.
+- cooling-water-flush-plan v2: solve 0.2833, check 0.2833, review 0.2583, 20.2 min. Register recall now 0.93 of hard and 0.98 of all
+  requirements (another task, so no proof that v2 did it). Hard failures left: sewer total 539,900 gal against 500,000 the grader
+  allows (source of the figure not traced), and the schedule books another skid than the flush plan for four activities.
+- mep-routing-offset v1: 0, 0, 0, 45.7 min. Two causes, both measured. Its own clash check skipped pairs of the same service and
+  pairs of room parts, so it printed 0 clashes where the grader finds 40. And it typed the busway as a cable carrier, so the
+  busway counted as missing.
+- Round ended 09:03Z at 4 % quota; 8 tasks not started. Stage deltas so far (n = 4): check 0, 0, 0, 0; review +0.006, 0, -0.025, 0.
+  Review fails the keep rule so far and took 41 of 90 minutes. Decision waits for the remaining 8 tasks.
+- v3 (written after the round, not run): a check covers every case the limit covers and prints what it left out; exact type from
+  the format's schema; files joined on shared ids must agree. These come from failures on these tasks, so a rerun of the
+  same tasks cannot prove them; only the 8 unseen tasks can.
+
+Correction after Friday's independent check (hydrogen-round-20261214-081710). It replaces the lines above where they differ:
+
+- All 12 scores confirmed by regrade. No leak found within what could be checked (683 commands match agy's own transcripts).
+  The kit's results.json still says 0.0 / not measured for site-model, and labels the submission as Neon; the model was Hydrogen.
+- Keep rule: **both** stages fail it so far. Check: mean 0, none up. Review: mean -0.005, 1 up, 1 down. No stage is kept or dropped yet.
+- Clean tests of v3 are 4 tasks, not 8: frame-extension-method, mv-conveyance-study, division-26-specifications, roof-deck-design.
+  Three others were used in earlier development; data-hall-mep-routing shares grader code with the MEP-offset task.
+- Do not pool versions: flush ran on v2, the other three on v1. The round folder does not hold the v2 stages.py.
+- wind: technical errors remain in all 7 scenarios as well. Friday's estimate from the solve grading: full register alone 0.343,
+  technical fixes alone 0.208; the 0.6 part needs both.
+- flush: 7 types of hard failure at review, not 2, plus one lost to a missing register row. Review itself introduced two of them.
+- MEP-offset: also clashes between services and between room parts and columns or equipment; the busway is split into separate
+  networks. With only the busway type corrected, the score stays 0 with 38 clashes.
+- selfcheck raised at least 2 false PROBLEMs on flush. Not fixed yet.
+
+### agy-round 2: v4 on the four clean tasks (written before the run, 2026-12-14, 16:24 GMT+7)
+
+- The user allowed it after the five-hour quota resets (18:16 GMT+7). gemini-4-hydrogen-medium, two at a time, at most 120 minutes each.
+- Tasks, in the fixed hash order: frame-extension-method, mv-conveyance-study, division-26-specifications, roof-deck-design.
+  data-hall-mep-routing is left out because it shares grader code with a task already graded, the last three because they were used in development.
+- v4 = v3 plus one fix in selfcheck.py: a formula row whose number follows the word "applied" in any wording, and "N/A", are no longer
+  reported as PROBLEM. No change during the round.
+- Keep rule, on these four alone (v1 and v2 runs are not pooled): keep a stage when its mean delta is above 0 and more tasks go up than
+  down; otherwise drop or rework it. n = 1 per task, so this is a sign and not proof.
+- Predictions: check 0 to +0.02 on average; review -0.02 to +0.05; at least one of the four at 0.4 or more after review.
+
+- Grading fault found during round 2 (it also explains the failed first gradings of round 1): runs/ has a default ACL that hides every
+  new file from other users, so the grader's own user inside the container could not read grade.json back. agy_round.py now grades in a
+  temporary folder and copies the result in. The running round holds the old code; a second script regrades each task. The harness
+  under test (v4) is unchanged.
+- frame-extension-method v4: solve 0.3424, check 0.3424, review 0.3424, 9.5 min.
+
+Results of round 2 (v4, ran 18:17-18:59 GMT+7, last regrade 19:01; folder ple/runs/hydrogen-round-20261214-111713; n = 1 per task; foreign_tools empty on all four):
+
+| task | solve | check | review | minutes |
+|---|---|---|---|---|
+| frame-extension-method | 0.3424 | 0.3424 | 0.3424 | 9.5 |
+| mv-conveyance-study | 0.3073 | 0.3129 | 0.3103 | 22.8 |
+| division-26-specifications | 0.2182 | 0.2182 | 0.2201 | 18.3 |
+| roof-deck-design | 0.2571 | 0.2571 | 0.2571 | 15.0 |
+| mean | 0.2813 | 0.2826 | 0.2825 | |
+
+- Keep rule (each stage against the one before it): check +0.0014 mean, 1 up / 0 down / 3 equal -> keep, but on one task only.
+  review -0.0002 mean, 1 up / 1 down / 2 equal -> drop or rework. Both deltas are tiny; a sign and not proof.
+- Predictions: check in range (yes), review in range (yes), one task at 0.4 or more (no, best 0.3424).
+- No zero and no very high score. Both gradings of mv, division-26 and roof-deck agree.
+- No graded item got the 60% objective part on any of the three newly graded tasks or frame-extension: each has a failed hard check or a register gap.
+  mv: overhead line chosen for C02 where it is not permitted, pulling spans too long (1050 vs 250 ft, 1600 vs 300 ft), cable jam ratio, missing manholes,
+  takeoff and cost figures that do not match the design. Review fixed C01 and C04 structures but broke labor and equipment figures of C06.
+  division-26: UFC citations left in, scope exclusions, conductors, SCCR ratings, generator and emergency lighting clauses; 7 binding register rows missing.
+  roof-deck: uplift demand wrong in zones Z2 and Z3 (74.2 vs 68.46, 47.3 vs 40.99 psf), and 30% of the hard register rows missing. Neither stage touched this.
+- selfcheck only tests the form of the files (stored results, register wording), not the engineering, so it cannot find these faults.
+
+### agy-entry v5: register gaps found by a script, review rewritten (written before any run, 2026-12-14; started 19:50 GMT+7 with the user's permission)
+
+Why the v4 review added nothing (measured from tools.jsonl and the grader files of round 2, dev diagnosis only):
+- It already read the sources first and recomputed with its own script on all four tasks, in 3.8 to 9.9 minutes. "Make it recompute" is not the lever.
+- Uncredited requirements, checked with the graders' own matchers. frame-extension: 14 of 60, the 12 looked at had no row for the clause at all.
+  roof-deck: 8 of 27 hard ones; mostly a clause whose row gives another number than the one it prints, or one row with several values.
+- roof-deck: solve and review report the same uplift demand, which the grader rejects. Inferred: a shared misreading of a source.
+
+Changes (no task names in them; the script compares the run's own register with the task's own source documents; see the corrections below on grader content):
+- selfcheck.py: lists the binding clauses without a row and the printed decimals no row gives, only for documents the register itself cites;
+  lists rows that hold several values. Reads md, txt, xml, docx, pdf. Skips superseded and archive folders.
+- stages.py: RULES and CHECK use that list. REVIEW compares every reported intermediate value, works out the second reading of deciding inputs,
+  closes the list, and ends only when each difference is corrected or has a reason.
+
+Local check on six old submissions in the real task images: at most about 1 s each, no crash. On frame-extension the list names 8 of the 12
+missing clauses and the group of 3 more. This says the gaps are visible to the model, not that the score rises. The clause parser was written while
+looking at these submissions, so this is not clean proof.
+
+Plan: Hydrogen medium, two tasks at a time: frame-extension-method + roof-deck-design, then mv-conveyance-study + division-26-specifications.
+All four were seen and drove the diagnosis: a gain here shows the mechanism works, not how it does on hidden tasks.
+Predictions: hard requirements without credit fall from 2 to 0 on frame-extension, and roof-deck hard recall rises from 0.70 to 0.85 or more.
+The score may stay flat on frame-extension, whose platform width and scaffold capacity fail apart from the register.
+Keep rule for v5 check: mean of the four at least 0.02 above v4 check (0.2826), no task more than 0.02 lower.
+Keep rule for review: mean at least 0.01 above the same run's check, no task more than 0.02 lower. Otherwise the review stage is dropped.
+
+Results of agy-entry v5 (ran 19:50-20:29 GMT+7, last grading 20:31; folder ple/runs/hydrogen-round-20261214-125038; n = 1 per task; foreign_tools empty, exit 0, nothing cut short or skipped for quota):
+
+| task | v4 check | v5 solve | v5 check | v5 review | minutes |
+|---|---|---|---|---|---|
+| frame-extension-method | 0.3424 | 0.3690 | 0.4342 | 0.4342 | 10.6 |
+| roof-deck-design | 0.2571 | 0.2429 | 0.2929 | 0.2429 | 17.5 |
+| mv-conveyance-study | 0.3129 | 0.2702 | 0.2731 | 0.3073 | 23.1 |
+| division-26-specifications | 0.2182 | 0.2318 | 0.2318 | 0.2352 | 18.9 |
+| mean | 0.2826 | 0.2785 | 0.3080 | 0.3049 | |
+
+- Keep rule for v5 check: **fails**. Mean +0.0254 (needs 0.02: met), but mv-conveyance-study is 0.0398 lower (limit 0.02). That loss is already in
+  v5 solve (0.2702 against 0.3073 in v4), before check ran; n = 1 cannot tell the new RULES text from run-to-run spread.
+  Within the run, check against solve: +0.0295 mean, 3 up / 0 down / 1 equal. This is not the written rule, only context.
+- Keep rule for review: **fails** both parts. Mean -0.0031 against the same run's check (needs +0.01), roof-deck -0.0500. By the rule the review
+  stage is dropped. Not yet removed from the code.
+- Register gaps shrank, v4 check to v5 check: frame 14 to 6 of 60 uncredited (3 after review), hard ones without credit 2 to 0; hard recall roof 0.70 to 0.89,
+  division-26 0.59 to 0.76, mv 0.56 to 0.69 (v4 review also had 0.69).
+- Predictions: frame hard gaps 2 to 0: yes. Roof hard recall 0.85 or more: yes after check (0.889), no in the final state (0.815 after review).
+- frame: 4 of 31 items now earn the 60% part, the first on any of these four tasks; the score rise at check comes from the closed register gap.
+- roof review corrected the reported chord force (H05) but merged two register rows and rewrote others, so CRIT-DRIFT and CAT-PULLOVER lost credit, and it
+  added a wrong gravity demand for Z1 (146.1 against 89.28 psf).
+- Points still lost. frame: platform width fails on 27 of 31 items, scaffold capacity on 14. roof: uplift demand in Z2 and Z3, 3 to 5 hard rows missing.
+  mv: route separation and depth (C01, C04), overhead line on C02, pulling spans, structures, takeoff and cost; 12 hard rows missing.
+  division-26: UFC citations, scope exclusions, conductors, SCCR, fire circuits, grounding, generator, lighting; 4 hard rows missing.
+- All four tasks were seen while v5 was written: no evidence about hidden tasks. Quota after the round: 5-hour 19%, weekly 52%.
+
+Independent check of rounds 2 and 3 (Friday, 2026-12-14): all 24 stage scores regraded and equal, keep-rule results confirmed, no leak in the 16 transcripts.
+Corrections to the notes above:
+- "No grader content" was too strong. The rules and everything the model was shown hold none. But two docstrings of selfcheck.py and some unit tests
+  used clause ids and values of development tasks, one of them answer-bearing. selfcheck.py is readable in the task container; no conversation opened it.
+  Replaced by invented examples on the same day; the code's logic is the same.
+- Reading the graders of frame-extension-method and roof-deck-design decided which practices v5 asks for. Their gains count for the development set only.
+- "foreign_tools empty" means none finished. The division-26 solve of round 3 tried three, and the hook denied them.
+- frame-extension: of +0.0918 over the v4 check, +0.0267 was already there at solve and is not from the gap list; +0.0652 came at check with it.
+- v5 solve (0.2785) is not above v4 solve (0.2813). Without frame-extension the v5 check is about 0.003 above the v4 check.
+- results.json of rounds 1 to 3 names gemini-4-neon, copied from the entry file. The runs used gemini-4-hydrogen-medium. agy_round.py now writes the
+  model that ran; the old files are left as they were.
+- mv-conveyance-study, -0.0398: cause unknown. Hard recall at solve was 0.538 in v4 and 0.564 in v5; the loss is in design, takeoff and cost.
+  An indirect effect and run-to-run spread both fit n = 1.
+- Not provable from files: that the keep rules were written before the runs, because this file was not committed.
+
+Decision: the review stage is removed from agy-entry and agy_solo.py. Its mean was -0.005, -0.0002 and -0.0031 over three rounds, for 42% and 46% of the run
+time in rounds 2 and 3. It does not pay for itself; that it harms is not shown (mv +0.034, roof -0.050). v5 check still fails its own keep rule.
