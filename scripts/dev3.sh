@@ -1,14 +1,26 @@
 #!/usr/bin/env bash
-# Runs the 3-task dev round and appends its scores and cost to EXPERIMENTS.md.
+# Runs the dev round (2 tasks, $2 and 2 h per task: the operator's experiment budget since 2026-12-12)
+# and appends its scores and cost to EXPERIMENTS.md.
 # Usage: scripts/dev3.sh "<label>"   (needs ../ple with local.env and the model proxy up)
+# Launch it detached, or a closing session kills the round mid-run (pleh-20261212-011948):
+#   setsid nohup scripts/dev3.sh "<label>" > /tmp/dev_round.log 2>&1 < /dev/null &
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 ple=${PLE_DIR:-$here/../ple}
-# code-graded (checks) tasks only: no judge cost or quota; wind-diaphragm-shear is the baseline's task
-tasks=${TASKS:-seismic-diaphragm-shear,data-hall-device-takeoff,heat-rejection-life-cycle-cost}
+# code-graded (checks) tasks only: no judge cost or quota. Default pair: heat-rejection (closest to a full HARD
+# pass) and data-hall (weakest, counting from drawings); swap via TASKS to avoid tuning to one pair
+tasks=${TASKS:-heat-rejection-life-cycle-cost,data-hall-device-takeoff}
 out=$ple/runs/pleh-$(date +%Y%m%d-%H%M%S)
 cd "$ple"
 set -a; . ./local.env; set +a
+# The budget goes into the env: of a staged copy: submission.yaml env is the only thing the kit passes to the serve
+# container (local.env never got there, and pleh-20261212-094719 ran past 2 h), and the entry itself must not ship it.
+cap_usd=${DEV_COST_CAP_USD:-2} limit_sec=${DEV_TIME_LIMIT_SEC:-7200}
+stage=$(mktemp -d)/my-ple-harness
+trap 'rm -rf "$(dirname "$stage")"' EXIT
+mkdir "$stage"
+tar -C "$here" --exclude=./.git --exclude=./artifacts --exclude=./notes --exclude=__pycache__ -cf - . | tar -C "$stage" -xf -
+python3 "$here/scripts/stage_env.py" "$stage/submission.yaml" "COST_CAP_USD=$cap_usd" "TIME_LIMIT_SEC=$limit_sec"
 # --attempts 1: the runner re-runs a failed trial up to 3 times by default, each one paid in full.
 # --no-export: a dev round must not overwrite the entry's artifacts/ (they come from the final full run).
 extra=()
@@ -18,16 +30,18 @@ if grep -q '^model_api:[[:space:]]*openai-compatible/' "$here/submission.yaml"; 
   export MODEL_API_KEY="${MODEL_API_KEY:-local}"
   extra=(--model-base-url "${LOCAL_MODEL_URL:-http://localhost:11434/v1}" --trials "${LOCAL_TRIALS:-1}")
 fi
-uv run python eval/run.py "$here" --tasks "$tasks" --attempts 1 --no-export --env-file local.env "${extra[@]}" \
+# a wall-clock stop in case the harness's own limit fails again: 20 min over it covers the image build and grading
+timeout --signal=INT --kill-after=300 "$((limit_sec + 1200))" \
+  uv run python eval/run.py "$stage" --tasks "$tasks" --attempts 1 --no-export --env-file local.env "${extra[@]}" \
   --out "$out" || true
 label=${1:-$(git -C "$here" rev-parse --short HEAD)}
-python3 - "$here" "$out" "$label" "$tasks" <<'PY' || true
+python3 - "$here" "$out" "$label" "$tasks" "$stage" <<'PY' || true
 import json, os, re, subprocess, sys
-here, out, label, tasks = sys.argv[1:5]
+here, out, label, tasks, stage = sys.argv[1:6]
 if os.path.isdir(out):
   sha = subprocess.check_output(["git", "-C", here, "rev-parse", "--short", "HEAD"], text=True).strip()
   dirty = bool(subprocess.check_output(["git", "-C", here, "status", "--porcelain"], text=True).strip())
-  sub = open(os.path.join(here, "submission.yaml")).read()
+  sub = open(os.path.join(stage, "submission.yaml")).read()
   m_api = re.search(r"^model_api:\s*(\S+)", sub, re.M)
   env, in_env = {}, False
   for line in sub.splitlines():
