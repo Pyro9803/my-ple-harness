@@ -36,6 +36,8 @@ CACHE_MARK = "claude" in MODEL.lower()
 CONTEXT_FULL = re.compile(
     r"context.?(length|window)|prompt is too long|maximum prompt length"
     r"|exceed[^.]{0,40}(token|context)", re.I)
+# a refusal of the output limit itself ('max_completion_tokens exceeds maximum of 16384 tokens'), not of prompt + output
+OUTPUT_LIMIT = re.compile(r"^(?!.*(?:context|prompt|input|messages)).*max_?(?:completion_?|output_?)?tokens", re.I | re.S)
 GAVE_UP = re.compile(
     r"\b(?:I|we)\s+(?:cannot|can't|can not|am unable to|are unable to|do not have|don't have|have no)\s+"
     r"(?:\w+\s+){0,2}?(?:access|read|open|proceed|complete|generate|produce|perform|fulfil|fulfill)\b", re.I)
@@ -130,6 +132,8 @@ class Ctx:
     self.event = Events(session, budget)  # the trace: see pleh/loop/events.py
     self.symptom = Symptoms(session.log, self.event)
     self.effort = EFFORT  # lowered for the rest of the task by a reply lost to reasoning
+    self.max_out = MAX_OUTPUT_TOKENS  # halved when the provider refuses it by name (400)
+    self.out_cap = 0  # the largest output a cut reply reached: the provider's real cap when under max_out
 
 
 async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=False, spend_until=None,
@@ -173,7 +177,7 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
     prune_images(messages)
     req = dict(model=MODEL, messages=marked(messages), tools=tools,
                tool_choice="none" if wrap_up else "auto",
-               max_completion_tokens=MAX_OUTPUT_TOKENS)
+               max_completion_tokens=ctx.max_out)
     if ctx.effort.lower() not in ("none", "off"):
       req["reasoning_effort"] = ctx.effort
     began = time.monotonic()
@@ -189,7 +193,7 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
       status = getattr(exc, "status_code", None)
       await ctx.event("call_failed", seconds=round(time.monotonic() - began, 1), status=status,
                       error=str(exc)[:300], wrap_up=wrap_up, headers=limit_headers(exc))
-      if status in (400, 413, 422) and CONTEXT_FULL.search(str(exc)):
+      if status in (400, 413, 422) and CONTEXT_FULL.search(str(exc)) and not OUTPUT_LIMIT.search(str(exc)):
         if shorten(messages):
           await s.log("context full: cut old tool results")
           continue
@@ -199,6 +203,17 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
         await s.log(f"step ends ({out}): context full, nothing left to cut")
         await ctx.event("step_end", reason=out, why="context full")
         return head, out
+      # a provider that refuses a parameter by name 400s every call the same way: retry without it, do not break
+      # (interrogate-20261212 F4: 'invalid parameter: reasoning_effort' killed each phase at its first call)
+      if status in (400, 422) and re.search(r"reasoning[._ -]?effort", str(exc), re.I) and (
+          ctx.effort.lower() not in ("none", "off")):
+        await s.log(f"model refused reasoning_effort={ctx.effort}; dropping it: {str(exc)[:200]}")
+        ctx.effort = "none"
+        continue
+      if status in (400, 422) and re.search(r"max_?(?:completion_?|output_?)?tokens", str(exc), re.I) and ctx.max_out > 4000:
+        ctx.max_out //= 2
+        await s.log(f"model refused the output limit; retrying with max_completion_tokens={ctx.max_out}")
+        continue
       if status == 400 and prune_images(messages, 0, "[image not shown: this model takes no images]"):
         ctx.toolbox.images = False
         await s.log(f"model refused images; text only from now on: {str(exc)[:200]}")
@@ -217,7 +232,6 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
       await s.log(f"model call failed ({str(exc)[:200]}); again in {wait:.0f} s")
       await asyncio.sleep(wait)
       continue
-    waits, last_err = iter(RETRY_WAITS), ""
     prompt_tokens = 0
     if reply.usage:
       details = getattr(reply.usage, "prompt_tokens_details", None)
@@ -228,10 +242,30 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
       await s.usage(MODEL, prompt_tokens, reply.usage.completion_tokens, cached)
       if b.calls % 10 == 0:  # live spend for scripts/dashboard.py
         await s.log(f"cost: {b.summary()}")
+    if not reply.choices:  # a well-formed HTTP reply with no choice crashed the run (interrogate-20261212 F2)
+      await ctx.event("call_failed", seconds=round(time.monotonic() - began, 1), error="reply has no choices",
+                      wrap_up=wrap_up)
+      wait = next(waits, None)
+      if wait is None:
+        await ctx.symptom("model_broken", "reply has no choices")
+        return head, "broke"
+      if left is not None:
+        wait = max(min(wait, left - SAFETY_SEC), 1)
+      await s.log(f"reply has no choices; again in {wait:.0f} s")
+      await asyncio.sleep(wait)
+      continue
+    waits, last_err = iter(RETRY_WAITS), ""
     message = reply.choices[0].message
     cut = reply.choices[0].finish_reason == "length"
-    out = reply.usage.completion_tokens if reply.usage else MAX_OUTPUT_TOKENS
-    if cut and out < 0.9 * MAX_OUTPUT_TOKENS:  # cut before its own cap: the context window is full
+    out = reply.usage.completion_tokens if reply.usage else ctx.max_out
+    # a provider may cap output under max_completion_tokens (deepseek flash cuts at 16k against 32k asked,
+    # interrogate-20261212 F1): a cut at the requested cap or at the largest cut seen so far is the cap, not a
+    # full context window. The first cut under the requested cap still reads as context full: one shorten, then
+    # the repeat at the same size lands in the reply_cut branch
+    at_cap = cut and (out >= 0.9 * ctx.max_out or (ctx.out_cap and out >= 0.9 * ctx.out_cap))
+    if cut:
+      ctx.out_cap = max(ctx.out_cap, out)
+    if cut and not at_cap:  # cut well before any known cap: the context window is full
       await ctx.symptom("context_full", f"{prompt_tokens} prompt tokens, cut after {out} output tokens")
       if shorten(messages):  # asking it to continue would only add to the context
         await s.log("context full: cut old tool results")
@@ -270,7 +304,9 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
     nudges, head = 0, ""
     messages.append(turn)
     for call in turn["tool_calls"]:
-      await s.log(f"{call['function']['name']} {call['function']['arguments'][:200]}")
+      # 'arguments: null' vanishes in model_dump(exclude_none=True) and crashed the run (interrogate-20261212 F2)
+      call["function"].setdefault("arguments", "{}")
+      await s.log(f"{call['function'].get('name')} {call['function']['arguments'][:200]}")
       content = await ctx.toolbox.run(call["function"])
       messages.append({"role": "tool", "tool_call_id": call["id"], "content": content})
       name = call["function"]["name"]

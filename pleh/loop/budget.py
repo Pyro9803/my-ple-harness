@@ -36,17 +36,27 @@ def is_local_url(url):
   return parsed.port != 4000
 
 
-def is_unmetered_local_model(local=None):
+def has_listed_price(model):
+  """A model with a PRICES entry is a paid API, even when reached through a local proxy URL."""
+  name = (model or "").lower().split("/", 1)[-1]
+  return any(name.startswith(key) for key in PRICES)
+
+
+def is_unmetered_local_model(local=None, model=None):
   if local is not None:
     return bool(local)
+  if has_listed_price(model):
+    return False
   if os.environ.get("MODEL_METERED") == "1":
     return False
   return is_local_url(os.environ.get("OPENAI_BASE_URL", ""))
 
 
-def free_run(model_base_url, env):
-  """Whether a finished dev run's model was free: served on this machine and not marked MODEL_METERED=1."""
-  return (env or {}).get("MODEL_METERED") != "1" and is_local_url(model_base_url or "")
+def free_run(model_base_url, env, model=None):
+  """Whether a finished dev run's model was free: served on this machine, no PRICES entry, not MODEL_METERED=1."""
+  return ((env or {}).get("MODEL_METERED") != "1"
+          and not has_listed_price(model)
+          and is_local_url(model_base_url or ""))
 
 
 def price_of(model, local=False):
@@ -78,7 +88,7 @@ class Budget:
   def __init__(self, model, deadline, cap_usd=None, clock=time.monotonic, local=None):
     self.model, self.deadline, self.clock = model, deadline, clock
     self.cap = cap_usd if cap_usd and cap_usd > 0 else None
-    self.local = is_unmetered_local_model(local)
+    self.local = is_unmetered_local_model(local, model)
     self.start = clock()
     self.total = None if deadline is None else deadline - self.start
     self.spent = 0.0

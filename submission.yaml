@@ -16,25 +16,23 @@ name: my-ple-harness
 # DEV: gemini-3.8-flash. gemma-4-26b is not cheaper in practice (no prompt caching on Vertex), and
 # gemini-2.5-flash-lite is not available on this project. Before the final artifacts/ run:
 #   1) set model_api to the model chosen for the entry
-#   2) remove COST_CAP_USD
+#   2) remove MODEL_METERED (the $ and time caps are not here: scripts/dev3.sh adds them to its own copy)
 # LOCAL MODE (free): qwen3.5:4b-np (qwen3.5:4b + PARAMETER num_predict 6000 and num_ctx 49152: Ollama 0.40 ignores
 # max_completion_tokens on /v1 and a looping reply ran 30 min) served by scripts/local_model.sh, one task at a time (OLLAMA_NUM_PARALLEL=1,
 # LOCAL_TRIALS=1). qwen3.5:4b thinks by default (3.2 GB on the GPU); qwen3:4b-instruct-np scored 0
 # (pleh-20261206-145322), granite4:micro too (pleh-20261206-111707); dev3.sh passes
-# --model-base-url. Back to dev on flash: model_api google-cloud/gemini-3.8-flash, drop model_base_url and the
-# six local env lines below.
-model_api: openai-compatible/qwen3.5:4b-np
+# --model-base-url. Back to dev on flash: model_api google-cloud/gemini-3.8-flash, drop model_base_url and
+# MODEL_METERED.
+# DEV (current): DeepSeek V4.1 Flash via the OpenCode Go proxy (scripts/opencode_go_proxy.py on
+# 172.17.0.1:11435; $0.15/M in, $0.60/M out, 1M context, 384k output).
+model_api: openai-compatible/deepseek-v4.1-flash
+# placeholder (the kit requires an https URL here): dev3.sh and kit check pass
+# --model-base-url $LOCAL_MODEL_URL (http://172.17.0.1:11435/v1, the proxy on the Docker bridge)
 model_base_url: https://llm.example.org/v1
 install: >-
   uv venv --python 3.12 /opt/harness/venv
   && uv pip install --python /opt/harness/venv/bin/python -r {src}/requirements.txt
 serve: /opt/harness/venv/bin/python {src}/serve.py
 env:
-  # local dev only: remove before the final dev-set run that produces artifacts/
-  COST_CAP_USD: "2"
-  HANDOVER_TOKENS: "33000"  # local: 48k context (num_ctx in the qwen3.5:4b-np Modelfile)
-  MAX_OUTPUT_TOKENS: "6000"  # local
-  CALL_TIMEOUT_SEC: "900"  # local: ~30 tokens/s
-  TIME_LIMIT_SEC: "10800"  # local: 3 h instead of 6 h on the laptop GPU (1.5 h left orient 9 min)
-  REASONING_EFFORT: "none"  # local: the field is not sent; qwen3.5 then thinks by default ("none" sent turns it off)
-  STOP_ON_SYMPTOMS: "1"  # dev: end a task early when nothing is built or the model breaks (pleh/loop/symptoms.py)
+  # no COST_CAP_USD or TIME_LIMIT_SEC here: scripts/dev3.sh adds both to the staged copy it runs
+  MODEL_METERED: "1"  # the OpenCode proxy on 172.17.0.1 is a paid API, not a free local server

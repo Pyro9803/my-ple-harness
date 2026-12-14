@@ -28,12 +28,18 @@ def container(run_id: str) -> str:
   return "h2-ple-" + re.sub(r"[^a-zA-Z0-9_.-]", "-", run_id)[-80:]
 
 
+def run_id(d: Path, h2: Path) -> str:
+  """namespace/task/label: the result folder may have it flattened with `__`, so the rollout's own files say it first."""
+  return str(read_json(d / "metrics.json").get("run_id") or read_json(d / "rollout.json").get("run_id")
+             or d.relative_to(results_root(h2)))
+
+
 def harness_files(d: Path, h2: Path) -> dict[str, Path]:
   """The harness a rollout ran with, by display name: the AGENTS.md installed in its container, then every file of the
   harness tree it was built from (runs/ple/adapt/<namespace>/<task>/harnesses/<label>; `base1` ran `base`)."""
   out = {"AGENTS.md (installed)": d / "AGENTS.md"} if (d / "AGENTS.md").is_file() else {}
   try:
-    ns, task, label = d.relative_to(results_root(h2)).parts[-3:]
+    ns, task, label = Path(run_id(d, h2)).parts[-3:]
   except ValueError:
     return out
   trees = h2 / "runs" / "ple" / "adapt" / ns / task / "harnesses"

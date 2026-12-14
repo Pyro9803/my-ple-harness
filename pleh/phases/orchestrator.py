@@ -1,6 +1,11 @@
-"""Phases: orient -> build -> (verify -> fix | snapshot + optimize)* -> report."""
+"""Phases: orient -> build -> reconcile -> (verify -> fix | snapshot + optimize)* -> report.
 
+Register clerks work from the documents alone, at the same time as orient and build; reconcile files their rows next to
+the build's own. The first audit runs beside a formula audit of the build's code."""
+
+import asyncio
 import contextlib
+import copy
 import os
 import shlex
 import time
@@ -21,17 +26,34 @@ HARD_LIST_LEN = 0.03  # share of the total: the turn that only writes the HARD l
 # the first build ends by ~1.2 h of 6 h, or once it has spent this share of a money cap: then a missing deliverable
 # gets a build step of its own (4 of 4 first builds in v2/v3 ended with none on disk, one after spending 80% of $2)
 BUILD_UNTIL, BUILD_SPEND = 0.80, 0.35
+# Two: with one clerk, 0.70 and 0.83 of the hard requirements were filed, with both 0.90 (probes, 2026-12-14). Whole second
+# builds beside them were dropped for simplicity, not proven useless: in pleh-20261214-051337 (0.269) the first zip of
+# both tasks came from one of them, not from the main line, and it was reconcile that turned its right formula wrong
+REGISTER_CLERKS = 2
+HELPER_GRACE_SEC = 300  # a helper that has not wrapped up this long after its time is dropped
 STOP_WORK = 0.10  # verify/fix/optimize stop here; the rest finishes and reports
-VERIFY_LEN, FIX_LEN = 0.10, 0.12  # longest single step, as shares of the total
+VERIFY_LEN, FIX_LEN, RECONCILE_LEN = 0.10, 0.12, 0.15  # longest single step, as shares of the total
 MIN_STEP_SEC = 180
 REPORT_UNTIL_SEC = 60  # at least; see report_until
 REPORT_SHARE = 0.03
 MAX_ROUNDS = 8
 MAX_OPT_ROUNDS = 3
 SNAP = f"{prompts.HOME}/best/snap.tgz"
+FINAL = f"{prompts.HOME}/best/final.tgz"  # what is handed in, kept while the reporter runs
 SNAP_MAX_BYTES = 500_000_000
 SNAP_BUILD_FILE_MB = 20  # larger files under build/ are caches, not scripts
 HELPERS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "helpers")
+# one auditor asked for both did each worse: it caught a factor applied twice in 2 of 2 reports without the second
+# focus and in 1 of 2 with it (probes, heat-rejection, 2026-12-14)
+FORMULA_FOCUS = {
+    "expressions": "Your part is the expressions; another reviewer follows the arguments passed to them.",
+    "arguments": ("Your part is the arguments; another reviewer compares the expressions. A formula can be right and its"
+                  " argument wrong. List every call of each formula, curve and lookup, follow each argument back to the"
+                  " line that sets it, and name the physical quantity it holds there (a fluid's state before or after the"
+                  " equipment, a load or a capacity, one item or all). Then find where the source sets the same argument"
+                  " and quote both lines. Never answer from the name of a parameter."),
+}
+HELPER_CHARS = 15_000  # of a helper's reply in the next step's message; the rest is in its files
 NOTES_CHARS = 200_000  # notes reached 103 KB in a capable-model run (pleh-20261207-033405); ~50k tokens
 
 
@@ -42,6 +64,7 @@ def on_list(command):
 
 def cap_from_env():
   try:
+    # from submission.yaml env: only (eval/run.py --env-file does not reach the serve container); dev only
     return float(os.environ.get("COST_CAP_USD") or 0)
   except ValueError:
     return 0.0
@@ -62,6 +85,9 @@ class Run:
     # of the last audit, lower is better: (deliverable missing, HARD broken or unchecked, FAIL). shortcut: a noisy
     # count over a HARD list that may grow between rounds; compare on a frozen list if rollbacks look wrong
     self.rank = None
+    # a best snapshot exists and the tree may hold later, unaudited work: a crash must restore it before the grade
+    # (interrogate-20261212 F2: a TypeError through solve() handed in a half-finished fix over the audited snapshot)
+    self.unrestored = False
 
   async def phase(self, name):
     """Logs the start of a step; symptoms carry its name."""
@@ -70,11 +96,76 @@ class Run:
     await self.ctx.event("phase_start", spent=round(self.b.spent, 4), calls=self.b.calls, **self.b.tokens,
                          left=None if self.b.left() is None else round(self.b.left()))
 
+  async def helper(self, name, system, until, ask=None):
+    """One role in a conversation of its own, beside the main line: (text, reason). `ask` is its message when that is
+    not the plain task. Only Stop leaves it: a lost helper costs its help, never the task."""
+    tb = copy.copy(self.tb)
+    tb.shown = []  # images wait here for the conversation that read them
+    ctx = agent.Ctx(self.s, self.b, tb)
+    ctx.symptom.seen, ctx.event.seq = self.ctx.symptom.seen, self.ctx.event.seq
+    ctx.symptom.phase = ctx.event.phase = name
+    await ctx.event("helper_start")
+    msgs = [{"role": "system", "content": self.system(system)},
+            {"role": "user", "content": ask or self.s.instruction}]
+    left = self.b.left()
+    try:
+      text, reason = await asyncio.wait_for(
+          agent.run(ctx, msgs, until), None if left is None else max(left - until, 0) + HELPER_GRACE_SEC)
+    except Stop:
+      raise
+    except Exception as exc:
+      text, reason = "", f"lost: {type(exc).__name__}"
+      await self.s.log(f"{name} {reason} {str(exc)[:300]}")
+    await ctx.event("helper_end", reason=reason, chars=len(text))
+    await self.dump(f"{name} reply", text)
+    return text, reason
+
+  def start_helpers(self):
+    """The register clerks, as {name: task}; they end with the first build."""
+    until = self.b.at(BUILD_UNTIL)
+    jobs = {f"register clerk {n}": prompts.REGISTER.replace("{folder}", f"{prompts.HOME}/register/{n}")
+            for n in range(1, REGISTER_CLERKS + 1)}
+    return {name: asyncio.create_task(self.helper(name, role, until)) for name, role in jobs.items()}
+
+  async def formula_audit(self, until):
+    """What two formula audits of build/ found: one of the expressions, one of the arguments passed to them."""
+    async def one(name, focus):
+      folder = f"{prompts.HOME}/audit/{name}"
+      await self.sh(f"rm -rf {folder} && mkdir -p {folder}")
+      # given the bare task, one auditor of three went on to redesign the plant and reported nothing (probe, 2026-12-14)
+      text, reason = await self.helper(
+          f"formula audit, {name}", prompts.FORMULAS.replace("{folder}", folder).replace("{focus}", focus), until,
+          prompts.FORMULAS_ASK.format(task=self.s.instruction, folder=folder))
+      return text if reason == "done" else f"{text}\n{await self.read(f'{folder}/formulas.md')}".strip()
+
+    return "\n\n".join(await asyncio.gather(*(one(*f) for f in FORMULA_FOCUS.items())))
+
+  async def reconcile_ask(self, helpers):
+    """The follow-up that puts the helpers' results before the builder, or "" when they left none."""
+    replies = {name: (await task)[0] for name, task in helpers.items()}
+    home = prompts.HOME
+    _, files = await self.sh(f"cd {home} 2>/dev/null && find register -type f -size +0 -not -path '*/__pycache__/*'"
+                             f" -printf '%s bytes  {home}/%p\\n' 2>/dev/null | sort -k3 | head -80")
+    if not files.strip():
+      return ""
+    text = "\n\n".join(f"### {name}\n{clip(reply, HELPER_CHARS)}" for name, reply in replies.items() if reply.strip())
+    return prompts.RECONCILE.format(files=files.strip(), replies=text)
+
   async def built(self):
     """Whether at least one listed deliverable is on disk and no longer the file the task supplied."""
     _, listed = await self.sh(on_list(f"grep '^/' {prompts.DELIVERABLES} 2>/dev/null"))
     gone = set((await self.missing()).splitlines())
     return any(p not in gone for p in listed.splitlines())
+
+  async def code_so_far(self):
+    """The follow-up that names the scripts orient left under build/, or "".
+
+    A builder that did not know of them wrote the same code again and overwrote a module the others import
+    (pleh-20261214-023434, seismic)."""
+    _, out = await self.sh(f"cd {prompts.HOME}/build 2>/dev/null && find . -type f -name '*.py' -size +0 | sort"
+                           " | head -40 | xargs -r -d '\\n' wc -l")
+    files = [line for line in out.splitlines() if line.strip().endswith(".py")]
+    return prompts.CODE_SO_FAR.format(files="\n".join(files)) if files else ""
 
   async def mark_start(self):
     """Remembers the listed deliverables already on disk once orient (which writes none) is done: the task's stubs.
@@ -106,12 +197,12 @@ class Run:
   def report_until(self):
     return max(REPORT_UNTIL_SEC, self.b.at(REPORT_SHARE))
 
-  def fix_until(self):
+  def fix_until(self, length=FIX_LEN):
     """Wrap-up threshold of a fix: it ends with a full verify step and the report still ahead.
 
     Unaudited work is never handed in, so a fix the final check cannot finish auditing is wasted (pleh-20261208-145929:
     fix 7 began with 1754 s left, the final check got 561 s against verifies of 305-745 s and was cut short)."""
-    return max(self.step_until(FIX_LEN), self.report_until() + MIN_STEP_SEC + self.b.at(VERIFY_LEN))
+    return max(self.step_until(length), self.report_until() + MIN_STEP_SEC + self.b.at(VERIFY_LEN))
 
   async def sh(self, command, timeout=120):
     try:
@@ -127,7 +218,8 @@ class Run:
       return ""
 
   async def notes(self):
-    """The notes, plus the latest handover state when a builder wrote one."""
+    """The notes, plus the latest handover state when a builder wrote one (a separate file: a handover written into
+    the notes once overwrote 21 KB of requirements with 6 KB of status)."""
     notes = await self.read(prompts.NOTES) or "(no notes file yet)"
     hand = await self.read(prompts.HANDOVER_FILE)
     if hand:
@@ -188,6 +280,31 @@ class Run:
     # a handover written after the snapshot describes the discarded work, and Run.notes appends it for the reporter
     code, out = await self.sh(f"[ -f {SNAP} ] && rm -f {prompts.HANDOVER_FILE}; tar -xzf {SNAP} -P && echo OK", 300)
     await self.s.log(f"restored best snapshot: {out.strip()[-200:]}")
+
+  @contextlib.asynccontextmanager
+  async def deliverables_locked(self):
+    """Puts back every deliverable that the enclosed step changed or removed.
+
+    Told not to, the reporter still replaced the restored best version with a later build it found in a scratch folder
+    (both tasks of pleh-20261214-023434; one lost 0.014, the other won 0.035 by luck)."""
+    home = f"{prompts.HOME}/"
+    before = {p: d for p, d in (await self.sums()).items() if not p.startswith(home)}
+    if before:
+      paths = " ".join(shlex.quote(p) for p in before)
+      _, out = await self.sh(f"mkdir -p {prompts.HOME}/best && tar -czf {FINAL} -P -- {paths} && echo OK", 300)
+      if "OK" not in out:
+        await self.s.log(f"deliverables not locked: {out.strip()[-200:]}")
+        before = {}
+    try:
+      yield
+    finally:
+      if before:
+        _, out = await self.sh(f"sha256sum -- {paths} 2>/dev/null", 300)
+        now = {path: digest for digest, _, path in (line.partition("  ") for line in out.splitlines())}
+        if changed := sorted(p for p in before if now.get(p) != before[p]):
+          _, out = await self.sh(f"tar -xzf {FINAL} -P && echo OK", 300)
+          await self.s.log(f"deliverables put back after the report: {out.strip()[-200:]}")
+          await self.ctx.symptom("reporter_edited", " ".join(changed))
 
   def missing_note(self, gone):
     if gone == "NO_LIST":
@@ -284,19 +401,25 @@ class Run:
     if changed := sorted(p for p in before.keys() | after.keys() if before.get(p) != after.get(p)
                          and (p in before or not p.startswith(f"{prompts.HOME}/build/"))):
       await self.ctx.symptom("verifier_edited", " ".join(changed))
-    if reason in ("wrap_up", "broke"):  # an audit cut short never passes
+    cut = reason in ("wrap_up", "broke")  # an audit cut short never passes
+    if cut:
       why = "ran out of time" if reason == "wrap_up" else "stopped on a model error"
-      await self.ctx.event("audit", verdict="FAIL", said=verdict.parse(text), cut_short=reason)
-      return "FAIL", (text or "(the verifier gave no report)") + (
+      text = (text or "(the verifier gave no report)") + (
           f"\n(The verifier {why} before finishing; any PASS above is treated as FAIL: the audit is incomplete.)")
+      # one whose wrap-up still wrote the whole report ranks its version, each unchecked requirement counted as a gap:
+      # without it the only full audit was the first, and the worst version came back (pleh-20261214-023434, seismic)
+      if reason == "broke" or not verdict.full_report(text):
+        await self.ctx.event("audit", verdict="FAIL", said=verdict.parse(text), cut_short=reason)
+        return "FAIL", text
     gone = await self.missing()  # a weak verifier once passed five missing files
     found = ([self.missing_note(gone)] if gone else []) + [f"HARD: {x}" for x in broken] + [
         f"Audit incomplete: {x}" for x in gaps]
     await self.s.log(f"hard checks: {len(broken)} broken or unregistered, {len(gaps)} audit gaps")
-    last = verdict.parse(text) if not found else "FAIL"
+    last = verdict.parse(text) if not found and not cut else "FAIL"
     self.rank = (bool(gone), sum(map(verdict.weight, broken + gaps)), last != "PASS")
     await self.ctx.event("audit", verdict=last, said=verdict.parse(text), broken=broken, gaps=gaps,
-                         missing=gone.splitlines(), rank=self.rank, edited=changed)
+                         missing=gone.splitlines(), rank=self.rank, edited=changed,
+                         **({"cut_short": reason} if cut else {}))
     if not found:
       return last, text
     return "FAIL", text + "\n(The harness found these; any PASS above counts as FAIL.)\n" + "\n".join(found)
@@ -312,6 +435,16 @@ class Run:
     await s.log(f"model {agent.MODEL}, effort {agent.EFFORT}, cap {b.cap}")
     await self.ctx.event("run_start", model=agent.MODEL, effort=agent.EFFORT, cap=b.cap, total=b.total)
 
+    helpers = self.start_helpers()
+    try:
+      return await self.main_line(helpers)
+    finally:
+      for task in helpers.values():  # none outlives the run, whatever ended it
+        task.cancel()
+      await asyncio.gather(*helpers.values(), return_exceptions=True)
+
+  async def main_line(self, helpers):
+    s, b = self.s, self.b
     # orient
     await self.phase("orient")
     msgs = [{"role": "system", "content": self.system(prompts.ORIENT)},
@@ -348,7 +481,7 @@ class Run:
     # spent 2.3 h, flash ones $1.9, on the hardest computation first and left nothing to grade)
     halfway = (None if left is None else (left + until) / 2,
                None if spend_until is None else (b.spent + spend_until) / 2, nothing_on_disk)
-    await self.work(until, spend_until=spend_until, checkpoint=halfway)
+    await self.work(until, await self.code_so_far(), spend_until=spend_until, checkpoint=halfway)
     gone = await self.missing()
     if gone == "NO_LIST" or any(not p.startswith("/") for p in gone.splitlines()):
       await self.ctx.symptom("bad_deliverables_list", gone[:300])
@@ -358,6 +491,11 @@ class Run:
       await self.work(self.step_until(FIX_LEN), self.missing_note(gone))
     if not await self.built():
       await self.ctx.symptom("nothing_built", (await self.missing())[:300])
+
+    if ask := await self.reconcile_ask(helpers):
+      if self.time_for(until := self.fix_until(RECONCILE_LEN)):
+        await self.phase("reconcile")
+        await self.work(until, ask)
 
     # the best audited version is kept, a failing one too: a run with no PASS hands in its best round, not its last
     # unaudited fix (heat-rejection, pleh-20261207-212409: 1 limit broken in round 5, then fix 5 went in unchecked)
@@ -371,17 +509,24 @@ class Run:
         await self.ctx.event("snapshot", ok=kept, rank=self.rank, best_before=best)
         if kept:
           best = self.rank
+          self.unrestored = True
 
     for n in range(MAX_ROUNDS):
       if not self.verify_room(self.step_until(VERIFY_LEN)):
         break
       await self.phase(f"verify {n + 1}")
-      last, report = await self.verify(self.step_until(VERIFY_LEN))
+      until, differs = self.step_until(VERIFY_LEN), False
+      if n == 0 and REGISTER_CLERKS:
+        (last, report), formulas = await asyncio.gather(self.verify(until), self.formula_audit(until))
+        differs = "DIFFERS" in formulas
+        report += f"\n\n## Formula audit (another reviewer: the code under build/ against its sources)\n{formulas}"
+      else:
+        last, report = await self.verify(until)
       dirty = self.rank is None  # a cut-short audit leaves the work unchecked: the final check may still fit
       await s.log(f"round {n + 1}: verifier {last}; {b.summary()}")
       await self.dump(f"round {n + 1} verifier report", report)
       await keep_if_best()
-      if last == "PASS":
+      if last == "PASS" and not differs:
         if opt_rounds >= MAX_OPT_ROUNDS:
           break
         opt_rounds += 1
@@ -390,7 +535,7 @@ class Run:
         follow = prompts.FIX.format(report=report)
       if not self.time_for(self.fix_until()):
         break
-      await self.phase(f"{'optimize' if last == 'PASS' else 'fix'} {n + 1}")
+      await self.phase(f"{'optimize' if last == 'PASS' and not differs else 'fix'} {n + 1}")
       await self.work(self.fix_until(), follow)
       dirty = True
 
@@ -409,6 +554,7 @@ class Run:
     if best is not None and (dirty or self.rank is None or self.rank > best):
       await self.ctx.event("restore", best=best, last=self.rank, unaudited_work=dirty)
       await self.restore()
+    self.unrestored = False  # from here the tree holds the version to hand in; a crash must not roll back a rescue
 
     # a missing deliverable scores zero: spend the time and money kept back to write what exists
     gone, left = await self.missing(), b.left()
@@ -422,7 +568,8 @@ class Run:
     msgs = [{"role": "system", "content": self.system(prompts.REPORT)},
             {"role": "user", "content": f"## Task\n{s.instruction}\n\n## Notes\n{await self.notes()}"}]
     if not b.money_hard():
-      await agent.run(self.ctx, msgs, self.report_until() / 3, final=True)
+      async with self.deliverables_locked():
+        await agent.run(self.ctx, msgs, self.report_until() / 3, final=True)
     await s.log(f"symptoms: {self.ctx.symptom.summary()}")
     await s.log(f"done: {b.summary()}")
     await self.ctx.event("run_end", spent=round(b.spent, 4), calls=b.calls, **b.tokens,
@@ -440,8 +587,14 @@ async def solve(session):
     await live.log(f"stopped early on symptom {stop}; symptoms: {run.ctx.symptom.summary()}")
     await run.ctx.event("run_end", stopped_on=str(stop), spent=round(run.b.spent, 4), calls=run.b.calls,
                         **run.b.tokens, symptoms=dict(run.ctx.symptom.seen))
+    if run.unrestored:
+      await run.restore()
     await run.trace()
     return f"Stopped early by the harness (dev mode) on symptom {stop}."
   except BaseException:
+    # what is on disk is graded even after a crash: unaudited work must not replace the best audited snapshot
+    if run.unrestored:
+      with contextlib.suppress(Exception):
+        await run.restore()
     await run.trace()  # solve() traces before its report; this covers a crash before that
     raise

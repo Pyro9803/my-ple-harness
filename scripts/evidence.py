@@ -234,7 +234,7 @@ def write_run(run_dir, out, vals):
     raise ValueError(f"{run_dir}: no readable results.json")
   meta = load_json(os.path.join(run_dir, "run_meta.json")) or {}
   label = label_of(run_dir, meta)
-  local = free_run(r.get("model_base_url"), meta.get("env"))
+  local = free_run(r.get("model_base_url"), meta.get("env"), r.get("model"))
   dest = os.path.join(out, "runs", run)
   os.makedirs(dest, exist_ok=True)
   for name in os.listdir(dest):  # this script's files only: folders such as live/ come from other tools
