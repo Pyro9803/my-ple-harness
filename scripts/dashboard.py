@@ -841,9 +841,9 @@ def _solo_row(d: Path, s: dict, status, stopped_detail, note, graded: Path | Non
 def h2_row(d: Path, h2: Path):
   """One Harness² rollout as a trial row: OpenCode in the task image, no pleh, graded by the task's checker."""
   root = h2_trials.results_root(h2)
-  run_id = str(d.relative_to(root))
-  parts = Path(run_id).parts
   metrics, launch = h2_trials.read_json(d / "metrics.json"), h2_trials.read_json(d / "rollout.json")
+  run_id = str(metrics.get("run_id") or launch.get("run_id") or d.relative_to(root))
+  parts = Path(run_id).parts
   s = h2_trials.session(d / h2_trials.SESSION)
   model_full = metrics.get("model") or launch.get("model") or h2_trials.solver_model(h2)
   first = s["start"] / 1000 if s["start"] else launch.get("started") or d.stat().st_ctime
@@ -890,7 +890,10 @@ def trial_path(runs: Path, rel: str) -> Path:
   if rel.startswith(h2_trials.PREFIX):
     if H2 is None:
       raise ValueError("no Harness² checkout (--h2)")
-    return inside(h2_trials.results_root(H2), rel[len(h2_trials.PREFIX):])
+    root = h2_trials.results_root(H2)
+    rel_id = rel[len(h2_trials.PREFIX):]
+    nested = inside(root, rel_id)
+    return nested if nested.exists() else inside(root, rel_id.replace("/", "__"))
   return inside(runs, rel)
 
 
