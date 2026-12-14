@@ -225,3 +225,29 @@ def test_numbered_and_bold_headings_and_zero_padded_ids_parse():
     assert broken == []
   gaps, _, _ = verdict.hard_issues("## HARD checks\n" + row, "", "R01 | drift | 0.55 in")
   assert not any("no line" in g for g in gaps)
+
+
+def test_a_reply_with_no_choices_is_paid_for_and_its_wait_ends_before_the_deadline(monkeypatch):
+  empty = reply_done()
+  empty.choices = []
+  ctx, s, tb, reqs = ctx_with(monkeypatch, [empty, reply_done()])
+  monkeypatch.setattr(agent, "RETRY_WAITS", (300,))
+  monkeypatch.setattr(ctx.budget, "left", lambda: agent.SAFETY_SEC + 10)
+  waits = []
+
+  async def sleep(sec):
+    waits.append(sec)
+
+  monkeypatch.setattr(agent.asyncio, "sleep", sleep)
+  asyncio.run(agent.run(ctx, msgs(), until=0.0))
+  assert waits == [10] and ctx.budget.calls == 2
+
+
+def test_a_refused_output_limit_is_halved_and_a_full_context_is_not(monkeypatch):
+  refused = ApiErr("max_completion_tokens exceeds maximum of 16384 tokens", 400)
+  ctx, s, tb, reqs = ctx_with(monkeypatch, [refused, reply_done()])
+  assert asyncio.run(agent.run(ctx, msgs(), until=0.0)) == ("done", "done")
+  assert reqs[1]["max_completion_tokens"] == reqs[0]["max_completion_tokens"] // 2
+  full = ApiErr("input length and max_tokens exceed context limit: 188240 + 21333 > 200000 tokens", 400)
+  ctx, s, tb, reqs = ctx_with(monkeypatch, [full])
+  assert asyncio.run(agent.run(ctx, msgs(), until=0.0))[1] == "wrap_up" and len(reqs) == 1

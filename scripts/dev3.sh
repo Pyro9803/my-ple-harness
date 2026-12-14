@@ -39,8 +39,13 @@ fi
   > /tmp/record_round.log 2>&1 &
 recorder=$!
 trap 'kill "$recorder" 2>/dev/null; rm -rf "$(dirname "$stage")"' EXIT
-# a wall-clock stop in case the harness's own limit fails again: 20 min over it covers the image build and grading
-timeout --signal=INT --kill-after=300 "$((limit_sec + 1200))" \
+# a wall-clock stop in case the harness's own limit fails again: one limit per batch of tasks that run at once
+# (LOCAL_TRIALS; a hosted model is counted as one at a time), and 20 min for the image build and grading
+n=$(tr ',' '\n' <<< "$tasks" | grep -c .)
+at_once=1
+[ ${#extra[@]} -gt 0 ] && at_once=${LOCAL_TRIALS:-1}
+batches=$(((n + at_once - 1) / at_once))
+timeout --signal=INT --kill-after=300 "$((batches * limit_sec + 1200))" \
   uv run python eval/run.py "$stage" --tasks "$tasks" --attempts 1 --no-export --env-file local.env "${extra[@]}" \
   --out "$out" || true
 label=${1:-$sha}

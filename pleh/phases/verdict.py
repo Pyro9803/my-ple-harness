@@ -97,12 +97,13 @@ _MEMBERS = re.compile(r"(?<![\w/-])\d+\s*(?:of|/)\s*\d+(?![\w/-])|\b\d+\s+(?:[\w
 # 190743 verify 3: '12 of 17 marks hold' with utilization 0.63, the share that held, read as inside the limit).
 # Every verb that means met counts ('15 of 17 piers pass' audited met in interrogate-20261212 F3); verbs that mean
 # checked (confirmed, matched, verified ...) stay out: 'k of N confirmed' leaves members unchecked, not broken
-_HOLDS = r"(?:holds?|exact(?:ly)?|agrees?|pass(?:es|ed)?|ok(?:ay)?|met|meets?|satisf\w*|compl(?:y|ies|iant|ied)|within|correct)\b(?!-)"
+_HOLDS = r"(?:holds?|match(?:es)?|exact(?:ly)?|agrees?|pass(?:es|ed)?|ok(?:ay)?|met|meets?|satisf\w*|compl(?:y|ies|iant|ied)|within|correct)\b(?!-)"
 _HOLD = re.compile(_NUM + _OF + r"(\d+)\s+" + _WORDS + _HOLDS
-                   + r"|" + _NUM + r"\s+(?:[a-z][a-z/-]*\s*){0,3}?[,;]\s*(\d+)\s+(?:[a-z][a-z/-]*\s+)?" + _HOLDS
+                   + r"|" + _NUM + r"\s+(?:[a-z][a-z/-]*\s*){0,3}?[,;]\s*(\d+)\s+(?:(?!not\b)[a-z][a-z/-]*\s+)?" + _HOLDS
                    + r"|" + _HOLDS + r"\s+(?:for|in|on|at)\s+" + _NUM + _OF + r"(\d+)",  # 'holds for 15 of 17 piers'
                    re.I)  # '25 pairs, 23 (pairs) hold'; not '18 bays, 5 exit doors exact'
-_NOT_HOLD = re.compile(_NUM + _OF + r"\d+\s+(?:[a-z][a-z/-]*\s+){0,3}?not\s+" + _HOLDS, re.I)  # '5 of 17 do not hold'
+_NOT_HOLD = re.compile(r"(?:" + _NUM + _OF + r"\d+\s+|(?<=[,;])\s*(\d+)\s+)(?:[a-z][a-z/-]*\s+){0,3}?not\s+" + _HOLDS,
+                       re.I)  # '5 of 17 do not hold', '25 of 25 checked, 2 not met'
 # a member the verifier did not check may be broken (pleh-20261208-190743: '13 of 17 confirmed, 4 could not be
 # resolved' passed as met, and that round was restored as best)
 _NOT_CHECKED = (r"(?:unresolved|unchecked|unconfirmed|unverified|spot[ -](?:check|match)\w*"
@@ -147,6 +148,15 @@ def _unchecked(text, broken=False):
 
 
 def _use(cell):
+  """_limit_share(cell), with its '>' read: '>1.0' is over the limit, and '>0.9' or '≥1' do not say whether it is met."""
+  u = _limit_share(cell)
+  more = re.match(r"[^\d.]*?(>=|[>≥])", cell)
+  if more and isinstance(u, float) and u <= 1.0:
+    return True if u == 1.0 and more.group(1) == ">" else "?"
+  return u
+
+
+def _limit_share(cell):
   """The utilization a cell shows: True when it says the limit is broken, the number it starts with, None for met
   or no utilization, and '?' for a cell that starts with neither.
 
@@ -187,7 +197,7 @@ def _use(cell):
 
 # the registered cell must say the quantity is in the register, or that no register applies: 'missing', 'absent',
 # 'false' and an empty cell all passed before (interrogate-20261212 F5), and 'not required' failed as broken (F6)
-_REG_OK = re.compile(r"(?:yes|y|✓|n/?a|none|registered|added|included|present|listed|exempt"
+_REG_OK = re.compile(r"[✓✔]|(?:yes|y|n/?a|none|registered|added|included|present|listed|exempt"
                      r"|not?\s+regist\w+\s+(?:is\s+)?(?:required|needed)|not\s+(?:required|applicable|needed))\b", re.I)
 
 
@@ -221,11 +231,12 @@ def hard_issues(report, notes, hard_list=""):
     quantity, value, (limit, use, registered, script) = cells[1], " | ".join(cells[2:-4]), cells[-4:]
     u = _use(use)
     short = any((int(m[3]) < int(m[2])) if m[2] else (int(m[0]) < int(m[1])) if m[0] else (int(m[4]) < int(m[5]))
-                for m in _HOLD.findall(value)) or any(int(k) for k in _NOT_HOLD.findall(value))
+                for m in _HOLD.findall(value)) or any(int(a or b) for a, b in _NOT_HOLD.findall(value))
     if u is True or (isinstance(u, float) and u > 1.0) or short:
       broken.append(f"R{n} {quantity}: {value} against the limit {limit} (utilization {use})")
     elif u == "?":
-      gaps.append(f"R{n}: utilization '{use}' starts with neither a number nor met / not met")
+      gaps.append(f"R{n}: utilization '{use}' " + ("does not show whether the limit is met" if re.search("[>≥]", use) else
+                                                   "starts with neither a number nor met / not met"))
     if left := _unchecked(value + " ; " + use, bool(broken) and broken[-1].startswith(f"R{n} ")):
       gaps.append(f"R{n}: {quantity}: {left} unchecked member{'s' * (left > 1)}: check them")
     # a total passed a set requirement member by member (pleh-20261208-145929: '10 struts, 169.5 ft' met, while one
@@ -243,6 +254,18 @@ def hard_issues(report, notes, hard_list=""):
 
 DEFAULT_TOLERANCE_PCT = 5.0  # shortcut: a guess for a task that states no tolerance for a re-analysis
 _NUMBER = re.compile(r"\d+(?:\.\d+)?(?:e[+-]?\d+)?", re.I)
+
+
+def _differs(cell, tolerance):
+  """Whether a difference cell is over the tolerance in %, or None when it starts with neither a number nor a verdict."""
+  low = cell.lower().lstrip("~≈<>=+-−± ")
+  if d := re.match(_NUMBER, low.replace(",", "")):
+    return float(d.group()) > tolerance
+  if re.match(r"(exact(ly)?\s+)?(match|same|identical|equal)", low):
+    return False
+  if re.match(r"differ|mismatch|(does\s+)?not\s+(match|equal|the same|within)|no\s+match|inf|undefined|outside|exceed", low):
+    return True
+  return None
 
 
 def reported_issues(report):
@@ -270,12 +293,8 @@ def reported_issues(report):
       rows[(tuple(under), *(c.lower() for c in cells[:3]))] = cells + [""]  # a tolerance left blank
   broken = []
   for quantity, where, reported, own, diff, tolerance in (c[:6] for c in rows.values()):
-    # one line for several items ('−0.01 / −0.01 / -0.76', one per plant): the largest difference is judged
-    parts = re.split(r"\s+/\s+", diff.replace("−", "-"))
-    if len(parts) > 1 and all(re.match(r"[~≈<>=+\-± ]*\d", p) for p in parts):
-      diff = max(parts, key=lambda p: float(_NUMBER.search(p.replace(",", "")).group()))
     low = diff.lower().lstrip("~≈<>=+-−± ")
-    d, t = re.match(_NUMBER, low.replace(",", "")), _NUMBER.search(tolerance.replace(",", ""))
+    t = _NUMBER.search(tolerance.replace(",", ""))
     # header vocab: 'Diff %', 'Δ %', '% diff', 'Delta %', 'Diff (%)' are the header of a table, not a judged
     # difference (interrogate-20261212 F6); 'differs' is data and must not match
     if (low.startswith("difference")
@@ -284,17 +303,12 @@ def reported_issues(report):
       continue  # the header of a table, or its |---| line
     # only how the cell starts counts, as the prompt asks: a number, match, or differs. Guessing at free wording
     # passed "unable to compare within tolerance" and "differs (own value is 0)"
-    if d:
-      off = float(d.group()) > (float(t.group()) if t else DEFAULT_TOLERANCE_PCT)
-    elif re.match(r"(exact(ly)?\s+)?(match|same|identical|equal)", low):
-      off = False
-    elif re.match(r"differ|mismatch|(does\s+)?not\s+(match|equal|the same|within)|no\s+match|inf|undefined|outside|exceed", low):
-      off = True
-    else:
+    # one line may hold several items ('−0.01 / −0.01 / −0.76', one per plant): each is judged
+    off = [_differs(p, float(t.group()) if t else DEFAULT_TOLERANCE_PCT) for p in re.split(r"\s+/\s+", diff)]
+    if None in off:
       gaps.append(f"{quantity} in {where}: the difference from your own value must start with a number in %, or"
                   f" with match or differs, not '{diff}'")
-      continue
-    if off:
+    if True in off:
       broken.append(f"{quantity} in {where}: reported {reported}, recomputed {own} (difference {diff}, tolerance"
                     f" {tolerance or 'not given'})")
   return gaps + ([] if seen else ["no ## Reported values section"]), broken

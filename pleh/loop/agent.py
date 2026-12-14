@@ -36,6 +36,8 @@ CACHE_MARK = "claude" in MODEL.lower()
 CONTEXT_FULL = re.compile(
     r"context.?(length|window)|prompt is too long|maximum prompt length"
     r"|exceed[^.]{0,40}(token|context)", re.I)
+# a refusal of the output limit itself ('max_completion_tokens exceeds maximum of 16384 tokens'), not of prompt + output
+OUTPUT_LIMIT = re.compile(r"^(?!.*(?:context|prompt|input|messages)).*max_?(?:completion_?|output_?)?tokens", re.I | re.S)
 GAVE_UP = re.compile(
     r"\b(?:I|we)\s+(?:cannot|can't|can not|am unable to|are unable to|do not have|don't have|have no)\s+"
     r"(?:\w+\s+){0,2}?(?:access|read|open|proceed|complete|generate|produce|perform|fulfil|fulfill)\b", re.I)
@@ -191,7 +193,7 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
       status = getattr(exc, "status_code", None)
       await ctx.event("call_failed", seconds=round(time.monotonic() - began, 1), status=status,
                       error=str(exc)[:300], wrap_up=wrap_up, headers=limit_headers(exc))
-      if status in (400, 413, 422) and CONTEXT_FULL.search(str(exc)):
+      if status in (400, 413, 422) and CONTEXT_FULL.search(str(exc)) and not OUTPUT_LIMIT.search(str(exc)):
         if shorten(messages):
           await s.log("context full: cut old tool results")
           continue
@@ -230,17 +232,6 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
       await s.log(f"model call failed ({str(exc)[:200]}); again in {wait:.0f} s")
       await asyncio.sleep(wait)
       continue
-    if not reply.choices:  # a well-formed HTTP reply with no choice crashed the run (interrogate-20261212 F2)
-      await ctx.event("call_failed", seconds=round(time.monotonic() - began, 1), error="reply has no choices",
-                      wrap_up=wrap_up)
-      wait = next(waits, None)
-      if wait is None:
-        await ctx.symptom("model_broken", "reply has no choices")
-        return head, "broke"
-      await s.log(f"reply has no choices; again in {wait:.0f} s")
-      await asyncio.sleep(wait)
-      continue
-    waits, last_err = iter(RETRY_WAITS), ""
     prompt_tokens = 0
     if reply.usage:
       details = getattr(reply.usage, "prompt_tokens_details", None)
@@ -251,6 +242,19 @@ async def run(ctx, messages, until, final=False, handover=False, past_soft_cap=F
       await s.usage(MODEL, prompt_tokens, reply.usage.completion_tokens, cached)
       if b.calls % 10 == 0:  # live spend for scripts/dashboard.py
         await s.log(f"cost: {b.summary()}")
+    if not reply.choices:  # a well-formed HTTP reply with no choice crashed the run (interrogate-20261212 F2)
+      await ctx.event("call_failed", seconds=round(time.monotonic() - began, 1), error="reply has no choices",
+                      wrap_up=wrap_up)
+      wait = next(waits, None)
+      if wait is None:
+        await ctx.symptom("model_broken", "reply has no choices")
+        return head, "broke"
+      if left is not None:
+        wait = max(min(wait, left - SAFETY_SEC), 1)
+      await s.log(f"reply has no choices; again in {wait:.0f} s")
+      await asyncio.sleep(wait)
+      continue
+    waits, last_err = iter(RETRY_WAITS), ""
     message = reply.choices[0].message
     cut = reply.choices[0].finish_reason == "length"
     out = reply.usage.completion_tokens if reply.usage else ctx.max_out

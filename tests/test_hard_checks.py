@@ -500,3 +500,29 @@ def test_one_difference_cell_for_several_items_is_judged_by_the_largest():
   gaps, broken = judge("−0.01 / −7.2 / −0.76")
   assert gaps == [] and len(broken) == 1
   assert len(judge("0.1 / not computed")[0] + judge("0.1 / not computed")[1]) <= 1
+
+
+def test_a_share_that_matches_and_a_count_that_is_not_met_are_told_apart():
+  def broken(value, use="0.96"):
+    return verdict.hard_issues(f"## HARD checks\nR1 | marks | {value} | exact | {use} | yes | /tmp/v/a.py\n", "")[1]
+
+  assert len(broken("24 of 25 pairs match")) == 1 and broken("25 of 25 pairs match", "1.00") == []
+  assert broken("25 of 25 checked, 0 not met") == [] and len(broken("25 of 25 checked, 2 not met")) == 1
+
+
+def test_an_operator_in_front_of_a_utilization_is_read():
+  want = {">1.000": True, "> 1": True, ">1.2": 1.2, "1": 1.0, "≤1": 1.0, "<1.0": 1.0, "≥1": "?", ">0.9": "?", ">= 1.0": "?", "D/C > 1.0": True}
+  assert {cell: verdict._use(cell) for cell in want} == want
+
+
+def test_every_part_of_a_difference_cell_is_judged():
+  def judge(cell):
+    gaps, broken = verdict.reported_issues(f"## Reported values\nfan energy | B3 | a / b | c / d | {cell} | 5\n")
+    return len(gaps), len(broken)
+
+  assert judge("0.1 / differs") == (0, 1) and judge("0.1 / match") == (0, 0)
+  assert judge("0.1 / −7.2 / not computed") == (1, 1) and judge("0.1 / not computed") == (1, 0)
+
+
+def test_a_tick_says_the_quantity_is_registered():
+  assert verdict.hard_issues("## HARD checks\nR1 | a | 1 ft | 2 ft | 0.5 | ✓ | /tmp/v/a.py\n", "")[1] == []
