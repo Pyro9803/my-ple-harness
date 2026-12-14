@@ -75,6 +75,14 @@ def hard_ids(notes, hard_list=""):
 # they kept the run from PASS and so from any optimize step. The flips behind the old rule (pleh-20261208-145929: shear
 # graded 505 > 474 plf, deflection 4.11 > 4.00 in, audited 3.00) were wrong derivations, 7-37% off
 NEAR_LIMIT = 0.95
+_REPORTED = re.compile(r"^#+\s+(?:[\d.]+\s*)?Reported values\b", re.I | re.M)
+
+
+def full_report(report):
+  """Whether an audit report has HARD check lines and got as far as its last section, the reported values."""
+  return bool(_REPORTED.search(report)) and any(_ROW.match(line) for line in report.splitlines())
+
+
 _SET = re.compile(r"\b(?:each|every|all)\b", re.I)
 _NUM = r"(?<![\w/.,-])(?<!\bvs )(\d+)"  # a whole count: not part of an id, a decimal or 'a vs b'
 _WORDS = r"(?:(?!not\b)[a-z][a-z/-]*\s+){0,2}?"  # up to two words between a count and what it counts, not 'not'
