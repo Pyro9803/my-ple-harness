@@ -2,9 +2,9 @@
 """Runs one task with Google's own Antigravity CLI (`agy`, headless) and no pleh: is a low score the model or the harness?
 
   python3 scripts/agy_solo.py --image <task env image> --instruction <file> --out <new folder>
-      [--model gemini-4-neon-high] [--minutes 120] [--stages solve,check]
+      [--model gemini-4-neon-high] [--minutes 120] [--stages solve,audit,check]
 
-The stages and their texts are those of ../agy-entry (stages.py, selfcheck.py); the files are saved after each stage as
+The stages and their texts are those of agy-entry (stages.py, selfcheck.py, clauses.py); the files are saved after each stage as
 work_<stage>.tar.gz, so one run measures what every stage adds. agy's own system prompt stays, which the entry replaces.
 
 agy runs here, signed in, in an empty folder, with its own tools denied. It works only through the two tools of the MCP
@@ -24,7 +24,7 @@ import sys
 import time
 import uuid
 
-ENTRY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "agy-entry")
+ENTRY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "agy-entry")
 sys.path.insert(0, ENTRY)
 import stages  # noqa: E402
 
@@ -136,10 +136,9 @@ def last_run(stream, offset):
   return conversation, error, text
 
 
-def findings(box, workdir):
-  r = subprocess.run(["docker", "exec", "-w", workdir, box, "timeout", "300", "python3", "/tmp/.selfcheck/selfcheck.py", ".",
-                      "/tmp/.selfcheck/task.md", "/tmp/.selfcheck/start"], capture_output=True, text=True)
-  return r.stdout.strip()[:12_000] if r.returncode == 0 else "(the script could not run here; open every file yourself)"
+def output(box, workdir, command):
+  r = subprocess.run(["docker", "exec", "-w", workdir, box, "timeout", "300", "bash", "-c", command], capture_output=True, text=True)
+  return r.stdout.strip()[:12_000] if r.returncode == 0 else stages.NO_SCRIPT
 
 
 def save_work(box, path):
@@ -155,7 +154,7 @@ def main():
   p.add_argument("--model", default="gemini-4-neon-high")
   p.add_argument("--workdir", default="/workspace")
   p.add_argument("--minutes", type=int, default=120)
-  p.add_argument("--stages", default="solve,check")
+  p.add_argument("--stages", default="solve,audit,check", help="the next ones of stages.py also need enough time left")
   a = p.parse_args()
   out, box = os.path.abspath(a.out), f"agy-solo-{uuid.uuid4().hex[:10]}"
   cwd = os.path.join(out, "empty")
@@ -174,10 +173,9 @@ def main():
   subprocess.run(["docker", "run", "-d", "--rm", "--network", "none", "--name", box, "--entrypoint", "sleep", a.image,
                   str(a.minutes * 60 + 1800)], check=True, stdout=subprocess.DEVNULL)
   subprocess.run(["docker", "exec", box, "touch", "/.agy_start"], check=True)
-  subprocess.run(["docker", "exec", box, "mkdir", "-p", "/tmp/.selfcheck"], check=True)
-  for name, data in (("selfcheck.py", open(os.path.join(ENTRY, "selfcheck.py"), "rb").read()), ("task.md", task.encode()),
-                     ("start", b"")):
-    subprocess.run(["docker", "exec", "-i", box, "sh", "-c", f"cat > /tmp/.selfcheck/{name}"], input=data, check=True)
+  subprocess.run(["docker", "exec", box, "mkdir", "-p", stages.BOX], check=True)
+  for name, data in (*((n, open(os.path.join(ENTRY, n), "rb").read()) for n in stages.SCRIPTS), ("task.md", task.encode()), ("start", b"")):
+    subprocess.run(["docker", "exec", "-i", box, "sh", "-c", f"cat > {stages.BOX}/{name}"], input=data, check=True)
   start, stream, done, error, code = time.time(), os.path.join(out, "stream.jsonl"), {}, None, None
 
   def agy(text, *flags):
@@ -190,24 +188,25 @@ def main():
                             input=(json.dumps({"event": "user", "message": {"role": "user", "content": text}}) + "\n").encode(),
                             cwd=cwd, stdout=so, stderr=se, timeout=left + 300).returncode
     return code, *last_run(stream, offset)
-  talk = None
+  talk, stage, wanted = None, "solve", a.stages.split(",")
   try:
-    for stage in a.stages.split(","):
-      if done and time.time() - start > a.minutes * 60 - 900:
-        break
-      found = findings(box, a.workdir) if done else ""
+    while stage in wanted:
+      found = output(box, a.workdir, {"audit": stages.LIST, "check": stages.FINDINGS}[stage]) if done else ""
       with open(os.path.join(out, f"findings_{stage}.txt"), "w", encoding="utf-8") as f:
         f.write(found)
       if stage == "check":
         code, _, error, text = agy(stages.CHECK.format(findings=found), "--conversation", talk)
       else:
-        code, talk, error, text = agy(intro.replace("{task}", task), "--new-project")
+        code, talk, error, text = agy(intro.replace("{task}", stages.audit(task, found) if stage == "audit" else task), "--new-project")
       if code or error:
         break
       save_work(box, os.path.join(out, f"work_{stage}.tar.gz"))
       with open(os.path.join(out, f"final_{stage}.md"), "w", encoding="utf-8") as f:
         f.write(text or "")
       done[stage] = round((time.time() - start) / 60, 1)
+      stage = stages.following(stage, a.minutes * 60 - (time.time() - start))
+      if stage == "audit" and stage not in wanted:
+        stage = "check"
   except subprocess.TimeoutExpired:
     code = "killed at the time limit"
   finally:

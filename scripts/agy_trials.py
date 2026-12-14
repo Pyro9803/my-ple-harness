@@ -35,7 +35,7 @@ def grader_score(verifier: Path) -> float | None:
 def stage_scores(d: Path) -> dict:
   """{stage: (score, the folder that holds the stage's verifier/)} of a round's trial, in the order of the stages."""
   found = {}
-  for stage in ("solve", "check", "review", "last"):
+  for stage in ("solve", "audit", "check", "review", "last"):
     for verifier in (d.parent / f"grade_{stage}").glob("attempt*/jobs/*/*/verifier") if d.name == "run" else ():
       score = grader_score(verifier)
       if score is not None:

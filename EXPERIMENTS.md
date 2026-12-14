@@ -378,3 +378,35 @@ Corrections to the notes above:
 
 Decision: the review stage is removed from agy-entry and agy_solo.py. Its mean was -0.005, -0.0002 and -0.0031 over three rounds, for 42% and 46% of the run
 time in rounds 2 and 3. It does not pay for itself; that it harms is not shown (mv +0.034, roof -0.050). v5 check still fails its own keep rule.
+
+### agy-entry v6: an audit against every binding sentence (written and committed before the run, 2026-12-14; start planned 23:17 GMT+7, with the user's permission for one round of at most four tasks)
+
+Why (measured on dev submissions of rounds 2 and 3):
+- Two independent solves of the same task (v4, v5) fail at almost the same graded items on three of four tasks. Solving twice and comparing would
+  therefore not help; the errors are systematic. Idea dropped without a run.
+- What is missed is mostly a clause nobody applied to the design, or a reported number that no longer matches the final files. This diagnosis
+  comes from the grader files of frame-extension, roof-deck, mv and division-26, none of which is in this round.
+
+Changes, with no task name or task value in them:
+- clauses.py (new) lists the binding sentences of the task's documents in a CSV, shortest documents first, up to 400 rows. A longer document is one row, and
+  the model lists the sections that apply. A file without text also gets a row. `check` names the rows that are open, not met, without evidence or
+  filled in bulk.
+- Stages: solve, audit, check. The audit is a new conversation that fills the list from the final files, recomputes every reported number and corrects
+  what fails. The check goes on in it with the open rows and the findings of selfcheck.py.
+- agy-entry now lives in this repository.
+
+Checked without a model: 17 tests; the list in all 12 task images (13 to 464 rows, no crash); agy_solo.py end to end in one task image with a stand-in for agy.
+
+Plan: Hydrogen medium, two at a time, 120 minutes at most: heat-rejection-life-cycle-cost + seismic-diaphragm-shear, then wind-diaphragm-shear + cooling-water-flush-plan.
+Why these: none shaped v5 or v6, and each has an earlier Hydrogen score. They are not unseen: heat and seismic were used to develop pleh, and
+wind and flush were in round 1. clauses.py was run on their documents to see that it works and how long the list gets. Left out: data-center-site-model
+(already 1.0), the two mep-routing tasks (13 and 18 rows: almost no documents, so the audit has little to work on; offset scored 0), and data-hall-device-takeoff
+(no earlier Hydrogen score). Leaving out the mep tasks favours v6, so the mean of this round does not stand for all tasks.
+
+Earlier Hydrogen scores, n = 1 each: heat 0.3857 (bare model), seismic 0.2706 (bare model), wind 0.1508 (v1 check), flush 0.2833 (v1 check). Mean 0.2726.
+
+Predictions: the audit finds at least one NOT MET row on three of four tasks. Check is above solve on at least two tasks. The mean of the last
+stage stays below 0.40. Main risk: rows filled in bulk, which `check` shows.
+Keep rule for the audit: the mean of the last stage is at least 0.03 above the same run's solve, and no task is more than 0.02 below its solve.
+A leap, the thing the user asks for, is a gain of 0.10 or more. Between 0.03 and 0.10 it is kept but is not a leap.
+Against the earlier scores: context only, because model spread at n = 1 is about 0.04 (mv, v4 to v5 solve).
