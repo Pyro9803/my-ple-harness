@@ -63,6 +63,9 @@ class Run:
     # of the last audit, lower is better: (deliverable missing, HARD broken or unchecked, FAIL). shortcut: a noisy
     # count over a HARD list that may grow between rounds; compare on a frozen list if rollbacks look wrong
     self.rank = None
+    # a best snapshot exists and the tree may hold later, unaudited work: a crash must restore it before the grade
+    # (interrogate-20261212 F2: a TypeError through solve() handed in a half-finished fix over the audited snapshot)
+    self.unrestored = False
 
   async def phase(self, name):
     """Logs the start of a step; symptoms carry its name."""
@@ -373,6 +376,7 @@ class Run:
         await self.ctx.event("snapshot", ok=kept, rank=self.rank, best_before=best)
         if kept:
           best = self.rank
+          self.unrestored = True
 
     for n in range(MAX_ROUNDS):
       if not self.verify_room(self.step_until(VERIFY_LEN)):
@@ -411,6 +415,7 @@ class Run:
     if best is not None and (dirty or self.rank is None or self.rank > best):
       await self.ctx.event("restore", best=best, last=self.rank, unaudited_work=dirty)
       await self.restore()
+    self.unrestored = False  # from here the tree holds the version to hand in; a crash must not roll back a rescue
 
     # a missing deliverable scores zero: spend the time and money kept back to write what exists
     gone, left = await self.missing(), b.left()
@@ -442,8 +447,14 @@ async def solve(session):
     await live.log(f"stopped early on symptom {stop}; symptoms: {run.ctx.symptom.summary()}")
     await run.ctx.event("run_end", stopped_on=str(stop), spent=round(run.b.spent, 4), calls=run.b.calls,
                         **run.b.tokens, symptoms=dict(run.ctx.symptom.seen))
+    if run.unrestored:
+      await run.restore()
     await run.trace()
     return f"Stopped early by the harness (dev mode) on symptom {stop}."
   except BaseException:
+    # what is on disk is graded even after a crash: unaudited work must not replace the best audited snapshot
+    if run.unrestored:
+      with contextlib.suppress(Exception):
+        await run.restore()
     await run.trace()  # solve() traces before its report; this covers a crash before that
     raise
