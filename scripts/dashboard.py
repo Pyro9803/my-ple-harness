@@ -24,7 +24,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from pleh.loop.budget import cost_usd, is_local_url  # noqa: E402
+from pleh.loop.budget import cost_usd, has_listed_price, is_local_url  # noqa: E402
 import trace_events  # noqa: E402  (scripts/, next to this file)
 import h2_trials  # noqa: E402
 
@@ -513,6 +513,8 @@ def _is_local_trial(cfg, run_meta, model_full):
   # only submission.yaml env: reaches the serve container and Budget; --env-file does not
   if (run_meta.get("env") or {}).get("MODEL_METERED") == "1":
     return False
+  if has_listed_price(model_full):
+    return False
   if is_local_url(run_meta.get("model_base_url") or ""):
     return True
   exc = kwargs.get("exceptions") or []
@@ -578,7 +580,9 @@ def trial_row(trial: Path, runs: Path, run_info: dict):
   elif log_info.get("live"):
     lv = log_info["live"]
     tin, tcache, tout = lv["tin"], lv["tcache"], lv["tout"]
-    usd = 0.0 if is_local else lv["usd"]
+    # reprice from tokens: the in-container Budget may have run with local=free
+    usd = 0.0 if is_local else max(
+        lv["usd"], cost_usd(model_full, tin or 0, tout or 0, tcache or 0))
     source = "live"
   else:
     usd = tin = tcache = tout = None
@@ -777,7 +781,10 @@ def match_live(rows, live):
       r["tin"] = usage.get("input")
       r["tcache"] = usage.get("cached")
       r["tout"] = usage.get("output")
-      r["usd"] = 0.0 if r["is_local"] else round(float(usage.get("usd") or 0.0), 4)
+      # reprice from tokens: the in-container Budget may have run with local=free
+      r["usd"] = 0.0 if r["is_local"] else round(max(
+          float(usage.get("usd") or 0.0),
+          cost_usd(r["model_full"], r["tin"] or 0, r["tout"] or 0, r["tcache"] or 0)), 4)
       r["source"] = "live"
     env = live_env_for_trial(r["rel"])
     r["live"] = {

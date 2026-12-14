@@ -165,7 +165,8 @@ def test_metered_model_behind_a_local_proxy_is_priced(tmp_path):
   (run / "results.json").write_text(json.dumps(r))
   out = tmp_path / "evidence"
   evidence.write_run(str(run), str(out), [])
-  assert json.loads((out / "runs" / run.name / "run.json").read_text())["cost_usd"] == 0
+  # a PRICES-listed model behind a local proxy is priced even without MODEL_METERED
+  assert json.loads((out / "runs" / run.name / "run.json").read_text())["cost_usd"] > 0
   meta = json.loads((run / "run_meta.json").read_text())
   meta["env"]["MODEL_METERED"] = "1"
   (run / "run_meta.json").write_text(json.dumps(meta))

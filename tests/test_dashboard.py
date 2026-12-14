@@ -206,8 +206,11 @@ def test_parallel_trials_sharing_a_run_id_pair_in_start_order(monkeypatch):
 def test_metered_remote_model_behind_local_proxy_is_not_local(tmp_path):
   cfg = {"agent": {"kwargs": {"exceptions": ["host.docker.internal:11435"]}}}
   model = "openai-compatible/deepseek-v4.1-flash"
-  assert dashboard._is_local_trial(cfg, {}, model)
+  # a model with a PRICES entry is paid even behind a local proxy, with or without MODEL_METERED
+  assert not dashboard._is_local_trial(cfg, {}, model)
   assert not dashboard._is_local_trial(cfg, {"env": {"MODEL_METERED": "1"}}, model)
+  # a genuinely local model (no PRICES entry) stays free
+  assert dashboard._is_local_trial(cfg, {}, "openai-compatible/qwen3:4b-instruct")
 
 
 def test_running_metered_trial_behind_local_proxy_shows_live_spend(tmp_path, monkeypatch):
@@ -232,9 +235,10 @@ def test_running_metered_trial_behind_local_proxy_shows_live_spend(tmp_path, mon
   monkeypatch.setattr(dashboard, "docker_out", fake_docker)
   row = dashboard.scan(tmp_path, exp_path=tmp_path / "EXPERIMENTS.md")[0]
   assert row["usd"] == 0.1 and not row["is_local"]
+  # without the env flag, the priced model is still repriced from tokens, never $0
   metered["value"] = ""
   row = dashboard.scan(tmp_path, exp_path=tmp_path / "EXPERIMENTS.md")[0]
-  assert row["usd"] == 0.0 and row["is_local"]
+  assert row["usd"] == 0.1 and not row["is_local"]
 
 
 def test_a_killed_run_with_no_live_container_shows_stopped_not_running(tmp_path, monkeypatch):
