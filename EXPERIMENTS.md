@@ -445,4 +445,21 @@ Predictions:
 
 So the filled list is no evidence that the sentences were read. What seems to have worked is expanding the sections of long documents and
 comparing them with the register. A next version should drop the per-row verdict or check it in a way a suffix cannot pass.
-These tasks are not unseen, so nothing here speaks for the hidden ones. Independent check by Friday: pending.
+These tasks are not unseen, so nothing here speaks for the hidden ones. Independent check by Friday: done, see below.
+
+#### Round 4: independent check and corrections (Friday, 2026-12-15 GMT+7)
+
+All 12 stage scores regraded and equal. Keep rule met as written. No leak in the full transcripts of the 8 conversations.
+Corrections to the results above:
+- The keep rule measures audit and check together. Audit alone is +0.0793, check alone +0.0111, all of it from wind (+0.0444 of +0.0492).
+  There was no solve + check arm, so "the audit beats the v5 flow" is untested.
+- Heat: one register row carries the whole +0.3122, not "a few". Solve files plus only that row score 0.6908; audit files without it score 0.3786.
+- `clauses.py add` did not find that clause. The model found it with its own keyword search and ran `add` afterwards. So "what seems to have worked
+  is expanding the sections" is withdrawn: this run gives no evidence for the list tool.
+- The prediction about NOT MET rows was partly untestable: AUDIT tells the model to set a corrected row to MET. The stronger sign that the list was
+  not used is that a script filled it near the end, after the corrections.
+- Bulk rows: flush is 314, not 284 (text normalized differently). The wording was varied on purpose in all four tasks. Many N/A groups can be fair;
+  the large MET groups are the problem.
+- "No foreign tools" means none finished. Flush tried read_file four times and the hook denied all four.
+Not checked: whether heat repeats (n = 1), and the earlier bare-model scores.
+The clause type that moved heat is graded knowledge about a development task. It stays out of RULES, AUDIT, CHECK, docstrings and tests.
