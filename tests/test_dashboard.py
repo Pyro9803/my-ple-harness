@@ -396,6 +396,52 @@ def test_a_running_harness2_rollout_streams_its_tool_calls_and_a_dead_one_is_sto
   assert (dead["status"], dead["outcome"]) == ("stopped", "STOPPED") and "live" not in dead
 
 
+def test_a_harness2_rollout_shows_the_harness_it_ran_with(tmp_path, monkeypatch):
+  h2 = tmp_path / "harness2"
+  monkeypatch.setattr(dashboard, "H2", h2)
+  d = _h2_rollout(h2, "ple-oc-agg1/heat/inv1", finished=True)
+  (d / "AGENTS.md").write_text("rules as installed")
+  tree = h2 / "runs" / "ple" / "adapt" / "ple-oc-agg1" / "heat" / "harnesses" / "inv1"
+  (tree / "skills" / "artifacts").mkdir(parents=True)
+  (tree / "systemprompt.md").write_text("You are an engineer.")
+  (tree / "skills" / "artifacts" / "SKILL.md").write_text("reserve every deliverable early")
+  runs = tmp_path / "runs"
+  runs.mkdir()
+  rel = "h2/ple-oc-agg1/heat/inv1"
+  labels = [x["label"] for x in dashboard.trial_diagnostics(runs, rel)["diag_links"]]
+  assert labels[1:] == ["AGENTS.md (installed)", "harness/skills/artifacts/SKILL.md", "harness/systemprompt.md"]
+  assert dashboard.diag_file(runs, rel, "harness", "harness/skills/artifacts/SKILL.md")[0] == b"reserve every deliverable early"
+  for name in ("harness/../../../../../../etc/passwd", "../AGENTS.md"):
+    try:
+      dashboard.diag_file(runs, rel, "harness", name)
+    except ValueError:
+      pass
+    else:
+      raise AssertionError("only a listed harness file is served")
+  # a base rollout (base1) ran the tree named base
+  base = _h2_rollout(h2, "ple-oc-agg1/heat/base1", finished=True)
+  (tree.parent / "base").mkdir()
+  (tree.parent / "base" / "guardrails.md").write_text("g")
+  assert list(dashboard.h2_trials.harness_files(base, h2)) == ["harness/guardrails.md"]
+
+
+def test_a_harness2_call_is_timed_from_the_previous_step_to_its_reply():
+  # timing step_start to step_finish gave deepseek 3783 tok/s: behind a buffering proxy step_start comes with the
+  # whole reply, and the step then runs its tools
+  lines = [{"type": "step_start", "timestamp": 0, "part": {}},
+           {"type": "step_finish", "timestamp": 100, "part": {"tokens": {"output": 50}}},
+           {"type": "step_start", "timestamp": 600, "part": {}},  # the first token; the reply streams until its tool
+           {"type": "tool_use", "timestamp": 6100, "part": {"type": "tool", "tool": "shell",
+                                                          "state": {"time": {"start": 2100, "end": 6100}}}},
+           {"type": "step_finish", "timestamp": 9100, "part": {"tokens": {"output": 200, "reasoning": 100}}}]
+  import tempfile
+  with tempfile.TemporaryDirectory() as d:
+    p = Path(d) / "s.jsonl"
+    p.write_text("\n".join(json.dumps(x) for x in lines))
+    s = dashboard.h2_trials.session(p)
+  assert s["calls"] == 2 and s["step_secs"] == [2.0]  # the first call's start is not logged
+
+
 def test_an_agy_run_is_a_trial_live_while_its_process_runs_and_graded_after(tmp_path, monkeypatch):
   d = tmp_path / "neon-solo-1" / "heat"
   (d / "empty" / ".agents").mkdir(parents=True)

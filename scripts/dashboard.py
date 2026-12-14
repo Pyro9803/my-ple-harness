@@ -828,7 +828,7 @@ def _solo_row(d: Path, s: dict, status, stopped_detail, note, graded: Path | Non
       "serve_run": "", "git_sha": "", "trial": str(d), "is_local": False, "effort": "", "cap_usd": None,
       "time_limit_min": None, "status": status, "exc_type": "", "outcome": outcome,
       "outcome_detail": " · ".join(x for x in (detail, note) if x), "measured": measured, "score": score,
-      "tin": s["tin"], "tcache": s["tcache"], "tout": s["tout"], "calls": len(s["step_secs"]), "calls_note": "",
+      "tin": s["tin"], "tcache": s["tcache"], "tout": s["tout"], "calls": s.get("calls", len(s["step_secs"])), "calls_note": "",
       "fail_calls": 0, "retries": 0, "regrade_count": 0, "regrades": [], "graded_from": "", "verifier": v,
       "funnel": funnel, **own,
   }
@@ -840,9 +840,8 @@ def _solo_row(d: Path, s: dict, status, stopped_detail, note, graded: Path | Non
 
 def h2_row(d: Path, h2: Path):
   """One Harness² rollout as a trial row: OpenCode in the task image, no pleh, graded by the task's checker."""
-  root = h2_trials.results_root(h2)
   metrics, launch = h2_trials.read_json(d / "metrics.json"), h2_trials.read_json(d / "rollout.json")
-  run_id = str(metrics.get("run_id") or launch.get("run_id") or d.relative_to(root))
+  run_id = h2_trials.run_id(d, h2)
   parts = Path(run_id).parts
   s = h2_trials.session(d / h2_trials.SESSION)
   model_full = metrics.get("model") or launch.get("model") or h2_trials.solver_model(h2)
@@ -1192,6 +1191,9 @@ def trial_diagnostics(runs: Path, rel: str):
                       ("grade_failed", "grade.failed.json")):
     if (v_trial / "verifier" / fname).is_file():
       diag_links.append({"label": f"verifier/{fname}", "url": f"/diag_file?t={quote(v_rel)}&kind={kind}"})
+  if H2 and session and session.name == h2_trials.SESSION:
+    diag_links += [{"label": name, "url": f"/diag_file?t={quote(rel)}&kind=harness&f={quote(name)}"}
+                   for name in h2_trials.harness_files(trial, H2)]
   clean_row = {k: v for k, v in row.items() if not k.startswith("_")}
   clean_row["verifier"] = v_detail
   if session:
@@ -1208,8 +1210,13 @@ def trial_diagnostics(runs: Path, rel: str):
   }
 
 
-def diag_file(runs: Path, rel: str, kind: str):
+def diag_file(runs: Path, rel: str, kind: str, name: str = ""):
   trial = trial_path(runs, rel)
+  if kind == "harness":  # only a name harness_files lists: no path from the query reaches the disk
+    files = h2_trials.harness_files(trial, H2) if H2 else {}
+    if name not in files:
+      raise ValueError("no such harness file")
+    return files[name].read_bytes(), "text/plain; charset=utf-8"
   if kind == "log":
     session, _ = solo_session(trial)
     logs = [session] if session else sorted((trial / "agent").glob("*.txt"))
@@ -1306,7 +1313,7 @@ def main():
         elif url.path == "/raw":
           data, ctype = raw_file(runs, q["t"], q["f"], q.get("m", ""))
         elif url.path == "/diag_file":
-          data, ctype = diag_file(runs, q["t"], q["kind"])
+          data, ctype = diag_file(runs, q["t"], q["kind"], q.get("f", ""))
         else:
           data = page(runs).encode("utf-8")
           ctype = "text/html; charset=utf-8"

@@ -28,6 +28,27 @@ def container(run_id: str) -> str:
   return "h2-ple-" + re.sub(r"[^a-zA-Z0-9_.-]", "-", run_id)[-80:]
 
 
+def run_id(d: Path, h2: Path) -> str:
+  """namespace/task/label: the result folder may have it flattened with `__`, so the rollout's own files say it first."""
+  return str(read_json(d / "metrics.json").get("run_id") or read_json(d / "rollout.json").get("run_id")
+             or d.relative_to(results_root(h2)))
+
+
+def harness_files(d: Path, h2: Path) -> dict[str, Path]:
+  """The harness a rollout ran with, by display name: the AGENTS.md installed in its container, then every file of the
+  harness tree it was built from (runs/ple/adapt/<namespace>/<task>/harnesses/<label>; `base1` ran `base`)."""
+  out = {"AGENTS.md (installed)": d / "AGENTS.md"} if (d / "AGENTS.md").is_file() else {}
+  try:
+    ns, task, label = Path(run_id(d, h2)).parts[-3:]
+  except ValueError:
+    return out
+  trees = h2 / "runs" / "ple" / "adapt" / ns / task / "harnesses"
+  tree = next((t for t in (trees / label, trees / label.rstrip("0123456789")) if t.is_dir()), None)
+  if tree:
+    out |= {f"harness/{p.relative_to(tree)}": p for p in sorted(tree.rglob("*")) if p.is_file()}
+  return out
+
+
 def read_json(p: Path) -> dict:
   try:
     out = json.loads(p.read_text())
@@ -70,7 +91,8 @@ def session(path: Path) -> dict:
   tin = tcache = tout = 0
   step_secs, live, trace = [], [], []
   exec_total = exec_fail = 0
-  step = {"t": None, "tools": [], "text": []}
+  step = {"t": None, "tools": [], "text": [], "asked": None}
+  finished = None
   try:
     lines = path.read_text(errors="replace").splitlines()
   except OSError:
@@ -88,8 +110,14 @@ def session(path: Path) -> dict:
     t = round((ts - start) / 1000, 1)
     kind = e.get("type")
     if kind == "step_start":
-      step = {"t": t, "tools": [], "text": []}
+      # a call runs from the previous step_finish until its reply is done: when its first tool starts, else when its
+      # text ends. step_start alone is not it: OpenCode writes it at the first token, which comes with the whole reply
+      # behind a buffering proxy (the first call's start is not logged)
+      step = {"t": t, "tools": [], "text": [], "asked": finished, "done": None}
     elif kind == "text":
+      end = (part.get("time") or {}).get("end")
+      if isinstance(end, (int, float)) and step.get("done") is None:
+        step["text_end"] = max(step.get("text_end") or 0, round((end - start) / 1000, 1))
       said = str(part.get("text") or "")
       step["text"].append(said)
       live.append({"event": "log", "elapsed": t, "text": clip(said, 2000)})
@@ -98,6 +126,7 @@ def session(path: Path) -> dict:
       args = state.get("input") or {}
       times = state.get("time") or {}
       began = round((times.get("start", ts) - start) / 1000, 1)
+      step["done"] = began if step.get("done") is None else min(step["done"], began)
       step["tools"].append(tool)
       if tool in ("shell", "bash"):
         exit_code = ((state.get("metadata") or {}).get("metadata") or {}).get("exit")
@@ -116,15 +145,20 @@ def session(path: Path) -> dict:
       cache = (tok.get("cache") or {}).get("read") or 0
       out = (tok.get("output") or 0) + (tok.get("reasoning") or 0)
       tin, tcache, tout = tin + (tok.get("input") or 0) + cache, tcache + cache, tout + out
-      secs = round(t - step["t"], 1) if step["t"] is not None else 0.0
-      step_secs.append(secs)
-      trace.append({"event": "call", "t": step["t"] if step["t"] is not None else t, "phase": "opencode",
+      done = step.get("done") if step.get("done") is not None else step.get("text_end", t)
+      secs = round(done - step["asked"], 1) if step["t"] is not None and step.get("asked") is not None else None
+      if secs is not None:
+        step_secs.append(secs)
+      finished = t
+      trace.append({"event": "call", "t": step["asked"] if secs is not None else (t if step["t"] is None else step["t"]),
+                    "phase": "opencode",
                     "seconds": secs, "output_tokens": out, "tools": step["tools"],
                     "text": " ".join(step["text"])[:800]})
   if trace:
     trace.insert(0, {"event": "phase_start", "t": 0.0, "phase": "opencode"})
     trace.append({"event": "last_seen", "t": round((last - start) / 1000, 1), "phase": "opencode"})
   return {"start": start, "last": last, "tin": tin, "tcache": tcache, "tout": tout, "step_secs": step_secs,
+          "calls": sum(e["event"] == "call" for e in trace),
           "live": live[-400:], "trace": trace, "exec_total": exec_total, "exec_fail": exec_fail}
 
 
