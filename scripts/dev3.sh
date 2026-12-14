@@ -21,6 +21,10 @@ trap 'rm -rf "$(dirname "$stage")"' EXIT
 mkdir "$stage"
 tar -C "$here" --exclude=./.git --exclude=./artifacts --exclude=./notes --exclude=__pycache__ -cf - . | tar -C "$stage" -xf -
 python3 "$here/scripts/stage_env.py" "$stage/submission.yaml" "COST_CAP_USD=$cap_usd" "TIME_LIMIT_SEC=$limit_sec"
+# the code and commit of the start: read at the end, they named a commit made after the round began (pleh-20261214-023434)
+sha=$(git -C "$here" rev-parse --short HEAD)
+dirty=$(git -C "$here" status --porcelain)
+tar -C "$stage" -czf "$(dirname "$stage")/code-as-run.tar.gz" .
 # --attempts 1: the runner re-runs a failed trial up to 3 times by default, each one paid in full.
 # --no-export: a dev round must not overwrite the entry's artifacts/ (they come from the final full run).
 extra=()
@@ -30,17 +34,20 @@ if grep -q '^model_api:[[:space:]]*openai-compatible/' "$here/submission.yaml"; 
   export MODEL_API_KEY="${MODEL_API_KEY:-local}"
   extra=(--model-base-url "${LOCAL_MODEL_URL:-http://localhost:11434/v1}" --trials "${LOCAL_TRIALS:-1}")
 fi
+# the containers go when the round ends: a diary, the full live logs and the work files of each phase stay in $out/live
+(until [ -d "$out/tasks" ]; do sleep 5; done; cp "$(dirname "$stage")/code-as-run.tar.gz" "$out/"; exec python3 "$here/scripts/record_round.py" "$out") \
+  > /tmp/record_round.log 2>&1 &
+recorder=$!
+trap 'kill "$recorder" 2>/dev/null; rm -rf "$(dirname "$stage")"' EXIT
 # a wall-clock stop in case the harness's own limit fails again: 20 min over it covers the image build and grading
 timeout --signal=INT --kill-after=300 "$((limit_sec + 1200))" \
   uv run python eval/run.py "$stage" --tasks "$tasks" --attempts 1 --no-export --env-file local.env "${extra[@]}" \
   --out "$out" || true
-label=${1:-$(git -C "$here" rev-parse --short HEAD)}
-python3 - "$here" "$out" "$label" "$tasks" "$stage" <<'PY' || true
-import json, os, re, subprocess, sys
-here, out, label, tasks, stage = sys.argv[1:6]
+label=${1:-$sha}
+python3 - "$here" "$out" "$label" "$tasks" "$stage" "$sha" "$dirty" <<'PY' || true
+import json, os, re, sys
+here, out, label, tasks, stage, sha, dirty = sys.argv[1:8]
 if os.path.isdir(out):
-  sha = subprocess.check_output(["git", "-C", here, "rev-parse", "--short", "HEAD"], text=True).strip()
-  dirty = bool(subprocess.check_output(["git", "-C", here, "status", "--porcelain"], text=True).strip())
   sub = open(os.path.join(stage, "submission.yaml")).read()
   m_api = re.search(r"^model_api:\s*(\S+)", sub, re.M)
   env, in_env = {}, False
@@ -53,7 +60,7 @@ if os.path.isdir(out):
       m = re.match(r"^\s+([A-Z0-9_]+):\s*['\"]?([^'\"#\n]+?)['\"]?\s*(?:#.*)?$", line)
       if m:
         env[m.group(1)] = m.group(2).strip()
-  meta = {"label": label, "git_sha": sha, "git_dirty": dirty,
+  meta = {"label": label, "git_sha": sha, "git_dirty": bool(dirty),
           "model_api": m_api.group(1) if m_api else "", "env": env, "tasks": tasks.split(",")}
   with open(os.path.join(out, "run_meta.json"), "w") as f:
     json.dump(meta, f, indent=2)
