@@ -6,6 +6,8 @@ from pathlib import Path
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
 import dashboard  # noqa: E402
 
+import pytest
+
 
 def _write_json(path: Path, obj):
   path.parent.mkdir(parents=True, exist_ok=True)
@@ -374,3 +376,46 @@ def test_a_running_harness2_rollout_streams_its_tool_calls_and_a_dead_one_is_sto
   assert [e["event"] for e in live["live"]["events"]] == ["log", "exec_start", "exec_end"]
   assert live["live"]["events"][1]["command"] == "python3 calc.py" and live["live"]["events"][2]["exit_code"] == 1
   assert (dead["status"], dead["outcome"]) == ("stopped", "STOPPED") and "live" not in dead
+
+
+def test_an_agy_run_is_a_trial_live_while_its_process_runs_and_graded_after(tmp_path, monkeypatch):
+  d = tmp_path / "neon-solo-1" / "heat"
+  (d / "empty" / ".agents").mkdir(parents=True)
+  tool = {"step_type": "tool", "tool_name": "call_mcp_tool", "duration_seconds": 2.0}
+  box = {"ToolName": "bash", "Arguments": {"command": "ls"}}
+  steps = [{"step_type": "agent_response", "state": "ACTIVE", "text_delta": "Look first."},
+           {"step_type": "agent_response", "state": "DONE", "duration_seconds": 5.0,
+            "usage": {"input_tokens": 100, "output_tokens": 20, "cache_read_tokens": 900}},
+           {**tool, "state": "ACTIVE", "tool_info": {"parameters": box}},
+           {**tool, "state": "DONE", "tool_info": {"parameters": box, "output": "a\n[exit code 1]"}}]
+  lines = [{"event": "init", "init": {"model": "gemini-4-neon-high"}}] + [{"step_update": s} for s in steps]
+  (d / "stream.jsonl").write_text("\n".join(json.dumps(x) for x in lines) + '\n{"half')
+  monkeypatch.setattr(dashboard, "H2", None)
+  monkeypatch.setattr(dashboard.agy_trials, "alive", lambda p: p == d)
+  [row] = dashboard.scan(tmp_path)
+  assert (row["status"], row["model"], row["tin"], row["tcache"], row["usd"]) == (
+      "running", "gemini-4-neon-high", 1000, 900, None)
+  assert [e["event"] for e in row["live"]["events"]] == ["log", "exec_start", "exec_end"]
+  assert row["funnel"]["exec_fail"] == 1
+
+  (d / "result.json").write_text('{"model": "gemini-4-neon-high", "exit": 0, "minutes": 9.5}')
+  (d / "verifier").mkdir()
+  (d / "verifier" / "reward.txt").write_text("0.31")
+  [row] = dashboard.scan(tmp_path)
+  assert (row["status"], row["score"], row["elapsed_min"], "live" in row) == ("done", 0.31, 9.5, False)
+
+
+@pytest.mark.parametrize("name, text", [("reward.txt", "{}"), ("reward.json", '{{"reward": {}}}')])
+def test_a_round_shows_its_tasks_with_the_score_of_each_stage(tmp_path, monkeypatch, name, text):
+  d = tmp_path / "round-1" / "heat" / "run"
+  (d / "empty" / ".agents").mkdir(parents=True)
+  (d / "stream.jsonl").write_text('{"event": "init"}\n')
+  (d / "result.json").write_text('{"minutes": 9.5}')
+  for stage, score in (("solve", "0.2"), ("review", "0.5")):
+    v = d.parent / f"grade_{stage}" / "attempt1" / "jobs" / "dev" / "heat__x" / "verifier"
+    v.mkdir(parents=True)
+    (v / name).write_text(text.format(score))
+  monkeypatch.setattr(dashboard, "H2", None)
+  [row] = dashboard.scan(tmp_path)
+  assert (row["run"], row["task"], row["score"]) == ("round-1", "heat", 0.5)
+  assert "solve 0.200 → review 0.500" in row["outcome_detail"]
