@@ -767,3 +767,18 @@ conversation each (solve, then check in the same conversation). Wall time 11:19 
 - Prediction: wrong in its claim. Solves did leave clashes and the check acted on the list, but it did not remove all of them and no
   score rose from 0. Note: the metric is all-or-nothing at the gate, so this round cannot show partial progress (56 to 6, 59 to 4).
 - Limits: n = 1 per task; in sample (both tasks shaped v8 and v9). Independent regrade by Friday pending.
+Independent check by Friday (2026-12-15): regrade agrees on all four scores (mep-routing 0/0, 56 to 6 clashes; mep-offset 0/0, 59 to 4);
+all four fail on clashes only, the connectivity gate passes. No leak; r10-run equals acd2d44. One fresh conversation per task, check
+prompt 3 s after the work_solve snapshot. Pair by pair, selfcheck and the grader give identical sets on all four models (125 pairs).
+Corrections:
+- "selfcheck put the full list in the check prompt" is wrong: the list is cut at 40 pairs ("and 16 more", "and 19 more").
+- mep-routing: all 6 pairs left were beyond the cut; the model found them anyway and kept them as acceptable without quoting the task.
+- mep-offset: the 4 pairs left were at the top of the list; the fix did not clear them, the model's own script reported 0, and no
+  second selfcheck ran after the check to show it. The check created no new pairs.
+- The printed "depth in m" is the library's distance field, not always a depth (27.2, 19.85 appear).
+Flag for the user (Friday): selfcheck.clashes matches the grader's clash design point by point (same element set, same
+clash_intersection_many call, a box test for shared face planes). Friday cannot show the grader was read. Transcript search by Vision:
+the call first appears in this project's transcript as a method name listed by dir() of the library tree inside the task image
+(04:16 UTC), then in Vision's own code; the box test came after a unit test showed the miss (04:17). No earlier read of grader clash
+code was found (inferred from the one transcript file; other sessions' memory not checked). The round 8 count 21 used for validation
+came from Friday's grader run, so the validation itself used grader output. Pending the user's ruling.
