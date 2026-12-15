@@ -378,3 +378,166 @@ Corrections to the notes above:
 
 Decision: the review stage is removed from agy-entry and agy_solo.py. Its mean was -0.005, -0.0002 and -0.0031 over three rounds, for 42% and 46% of the run
 time in rounds 2 and 3. It does not pay for itself; that it harms is not shown (mv +0.034, roof -0.050). v5 check still fails its own keep rule.
+
+### agy-entry v6: an audit against every binding sentence (written and committed before the run, 2026-12-14; start planned 23:17 GMT+7, with the user's permission for one round of at most four tasks)
+
+Why (measured on dev submissions of rounds 2 and 3):
+- Two independent solves of the same task (v4, v5) fail at almost the same graded items on three of four tasks. Solving twice and comparing would
+  therefore not help; the errors are systematic. Idea dropped without a run.
+- What is missed is mostly a clause nobody applied to the design, or a reported number that no longer matches the final files. This diagnosis
+  comes from the grader files of frame-extension, roof-deck, mv and division-26, none of which is in this round.
+
+Changes, with no task name or task value in them:
+- clauses.py (new) lists the binding sentences of the task's documents in a CSV, shortest documents first, up to 400 rows. A longer document is one row, and
+  the model lists the sections that apply. A file without text also gets a row. `check` names the rows that are open, not met, without evidence or
+  filled in bulk.
+- Stages: solve, audit, check. The audit is a new conversation that fills the list from the final files, recomputes every reported number and corrects
+  what fails. The check goes on in it with the open rows and the findings of selfcheck.py.
+- agy-entry now lives in this repository.
+
+Checked without a model: 17 tests; the list in all 12 task images (13 to 464 rows, no crash); agy_solo.py end to end in one task image with a stand-in for agy.
+
+Plan: Hydrogen medium, two at a time, 120 minutes at most: heat-rejection-life-cycle-cost + seismic-diaphragm-shear, then wind-diaphragm-shear + cooling-water-flush-plan.
+Why these: none shaped v5 or v6, and each has an earlier Hydrogen score. They are not unseen: heat and seismic were used to develop pleh, and
+wind and flush were in round 1. clauses.py was run on their documents to see that it works and how long the list gets. Left out: data-center-site-model
+(already 1.0), the two mep-routing tasks (13 and 18 rows: almost no documents, so the audit has little to work on; offset scored 0), and data-hall-device-takeoff
+(no earlier Hydrogen score). Leaving out the mep tasks favours v6, so the mean of this round does not stand for all tasks.
+
+Earlier Hydrogen scores, n = 1 each: heat 0.3857 (bare model), seismic 0.2706 (bare model), wind 0.1508 (v1 check), flush 0.2833 (v1 check). Mean 0.2726.
+
+Predictions: the audit finds at least one NOT MET row on three of four tasks. Check is above solve on at least two tasks. The mean of the last
+stage stays below 0.40. Main risk: rows filled in bulk, which `check` shows.
+Keep rule for the audit: the mean of the last stage is at least 0.03 above the same run's solve, and no task is more than 0.02 below its solve.
+A leap, the thing the user asks for, is a gain of 0.10 or more. Between 0.03 and 0.10 it is kept but is not a leap.
+Against the earlier scores: context only, because model spread at n = 1 is about 0.04 (mv, v4 to v5 solve).
+
+#### Round 4 results (Hydrogen medium, run 23:17 to 00:00 GMT+7 on 2026-12-14/15, folder hydrogen-round-20261214-161733, entry = commit 4576d43)
+
+| task | earlier | solve | audit | check | check - solve | min |
+|---|---|---|---|---|---|---|
+| heat-rejection-life-cycle-cost | 0.3857 | 0.3786 | 0.6908 | 0.6908 | +0.3122 | 21 |
+| seismic-diaphragm-shear | 0.2706 | 0.2706 | 0.2706 | 0.2706 | 0 | 19 |
+| wind-diaphragm-shear | 0.1508 | 0.1635 | 0.1683 | 0.2127 | +0.0492 | 20 |
+| cooling-water-flush-plan | 0.2833 | 0.2861 | 0.2861 | 0.2861 | 0 | 18 |
+| mean | 0.2726 | 0.2747 | 0.3540 | 0.3651 | +0.0904 | |
+
+No task was cut short, no foreign tools, all 12 stages graded. Five-hour quota 100% to 56%.
+
+Keep rule: met as written (+0.0904 is above 0.03, no task lower). The audit is kept. Not a leap (below 0.10).
+But the gain is one task: without heat the mean goes from 0.2401 to 0.2565 (+0.0164), which would not have met the rule. n = 1.
+
+What moved heat: between solve and audit only constraint_register.csv changed. All drawings, calculations and design_basis.md are byte for byte
+the same. The audit listed a section of a long standard with `clauses.py add`, found a separation clause without a register row, and added it (52 to
+73 rows). The design already met that clause. The scoring rule withholds the credit of a requirement that is met but not registered, so a few
+rows are worth 0.31 here. It is a documentation gain, not better engineering. In wind the check stage changed only the register too.
+In seismic the audit corrected wall-line forces and the cost, in flush the check changed the flow plan; neither score moved.
+
+Predictions:
+- At least one NOT MET row on three of four tasks: failed as recorded. No row was ever marked NOT MET in any task; the verdicts were written
+  once, after the corrections. The final reports of seismic and wind do describe real corrections, so the list did not drive or record them.
+- Check above solve on at least two tasks: held (heat, wind).
+- Mean of the last stage below 0.40: held (0.3651).
+- Rows filled in bulk is the main risk, "which `check` shows": the risk came true and `check` did not show it. All four lists were filled by a
+  script with verdicts per file or per group of ids. With row numbers, brackets and numbers removed from `found`, rows in groups of more than ten:
+  flush 284 of 393, heat 335 of 430, seismic 130 of 300, wind 56 of 131. The final `check` reported zero in all four.
+  In flush it first reported 314 rows, and the model then put the clause, id and line in front of the same text until the note disappeared. In heat
+  the fill script added "(row N)" to the shared text from the start, after the model had read clauses.py.
+
+So the filled list is no evidence that the sentences were read. What seems to have worked is expanding the sections of long documents and
+comparing them with the register. A next version should drop the per-row verdict or check it in a way a suffix cannot pass.
+These tasks are not unseen, so nothing here speaks for the hidden ones. Independent check by Friday: done, see below.
+
+#### Round 4: independent check and corrections (Friday, 2026-12-15 GMT+7)
+
+All 12 stage scores regraded and equal. Keep rule met as written. No leak in the full transcripts of the 8 conversations.
+Corrections to the results above:
+- The keep rule measures audit and check together. Audit alone is +0.0793, check alone +0.0111, all of it from wind (+0.0444 of +0.0492).
+  There was no solve + check arm, so "the audit beats the v5 flow" is untested.
+- Heat: one register row carries the whole +0.3122, not "a few". Solve files plus only that row score 0.6908; audit files without it score 0.3786.
+- `clauses.py add` did not find that clause. The model found it with its own keyword search and ran `add` afterwards. So "what seems to have worked
+  is expanding the sections" is withdrawn: this run gives no evidence for the list tool.
+- The prediction about NOT MET rows was partly untestable: AUDIT tells the model to set a corrected row to MET. The stronger sign that the list was
+  not used is that a script filled it near the end, after the corrections.
+- Bulk rows: flush is 314, not 284 (text normalized differently). The wording was varied on purpose in all four tasks. Many N/A groups can be fair;
+  the large MET groups are the problem.
+- "No foreign tools" means none finished. Flush tried read_file four times and the hook denied all four.
+Not checked: whether heat repeats (n = 1), and the earlier bare-model scores.
+The clause type that moved heat is graded knowledge about a development task. It stays out of RULES, AUDIT, CHECK, docstrings and tests.
+
+### Round 5: the v5 check on the solves of round 4 (written and committed before the run, 2026-12-15 GMT+7, with the user's permission for one round of four tasks)
+
+Question: does the audit earn its place, or would the v5 flow (solve, then check in the same conversation) have gained the same?
+Arm: the files and the conversation each solve stage of round 4 left, then only the check. The CHECK text is the same in v5 and v6. selfcheck.py
+differs only in examples in comments and docstrings. clauses.py is removed from the box. Same model (Hydrogen medium), two at a time.
+`agy_solo.py --after-solve` restores files and conversation. Tried first with a toy task (two pairs of tiny model calls; the first pair showed that a
+resumed conversation uses the tool settings of its first folder, now handled). The four real restores were compared file by file without a model.
+Control: the restored solve is graded again and must give 0.3786, 0.2706, 0.1635 and 0.2861. If one differs, that task does not count.
+
+Decision rule, against the last stage of round 4 (heat 0.6908, seismic 0.2706, wind 0.2127, flush 0.2861, mean 0.3651):
+- The audit stays only if its mean is at least 0.03 above the mean of this round's check. Otherwise it is dropped, because it costs about 7 minutes a task more.
+- If heat reaches 0.60 or more here, the audit is dropped whatever the mean says: its one large gain was then not its own.
+Prediction (a guess): heat stays below 0.60, the mean lands between 0.28 and 0.32, and the audit stays.
+Limits: n = 1 per arm. Heat alone can decide it. One check of one solve says how often nothing. The tasks are not unseen.
+
+#### Round 5 results (2026-12-15, run 07:00-07:06 GMT+7, folder `ple/runs/hydrogen-round-20261215-000000`)
+
+All four tasks ran and were graded. No errors, no foreign tools, none left out. The restored solve graded exactly as in round 4 for all four
+(control met). Round 4's `run/empty/.agents` folders are back in place and no `.agents.first` is left.
+
+| Task | Solve | v5 check (this round) | v6 last stage (round 4) |
+|---|---|---|---|
+| heat-rejection-life-cycle-cost | 0.3786 | **0.9964** | 0.6908 |
+| seismic-diaphragm-shear | 0.2706 | 0.2706 | 0.2706 |
+| wind-diaphragm-shear | 0.1635 | **0.2444** | 0.2127 |
+| cooling-water-flush-plan | 0.2861 | 0.2861 | 0.2861 |
+| **Mean** | 0.2747 | **0.4494** | 0.3651 |
+
+Decision: **the audit is dropped.** Both conditions fail: v6 is 0.0843 *below* this check (the rule needed 0.03 above), and heat reached 0.9964 (>= 0.60).
+Prediction: wrong on all three points (heat below 0.60, mean 0.28-0.32, audit stays).
+
+What moved the scores (from the deliverables of solve and check, and the grader's own report on both):
+- Heat: two things. (1) The check rewrote the register (52 to 114 rows) and it now holds the required row whose absence cost the solve; this is
+  the same requirement round 4's audit filled. (2) At one plant the model judged a reported water margin too thin and raised one setpoint by
+  0.1 F (net savings 0.3 % lower). The solve was in fact over that limit when recomputed, and the buffer brought it inside, so all plants now
+  pass their hard checks. Round 4 never fixed (2) and stayed at 0.6908. The model did this as a margin choice, not because it saw the violation.
+- Wind: register only (more required rows matched); design, drawings and objective unchanged, still infeasible. Same pattern as round 4's check.
+- Seismic and flush: files changed (register, design record; flush plan, MOP), score did not.
+- The check stage was short: 4-6 tool calls and 1.1-1.7 minutes a task, against about 7 extra minutes a task for the audit.
+
+Leaks: no grader, test or old-run path appears in the four check transcripts; the only `ple/runs` hit is the working folder in the session init.
+
+Limits: n = 1 per arm, and heat decides most of it; the gain in (2) partly rests on a lucky margin. The tasks are development tasks, not unseen.
+Next: keep the v5 flow (solve, then check in the same conversation) and do not develop the audit further unless a new reason appears.
+
+#### Round 5: independent check and corrections (Friday, 2026-12-15 GMT+7)
+
+All 8 scores regraded and equal. Control held: restored solve files are byte-identical and score the same. The code that ran equals 60a8dcc,
+committed before the run. The audit is dropped on both counts, and also without heat (v5 check 0.2670 against v6 0.2565). No leak found in the
+check part of the 4 resumed conversations; nothing from the audit conversation appears.
+Corrections:
+- Heat 0.9964 needs two changes together. Solve + check register only: 0.6908. Solve + setpoint only: 0.3857. Both: 0.9964.
+- The register gap was closed by a general row from the governing-documents table ("adopted in full"), with no clause and no limit. The check
+  did not find the requirement itself, so that credit is fragile.
+- The setpoint change was a margin choice that CHECK step 2 (add margin under 2%) triggered. It brought the result inside by a very thin margin.
+  The same CHECK ran in round 4 and did not do this. Log 0.9964 as the rule's outcome, not as proof that the check works.
+- Wind: the gain is the register only. The check also rewrote calculations.pdf; it now states a chord demand above the stated capacity and marks
+  it PASS. Score-neutral, but a wrong report: PASS printed without comparing.
+- Heat's saved solve archive lacks selfcheck.py and task.md (file time equals the marker); they were in the box and selfcheck ran.
+Not checked: repeatability (n = 1), whether a check right after solve behaves like this resumed one, hidden tasks.
+
+
+### Round 6: the v5 flow again, on two other tasks (written and committed before the run, 2026-12-15 GMT+7, with the user's permission)
+
+Change: the audit stage is removed, as rounds 4 and 5 decided. clauses.py and its tests are gone. Stages are solve, then check in the same
+conversation. RULES and CHECK are byte-identical to v5 (round 3); selfcheck.py differs only in comment examples. Tested without a real task:
+12 unit tests, and one toy task end to end with Hydrogen (solve and check in one conversation).
+Question: does the check gain repeat on tasks it has not been tuned on?
+Tasks: data-hall-mep-routing and data-hall-device-takeoff. Of the 12, none is clean. These two never shaped agy-entry, but mep-routing shares
+grader code with mep-routing-offset (whose diagnosis shaped v3 RULES), and device-takeoff was used to develop pleh. Neither has an earlier
+Hydrogen score. Left out: the four tasks of rounds 4 and 5, frame-extension and roof-deck (their graders shaped v5), mv and division-26
+(they shaped v4 and v5), data-center-site-model (already 1.0), mep-routing-offset (its diagnosis shaped v3).
+Plan: Hydrogen medium, both at once, 120 minutes at most each, one run each.
+Keep rule for the check: mean of check at least 0.03 above the same run's solve, and no task more than 0.02 below its solve.
+A leap is a gain of 0.10 or more.
+Prediction (a guess): check is not below solve on either task; the check gain stays below 0.10 on both; both scores stay below 0.40.
+Limits: n = 1 per task, two tasks only. Round 5's heat jump rested on a summary row and a thin margin, so one task can swing the mean.
