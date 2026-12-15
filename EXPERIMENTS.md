@@ -988,3 +988,11 @@ never stopped early: every audit failed and each run used its full 2 h, at about
 - Inferred: the gap (0.002) is far inside run-to-run noise at n = 1, so the honest read is "phases add nothing measurable at
   2.4x the cost", not "solo is better". The cost and time saving is the real argument for B.
 - Limits: n = 1 per task and arm; two tasks; local preview grade, not the server grade. Independent regrade by Friday pending.
+
+### Round 13: Friday's independent check (2026-12-15)
+- All 4 scores reproduce with each task's own grader, offline. Submission hashes match the manifest. Both graders are deterministic code.
+- Same commit (7a3ce83) and model in both arms. Only `PLEH_MODE: solo` differs. The plan was committed (06:49 UTC) before the runs (10:02 and 11:00 UTC).
+- No leaks: no grader or test paths in any trajectory, and egress went only to the model server.
+- All 4 submissions failed the HARD gate. Every score is only the 0.4·p term, so this round cannot compare design quality between the arms.
+- Reading: the rule is met by its letter (0.315 ≥ 0.313), but "phases are the bottleneck" is not supported at +0.002, n=1. B is the base on cost (42%) and time (47%), not on score. Arm A came close to the time cap (114 and 113 of 120 min).
+- Next lever: the HARD gate. It holds back the 0.6 term on every trial.
