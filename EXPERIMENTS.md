@@ -667,3 +667,13 @@ Corrections:
   and handles. Only the CUP dxf (CWS/approach) and design_basis.md (CUP CWS and the governing-constraint line) changed content.
   The register growth 79 to 111 lines is right.
 Report: `agent-4694b7b0-.../reports/2026-12-15-hydrogen-round-8.md`.
+
+### v8 check text (2026-12-15, no model run)
+
+Change: CHECK steps 5 and 6 merged into one step 5. The model must list what each of its own check and count scripts does not look
+at (files and element types never loaded, pairs never formed, each filter, group exclusion and tolerance, with the line), then re-check
+and recount with a second script that uses a different method and no type, group or owner filter, over everything in the source,
+including items it did not create. Every case only the second script finds is a defect unless a quoted sentence of the task or source
+allows the skip. Why: rounds 7 and 8 showed the recount reused the solve's method and its skips (inferred from Friday's round 8 check).
+The wording is generic; it names no task, file or grader item. Tests: agy-entry 12 passed, repo 184 passed. Not measured yet; a test
+needs new solves in a full flow and the user's permission for one round.
