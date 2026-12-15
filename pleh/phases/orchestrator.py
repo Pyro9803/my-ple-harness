@@ -465,7 +465,7 @@ class Run:
 
   async def solo(self):
     """Version B: one model in one conversation, staged as agy-entry stages agy: solve; check with selfcheck's
-    findings; fix while a PROBLEM is left. No orient, helpers, verifier, snapshots or rollback."""
+    findings; audit in a new conversation; fix while a PROBLEM is left. No orient, helpers, verifier, snapshots or rollback."""
     s, b = self.s, self.b
     box = stages.BOX
     await self.sh(f"mkdir -p {box} && cp {prompts.BIN}/selfcheck.py {prompts.BIN}/task.md {box}/"
@@ -476,7 +476,8 @@ class Run:
             {"role": "user", "content": s.instruction}]
     # a stage wraps up while the later ones still have their minimum time once its wrap-up call is back
     w = agent.WRAP_UP_SEC
-    reserve = {"solve": stages.CHECK_MIN_SEC + stages.FIX_MIN_SEC + w, "check": stages.FIX_MIN_SEC + w, "fix": 0.0}
+    reserve = {"solve": stages.CHECK_MIN_SEC + stages.FIX_MIN_SEC + w, "check": stages.FIX_MIN_SEC + w,
+               "audit": stages.FIX_MIN_SEC + w, "fix": 0.0}
     stage = "solve"
     while True:
       await self.phase(stage)
@@ -492,7 +493,9 @@ class Run:
       await self.dump(f"selfcheck before {nxt}", findings)
       if not ask:
         break
-      if msgs[-1]["role"] != "assistant":  # agent.run keeps a reply with text only: the next ask must follow one
+      if nxt in stages.FRESH:  # a reviewer that never saw how the work was done
+        msgs = msgs[:1]
+      elif msgs[-1]["role"] != "assistant":  # agent.run keeps a reply with text only: the next ask must follow one
         msgs.append({"role": "assistant", "content": text or "(no reply)"})
       msgs.append({"role": "user", "content": ask})
       stage = nxt

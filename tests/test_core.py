@@ -598,22 +598,29 @@ def run_solo(monkeypatch, findings, total=7200, step_sec=600):
   return s, seen
 
 
-def test_solo_checks_then_fixes_in_one_conversation_while_a_problem_is_left(monkeypatch):
-  s, seen = run_solo(monkeypatch, ["PROBLEM a.xlsx: error cells", "PROBLEM model.ifc: 3 pairs of elements overlap"])
-  assert len(seen) == 3 and all(m is seen[0] for m in seen)  # solve, check, fix: one conversation
-  msgs = seen[0]
-  assert "How to work:" in msgs[0]["content"] and msgs[1]["content"] == "Do the task."
-  asks = [m["content"] for m in msgs if m["role"] == "user"][1:]
-  assert asks[0].startswith("Before this is handed in") and "PROBLEM a.xlsx: error cells" in asks[0]
+def test_solo_checks_audits_in_a_new_conversation_then_fixes_while_a_problem_is_left(monkeypatch):
+  s, seen = run_solo(monkeypatch, ["PROBLEM a.xlsx: error cells", "PROBLEM b.csv: empty", "PROBLEM model.ifc: 3 pairs of elements overlap"])
+  assert len(seen) == 4 and seen[1] is seen[0] and seen[2] is not seen[0] and seen[3] is seen[2]
+  first, audit = seen[0], seen[2]
+  assert "How to work:" in first[0]["content"] and first[1]["content"] == "Do the task."
+  assert first[2:4] == [{"role": "assistant", "content": "summary 1"}, first[3]] and first[3]["content"].startswith("Before this is handed in")
+  assert "PROBLEM a.xlsx: error cells" in first[3]["content"]
+  assert audit[0] == first[0] and "Do the task." not in [m["content"] for m in audit]  # the audit never saw the work
+  asks = [m["content"] for m in audit if m["role"] == "user"]
+  assert asks[0].startswith("Someone else did the task") and "PROBLEM b.csv: empty" in asks[0]
   assert "PROBLEM model.ifc: 3 pairs of elements overlap" in asks[1] and "still finds" in asks[1]
-  assert [m["role"] for m in msgs[2:]] == ["assistant", "user", "assistant", "user", "assistant"]
-  assert s.final_message == "summary 3"
+  assert s.final_message == "summary 4"
   assert all("cd /w && python3 /tmp/.selfcheck/selfcheck.py . " in c for c in s.cmds if "selfcheck.py ." in c)
 
 
-def test_solo_skips_the_fix_when_selfcheck_finds_nothing_after_the_check(monkeypatch):
-  s, seen = run_solo(monkeypatch, ["NOTE a: judge", "nothing found"])
-  assert len(seen) == 2 and s.final_message == "summary 2"
+def test_solo_skips_the_fix_when_selfcheck_finds_nothing_after_the_audit(monkeypatch):
+  s, seen = run_solo(monkeypatch, ["NOTE a: judge", "NOTE a: judge", "nothing found"])
+  assert len(seen) == 3 and s.final_message == "summary 3"
+
+
+def test_solo_without_time_for_an_audit_goes_from_check_to_fix(monkeypatch):
+  s, seen = run_solo(monkeypatch, ["NOTE a: judge", "PROBLEM a: empty file"], total=3000)
+  assert len(seen) == 3 and all(m is seen[0] for m in seen) and s.final_message == "summary 3"
 
 
 def test_solo_with_no_time_for_a_check_hands_in_the_solve(monkeypatch):
