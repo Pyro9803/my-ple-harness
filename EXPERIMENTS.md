@@ -840,3 +840,12 @@ Limits: n = 1 per task; in sample.
 - Reading: the fix stage cannot help while selfcheck and the grader disagree on touching faces; the selfcheck saying "nothing"
   is what stops it. Next step needs the user's ruling (not done: no change, no run).
 - Limits: n = 1 per task; in sample; grading by the local grader only; Friday's independent regrade pending.
+Independent check by Friday (2026-12-15): regrade agrees (all four 0.0); no leak; r11-run equals 8f16aab; one conversation per task
+with two turns (solve, check), no fix turn.
+Correction: "the grader still counts face contacts" is wrong for this round. After the check the grader counts 0 clashes on both tasks,
+matching selfcheck's "nothing found". Both scores are 0 because of the connectivity gate (the cable tray network, and the busway on
+mep-routing, judged not fed from the entry point), failing since solve. At solve, mep-routing selfcheck listed 81 pairs and the grader
+counted 81; on mep-offset selfcheck missed 2 very shallow overlaps (chilled water header x tray), which the model fixed anyway.
+So v9b plus the check cleared every clash on both tasks (measured); v10's fix stage was not exercised (no PROBLEM left).
+Prediction "at most one task reaches zero clashes" was wrong: both did. Quota after: five-hour 68% per round.log.
+Friday reports the connectivity cause to the user directly; it needs the user's decision. Not read by Vision.
