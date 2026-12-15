@@ -6,6 +6,7 @@ the build's own. The first audit runs beside a formula audit of the build's code
 import asyncio
 import contextlib
 import copy
+import importlib.util
 import os
 import shlex
 import time
@@ -43,6 +44,9 @@ FINAL = f"{prompts.HOME}/best/final.tgz"  # what is handed in, kept while the re
 SNAP_MAX_BYTES = 500_000_000
 SNAP_BUILD_FILE_MB = 20  # larger files under build/ are caches, not scripts
 HELPERS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "helpers")
+# the task-blind file check of agy-entry (broken files, blanks, template drift, overlapping solids), one copy for both entries
+SELFCHECK = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "agy-entry",
+                         "selfcheck.py")
 # one auditor asked for both did each worse: it caught a factor applied twice in 2 of 2 reports without the second
 # focus and in 1 of 2 with it (probes, heat-rejection, 2026-12-14)
 FORMULA_FOCUS = {
@@ -53,6 +57,10 @@ FORMULA_FOCUS = {
                   " equipment, a load or a capacity, one item or all). Then find where the source sets the same argument"
                   " and quote both lines. Never answer from the name of a parameter."),
 }
+# version B of the A/B (PLEH_MODE=solo): agy-entry's flow with this harness's model loop and tools, one conversation
+_spec = importlib.util.spec_from_file_location("agy_stages", os.path.join(os.path.dirname(SELFCHECK), "stages.py"))
+stages = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(stages)
 HELPER_CHARS = 15_000  # of a helper's reply in the next step's message; the rest is in its files
 NOTES_CHARS = 200_000  # notes reached 103 KB in a capable-model run (pleh-20261207-033405); ~50k tokens
 
@@ -370,12 +378,17 @@ class Run:
     # a peak-day quantity defined wrongly, a superseded layout, an undercount from drawings, all audited PASS)
     _, conform = await self.sh(on_list(f"python3 {prompts.BIN}/conform.py {shlex.quote(self.s.workdir)}"
                                        f" {prompts.DELIVERABLES} 2>&1 | tail -c 20000"), 300)
+    _, files = await self.sh(f"python3 {prompts.BIN}/selfcheck.py {shlex.quote(self.s.workdir)} {prompts.BIN}/task.md"
+                             f" {prompts.BIN}/start 2>&1 | tail -c 20000", 600)
+    problems = [x[:500] for x in files.splitlines() if x.startswith("PROBLEM")]
     msgs = [{"role": "system", "content": self.system(prompts.VERIFY)},
             {"role": "user", "content": (
                 f"## Task\n{self.s.instruction}\n\n## Deliverable paths\n{paths[1]}\n\n"
                 f"## HARD requirements the audit must cover\n{hard_list.strip() or '(none listed)'}\n\n"
                 f"## Template check (conform.py, run by the harness; report every real MISMATCH as an issue)\n"
-                f"{conform.strip() or '(no output)'}")}]
+                f"{conform.strip() or '(no output)'}\n\n"
+                f"## File check (selfcheck.py, run by the harness with no knowledge of the task; each PROBLEM is an issue"
+                f" unless the task text allows it, each NOTE needs your judgement)\n{files.strip() or '(no output)'}")}]
     before = await self.sums()  # the verifier is read-only: a file it fixed by hand would not survive a rebuild
     home = f"{prompts.HOME}/"
     # what this audit looks at: the HARD ids it must cover, and which version of each deliverable (by checksum)
@@ -413,10 +426,10 @@ class Run:
         return "FAIL", text
     gone = await self.missing()  # a weak verifier once passed five missing files
     found = ([self.missing_note(gone)] if gone else []) + [f"HARD: {x}" for x in broken] + [
-        f"Audit incomplete: {x}" for x in gaps]
+        f"Audit incomplete: {x}" for x in gaps] + [f"File check: {x}" for x in problems]
     await self.s.log(f"hard checks: {len(broken)} broken or unregistered, {len(gaps)} audit gaps")
     last = verdict.parse(text) if not found and not cut else "FAIL"
-    self.rank = (bool(gone), sum(map(verdict.weight, broken + gaps)), last != "PASS")
+    self.rank = (bool(gone), sum(map(verdict.weight, broken + gaps)) + len(problems), last != "PASS")
     await self.ctx.event("audit", verdict=last, said=verdict.parse(text), broken=broken, gaps=gaps,
                          missing=gone.splitlines(), rank=self.rank, edited=changed,
                          **({"cut_short": reason} if cut else {}))
@@ -431,10 +444,17 @@ class Run:
       if name.endswith(".py") and not name.startswith("_"):
         with open(os.path.join(HELPERS, name), encoding="utf-8") as f, contextlib.suppress(taskbridge.TaskError):
           await s.write_file(f"{prompts.BIN}/{name}", f.read())
+    with open(SELFCHECK, encoding="utf-8") as f, contextlib.suppress(taskbridge.TaskError):
+      await s.write_file(f"{prompts.BIN}/selfcheck.py", f.read())
+    with contextlib.suppress(taskbridge.TaskError):
+      await s.write_file(f"{prompts.BIN}/task.md", s.instruction)
+    await self.sh(f"touch {prompts.BIN}/start")  # selfcheck counts files newer than this as written by the run
     await self.tb.connect_mcp()
     await s.log(f"model {agent.MODEL}, effort {agent.EFFORT}, cap {b.cap}")
     await self.ctx.event("run_start", model=agent.MODEL, effort=agent.EFFORT, cap=b.cap, total=b.total)
 
+    if os.environ.get("PLEH_MODE") == "solo":
+      return await self.solo()
     helpers = self.start_helpers()
     try:
       return await self.main_line(helpers)
@@ -442,6 +462,45 @@ class Run:
       for task in helpers.values():  # none outlives the run, whatever ended it
         task.cancel()
       await asyncio.gather(*helpers.values(), return_exceptions=True)
+
+  async def solo(self):
+    """Version B: one model in one conversation, staged as agy-entry stages agy: solve; check with selfcheck's
+    findings; fix while a PROBLEM is left. No orient, helpers, verifier, snapshots or rollback."""
+    s, b = self.s, self.b
+    box = stages.BOX
+    await self.sh(f"mkdir -p {box} && cp {prompts.BIN}/selfcheck.py {prompts.BIN}/task.md {box}/"
+                  f" && cp -p {prompts.BIN}/start {box}/start")
+    left = b.left()
+    minutes = "an unknown number of" if left is None else int(left // 60)
+    msgs = [{"role": "system", "content": self.system(prompts.COMMON) + "\n\n" + stages.RULES.format(minutes=minutes)},
+            {"role": "user", "content": s.instruction}]
+    # a stage wraps up while the later ones still have their minimum time once its wrap-up call is back
+    w = agent.WRAP_UP_SEC
+    reserve = {"solve": stages.CHECK_MIN_SEC + stages.FIX_MIN_SEC + w, "check": stages.FIX_MIN_SEC + w, "fix": 0.0}
+    stage = "solve"
+    while True:
+      await self.phase(stage)
+      until = max(self.report_until(), reserve[stage])
+      text, reason = await agent.run(self.ctx, msgs, until, final=True)
+      await self.ctx.event("stage_end", stage=stage, reason=reason)
+      nxt = stages.following(stage, b.left())
+      if not nxt or b.money_soft():
+        break
+      code, out = await self.sh(f"cd {shlex.quote(s.workdir)} && {stages.FINDINGS}", 300)
+      findings = out.strip()[:12_000] if code == 0 else stages.NO_SCRIPT
+      ask = stages.prompt(nxt, findings)
+      await self.dump(f"selfcheck before {nxt}", findings)
+      if not ask:
+        break
+      if msgs[-1]["role"] != "assistant":  # agent.run keeps a reply with text only: the next ask must follow one
+        msgs.append({"role": "assistant", "content": text or "(no reply)"})
+      msgs.append({"role": "user", "content": ask})
+      stage = nxt
+    await self.trace()
+    await s.log(f"done: {b.summary()}")
+    await self.ctx.event("run_end", spent=round(b.spent, 4), calls=b.calls, **b.tokens,
+                         symptoms=dict(self.ctx.symptom.seen), final_chars=len(s.final_message or ""))
+    return s.final_message
 
   async def main_line(self, helpers):
     s, b = self.s, self.b

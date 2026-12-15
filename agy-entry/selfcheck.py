@@ -415,6 +415,98 @@ def leaves(value, path=""):
     yield path, value
 
 
+def surface_points(v, f, step, inset):
+  """Points spread over each triangle's inside at about step apart, each moved inset into the solid."""
+  import numpy as np
+  t = v[f]
+  n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+  size = np.linalg.norm(n, axis=1)
+  t, n = t[size > 1e-12], n[size > 1e-12] / size[size > 1e-12, None]
+  edge = np.max(np.linalg.norm(t - np.roll(t, 1, axis=1), axis=2), axis=1)
+  out = []
+  for level in np.unique(np.clip(np.ceil(edge / step), 1, 40).astype(int)):
+    pick = np.ceil(np.clip(edge / step, 1, 40)).astype(int) == level
+    ij = np.array([(i, j) for i in range(level) for j in range(level - i)], float)
+    u, w = (ij[:, 0] + 1 / 3) / level, (ij[:, 1] + 1 / 3) / level  # the centres of the small upright triangles
+    tri = t[pick]
+    pts = tri[:, None, 0] + u[None, :, None] * (tri[:, None, 1] - tri[:, None, 0]) + w[None, :, None] * (tri[:, None, 2] - tri[:, None, 0])
+    out.append((pts - inset * n[pick][:, None, :]).reshape(-1, 3))
+  return np.concatenate(out) if out else np.zeros((0, 3))
+
+
+def inside(points, v, f):
+  """Which points lie inside the closed mesh (v, f): a ray from each crosses its surface an odd number of times."""
+  import numpy as np
+  if not len(points):
+    return np.zeros(0, bool)
+  d = np.array([0.5773, 0.5774, 0.5776])
+  a, e1, e2 = v[f[:, 0]], v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]
+  h = np.cross(d, e2)
+  det = np.einsum("ij,ij->i", e1, h)
+  ok = np.abs(det) > 1e-14
+  a, e1, e2, h, inv = a[ok], e1[ok], e2[ok], h[ok], 1 / det[ok]
+  hits, chunk = np.zeros(len(points), int), max(1, 400_000 // max(1, len(a)))
+  for k in range(0, len(points), chunk):
+    s = points[k:k + chunk, None, :] - a[None]
+    u = np.einsum("pij,ij->pi", s, h) * inv
+    q = np.cross(s, e1[None])
+    w = (q @ d) * inv
+    r = np.einsum("pij,ij->pi", q, e2) * inv
+    hits[k:k + len(s)] = ((u >= 0) & (w >= 0) & (u + w <= 1) & (r > 0)).sum(axis=1)
+  return hits % 2 == 1
+
+
+def clashes(data, step=0.03, inset=0.002):
+  """(name, name, points, centre) of every two physical elements of an IFC model whose solids overlap: points spread over
+  one's surface, moved inset (m) inward, that lie inside the other. Every pair is tested, with no filter by type, system or
+  who placed them; elements that only touch do not count."""
+  import ifcopenshell
+  import ifcopenshell.geom
+  import numpy as np
+  model = ifcopenshell.file.from_string(data.decode("utf-8", "replace"))
+  settings = ifcopenshell.geom.settings()
+  settings.set("use-world-coords", True)
+  real = [p for p in model.by_type("IfcProduct") if p.Representation and not p.is_a("IfcSpatialElement")
+          and not p.is_a("IfcFeatureElement") and not p.is_a("IfcVirtualElement") and not p.is_a("IfcAnnotation")
+          and not p.is_a("IfcGrid") and not p.is_a("IfcPort")]
+  if not real:
+    return []
+  solids = {}
+  it = ifcopenshell.geom.iterator(settings, model, os.cpu_count() or 1, include=real)
+  if it.initialize():
+    while True:
+      shape = it.get()
+      v = np.array(shape.geometry.verts, float).reshape(-1, 3)
+      f = np.array(shape.geometry.faces, int).reshape(-1, 3)
+      if len(f):
+        t = v[f]
+        if np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() < 0:  # faces wound inward: turn them
+          f = f[:, ::-1]
+        solids[shape.id] = (v, f, v.min(axis=0), v.max(axis=0))
+      if not it.next():
+        break
+  keys = sorted(solids, key=lambda k: solids[k][2][0])
+  points, found = {}, []
+  for i, x in enumerate(keys):
+    for y in keys[i + 1:]:
+      if solids[y][2][0] >= solids[x][3][0] - inset:
+        break
+      lo, hi = np.maximum(solids[x][2], solids[y][2]), np.minimum(solids[x][3], solids[y][3])
+      if np.any(hi - lo <= inset):
+        continue
+      within = []
+      for p, q in ((x, y), (y, x)):
+        if p not in points:
+          points[p] = surface_points(solids[p][0], solids[p][1], step, inset)
+        near = points[p][np.all((points[p] >= lo) & (points[p] <= hi), axis=1)]
+        within.append(near[inside(near, solids[q][0], solids[q][1])])
+      hit = np.concatenate(within)
+      if len(hit):
+        found.append((x, y, len(hit), tuple(np.round(hit.mean(axis=0), 2))))
+  name = lambda e: f"{e.is_a()} {e.Name or e.GlobalId}"
+  return sorted(((name(model.by_id(a)), name(model.by_id(b)), n, c) for a, b, n, c in found), key=lambda x: -x[2])
+
+
 def some(items, n=12):
   return ", ".join(map(str, items[:n])) + (f" and {len(items) - n} more" if len(items) > n else "")
 
@@ -465,6 +557,13 @@ def contents(ext, data):
         found.append((True, f"sheet {ws.title!r} shows errors at {some(errors, 5)}"))
   elif ext == ".dxf":
     layers(data)
+  elif ext == ".ifc":
+    if hits := clashes(data):
+      found.append((True, f"{len(hits)} pairs of elements overlap. Every pair of physical elements was tested, with no filter by "
+                          "type, system or who placed them; elements that only touch do not count. Each pair, with how many "
+                          "surface sample points of one lie inside the other and their centre (x, y, z): "
+                          + "; ".join(f"{a} x {b} ({n} points at {c})" for a, b, n, c in hits)
+                          + ". Each is a clash unless the task text allows it; fix the geometry and run this again"))
   elif ext == ".py":
     ast.parse(data.decode("utf-8"))
   elif ext in (".md", ".txt", ".csv", ".html"):
@@ -516,7 +615,7 @@ def main(argv):
     except Exception as exc:  # an unreadable file is itself worth reporting
       issues = [f"could not compare ({type(exc).__name__}: {exc})"]
     lines += [f"PROBLEM {label} vs template {tpl}: {i}" for i in issues]
-  print("\n".join(x[:6000 if "no row for these" in x else 1500] for x in lines) or "nothing found")
+  print("\n".join(x[:9000 if "pairs of elements overlap" in x else 6000 if "no row for these" in x else 1500] for x in lines) or "nothing found")
   return 0
 
 

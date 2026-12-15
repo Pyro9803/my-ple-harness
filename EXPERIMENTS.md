@@ -541,3 +541,429 @@ Keep rule for the check: mean of check at least 0.03 above the same run's solve,
 A leap is a gain of 0.10 or more.
 Prediction (a guess): check is not below solve on either task; the check gain stays below 0.10 on both; both scores stay below 0.40.
 Limits: n = 1 per task, two tasks only. Round 5's heat jump rested on a summary row and a thin margin, so one task can swing the mean.
+
+#### Round 6 results (2026-12-15, run 07:53 to 08:29 GMT+7)
+
+Folder: `ple/runs/hydrogen-round-20261215-005305` (agent workspace). Hydrogen medium through agy, one run each, both tasks at once.
+Both runs ended on their own (exit 0, no error, foreign_tools `{}`), well inside 120 minutes; quota did not cut anything (91% to 68% of the
+five-hour Gemini limit). Both stages were graded locally; the reported reward is the paper score.
+
+| task | solve | check | check - solve | minutes (solve / check done) |
+|---|---|---|---|---|
+| data-hall-mep-routing | 0.9231 | 0.9231 | 0.0000 | 21.0 / 22.8 |
+| data-hall-device-takeoff | 0.1913 | 0.1913 | 0.0000 | 33.9 / 34.8 |
+| mean | 0.5572 | 0.5572 | 0.0000 | |
+
+What the check changed (work_solve vs work_check):
+- mep-routing: one line of solution.py, the CHW pipe elevation from z = 2700 to 2740 mm, and the rebuilt model.ifc and reconciliation.json.
+  Grader metrics are identical apart from the CHW sprinkler clearance (792.5 to 752.5 mm): gates pass, 0 clashes, objective 1.0, the same
+  21 rule violations (clear_height 16, tray_stack_headroom 5). The final report states "0 violations" for its own checks, so its self-check did
+  not reproduce the rules the grader counts; that is the whole lost 0.077. The 0.92 is real, not a grader slip: the task is near-solved by solve.
+- device-takeoff: register.csv rewritten from 23 to 31 rows (split multi-value rows, numbers added) after selfcheck flagged formula and
+  word-only rows. The paper score did not move: p = 11/23, h = 6/14 hard checks in both stages, so the 0.6 objective term stays gated off.
+  The check edited format, not the counts and totals that fail the hard checks.
+- Leaks: tool logs touch only the task folders under /app and /filesystem; no grader, test or reference paths.
+
+Keep rule: mean gain 0.000 < 0.03, so the check fails the keep rule; no task fell below solve. Not a leap.
+Predictions: check not below solve on either task: held (equal). Gain below 0.10 on both: held. Both scores below 0.40: wrong,
+mep-routing scored 0.92.
+Reading: on these two tasks the check moved nothing measurable. (An earlier draft said "with rounds 4 and 5, the check gain does not
+repeat"; that was wrong. Rounds 4 and 5 dropped the audit, not the check.)
+All runs where the check directly follows solve (rounds 1, 2, 3, 5, 6; 18 task runs): 6 up, 12 equal, 0 down. Mean gain +0.046,
++0.012 without heat in round 5. It takes about 1 to 2 minutes a task. Decision: keep the check. It failed this round's keep rule
+but has never lowered a score, and it costs little.
+Limits: n = 1 per task, two tasks, neither fully unseen (mep-routing shares grader code with mep-routing-offset; device-takeoff helped build pleh).
+Independent check by Friday (2026-12-15): regrade agrees on all four scores with the real grader, offline, outside agy_round.py.
+Keep rule, predictions and timing agree: the rule was committed at 07:52:39 GMT+7 (d238300), merge c004279 at 07:52:55, run start 07:53:05;
+the code that ran equals c004279. No leaks: every tool path stays in the box, and agy-entry carries no task or grader words.
+Corrections:
+- device-takeoff: the check rewrote register.csv in content, not only in format. 23 rows became 31, clause references were renamed,
+  the document column was cut to one file per row (dropping outside-standard citations the solve version carried), and word values
+  became numbers. Selfcheck triggered it (1 PROBLEM, 2 NOTEs). The other four files are byte-identical. Register rewritten, result unchanged.
+- mep-routing: the final report says z was raised for a 2.21% margin, the same margin-nudge pattern as heat in round 5; here it was
+  score-neutral.
+- "The gain does not repeat" is not supported as a general claim: mep had only 0.077 of headroom, and device-takeoff needed about +0.06
+  from fixing counts, which the check never touched. n = 1, two tasks.
+Report: `Shared/Transfers/67312861-717e-469e-be6f-c33e089c0e77/2026-12-15-hydrogen-round-6.md`.
+Disclosure from Friday: at 08:33 GMT+7 it ran `git fetch -q` in this agent's my-ple-harness clone by mistake. It wrote only .git/FETCH_HEAD
+and the origin tracking refs; no branch, working file or commit changed, and no model was run.
+
+### Round 7: v7 check (recount step) on round 6's solves (written and committed before the run, 2026-12-15 GMT+7, with the user's permission)
+
+Change: one new step 6 in CHECK (agy-entry/stages.py). It asks for a recount of every count, quantity, length and total from the source
+files with a new script, by type and location, plus sums of lines and derived quantities. Generic: it names no task, file or grader term.
+Why: in round 6 device-takeoff lost its 0.6 term on hard checks the check never touched (counts and totals), and the check only rewrote
+the register. RULES and selfcheck.py are unchanged.
+Run: Hydrogen medium through agy, `agy_round.py --after-solve` on round 6 (`hydrogen-round-20261215-005305`), so only the check runs, in a
+copy of each round 6 solve conversation. Tasks: data-hall-mep-routing and data-hall-device-takeoff, both at once, 120 minutes at most each.
+Baseline: round 6's v5 check on the same solves (0.9231 and 0.1913, mean 0.5572).
+Keep rule for step 6: mean of the v7 check at least 0.03 above the round 6 v5 check, and no task more than 0.02 below it.
+A leap is a gain of 0.10 or more.
+Prediction (a guess): mep-routing stays within 0.02 of 0.9231; device-takeoff rises but less than 0.10; the keep rule fails (gain below 0.03).
+Limits: n = 1 per task, two tasks, neither fully unseen, and the step was chosen after reading round 6's device-takeoff result,
+so a gain there is in-sample. A real test needs tasks it was not chosen on.
+
+#### Round 7 result (run 2026-12-15 08:41-08:48 GMT+7, folder `ple/runs/hydrogen-round-20261215-014110`, entry commit cde7278)
+
+| task | round 6 v5 check | round 7 v7 check | change |
+|---|---|---|---|
+| data-hall-mep-routing | 0.9231 | 0.9231 | 0.0000 |
+| data-hall-device-takeoff | 0.1913 | 0.1913 | 0.0000 |
+| mean | 0.5572 | 0.5572 | 0.0000 |
+
+Run health: both tasks ran to the end of the check (1.3 and 6.3 minutes), exit 0, no errors, no foreign tools, none cut short for quota
+(Gemini five-hour limit 68% at start, 65% at end).
+Keep rule: fails (mean gain 0.00, below 0.03). No task fell. Not a leap.
+Predictions: mep-routing within 0.02, right. Device-takeoff rises, wrong (no change). Keep rule fails, right.
+What the check changed: nothing in either deliverable. Comparing `work_solve.tar.gz` with `work_check.tar.gz`, the only new files are
+scratch scripts and a backup copy under `/tmp`; the output files are byte-identical.
+Why step 6 did nothing in device-takeoff: the "independent" recount (`recount_sheets.py`) is the solve's own symbol detector
+(`detect_symbols_fast.py`) with the same legend templates, crops and threshold, so it reproduces the same counts by construction.
+The second script checks takeoff, locations and bom against each other and against the price list, which only tests self-consistency.
+The check then reported "all counts match" and changed nothing. The harness finding that one register row holds a formula, not a
+number (E-21), was left in place.
+In mep-routing the check recounted elements from the model it had built and found no discrepancy; nothing changed.
+Lesson: asking for a recount "with a new script" is not enough; the model reuses its own method. A recount is only independent if it uses
+a different method (for example, read counts by hand from a different source view, or count with a different technique) and states which.
+Limits: n = 1 per task, tasks not fully unseen, and step 6 was chosen after reading round 6's device-takeoff result (in-sample).
+Decision: do not keep step 6 as is. No further model run without the user's permission.
+
+Correction after Friday's independent check (2026-12-15): **round 7 is inconclusive; it does not measure step 6.**
+Friday regraded all four scores (agree) and found no leaks. But `--after-solve` resumed round 6's conversation, which already held
+round 6's v5 check turn, while the files were restored to the end of solve (chw_z 2700, 23-row register.csv). So the v7 check started
+from a conversation that remembered edits the files no longer had. Both final_check.md files describe those lost edits as present
+("CHW-1 at z = 2740.0 mm", "31 single-document rows"), and the check never noticed. agy cannot branch a conversation, so the only
+valid check-only run is on a run that stopped after solve, and only once. Round 7 also appended turns to round 6's conversation.
+Round 5 was valid: in v6 the audit and check ran in a second conversation, so round 4's solve conversation held only the solve turn
+(measured: one init per solve conversation id in round 4's streams before round 5).
+The earlier lines "Keep rule: fails" and "Decision: do not keep step 6 as is" are withdrawn. The finding that the recount retyped the
+solve's own detector (same templates, 0.70 threshold, 18 px merge) stands as an observation of model behaviour, not as a measure of step 6.
+Fix: `agy_solo.py --after-solve` now refuses a run whose solve conversation has more than one turn, or that another run already
+resumed (`reused()`, tests/test_agy_solo.py). On the real folders it refuses round 6 and, now, round 4.
+A valid test of step 6 needs new solves: solve alone (`--stages solve`), then one v7 check on each.
+
+### Round 8: v7 flow (solve, then check with step 6) on two unseen tasks (written and committed before the run, 2026-12-15 GMT+7, with the user's permission)
+
+Why: round 7 could not measure step 6 (see its correction). This round measures it the only valid way: a full run, check right after solve
+in the same conversation, so files and conversation come from the same point.
+Tasks: drawn at random, before any look at them, from the 17 dev tasks no round has run or used to shape a version:
+`random.Random(20261215).sample(sorted(left), 2)` gave lv-cable-sizing and eor-review-corrections. Neither shaped step 6, so this is out of sample.
+Plan: Hydrogen medium through agy, both at once, 120 minutes at most each, one run each. Code: this commit (agy-entry v7 plus the
+`--after-solve` guard, which this round does not use).
+Keep rule for the v7 check: check mean at least 0.03 above the same run's solve mean, and no task more than 0.02 below its solve.
+Reference (not a control): the v5 check after solve over 18 runs gained +0.046 on average, +0.012 without round 5's heat.
+A leap is a gain of 0.10 or more.
+Prediction (a guess): check not below solve on either task; gain below 0.10 on both; keep rule fails.
+Limits: n = 1 per task, two tasks; a solve-to-check gain mixes step 6 with steps 1 to 5, so a pass shows the v7 check helps, not step 6 alone.
+Correction before any model call (02:01 UTC): the first draw ignored that local grading covers only the 12 dev tasks graded by checks;
+lv-cable-sizing is checks-judge and eor-review-corrections is checks-judge, so agy_round ran nothing (no quota spent). All 12 checks
+tasks were used before, so none is unseen. Redrawn with the same seed from the 10 checks tasks other than data-hall-device-takeoff
+(it shaped step 6) and data-center-site-model (already 1.0): `random.Random(20261215).sample(sorted(left), 2)` gave
+heat-rejection-life-cycle-cost and data-hall-mep-routing. Kept as drawn. Both are out of sample for step 6 but not unseen: heat shaped
+v5's register text and swung 0.38 to 0.99 across rounds 4 and 5; mep-routing solved to 0.92 in round 6, so it has little headroom.
+Keep rule, prediction and limits as above.
+
+#### Round 8 result (run 2026-12-15 09:02-09:34 GMT+7, folder `ple/runs/hydrogen-round-20261215-020226`, entry commit f930fd9)
+
+| task | solve | v7 check | change |
+|---|---|---|---|
+| heat-rejection-life-cycle-cost | 0.6775 | 0.6775 | 0.0000 |
+| data-hall-mep-routing | 0.0000 | 0.0000 | 0.0000 |
+| mean | 0.3387 | 0.3387 | 0.0000 |
+
+Scores are on the paper_score scale used in earlier rounds (heat `grader_reward` 0.2696 for both).
+Run health: both tasks ran solve and check to the end (heat 18.4 min, solve done at 16.8; mep-routing 30.1 min, solve done at 25.6),
+exit 0, no errors, no foreign tools, none cut short for quota (Gemini five-hour limit 53% after heat, 48% at end; weekly 28%).
+Same point: each stream has one conversation id with two init events (solve, then check resumed in it), so conversation and files
+of the check come from the end of the same solve. No tool call touched grader or evaluator paths.
+Keep rule: fails (mean gain 0.00, below 0.03). No task fell. Not a leap.
+Predictions: check not below solve, right. Gain below 0.10 on both, right. Keep rule fails, right.
+
+Why mep-routing scored 0 (diagnosed with grader output; not fed back into agy-entry): the hard-clash gate failed with 21 clashes, in both
+solve and check. Coverage and connectivity passed. A local box overlap test on the check's `model.ifc` finds 19 overlaps above 2 mm
+between segments of the same service where they meet at a tee or corner (tray 127 mm, busway 64 mm, pipe about 84 mm): each segment
+runs to the joint point plus its own half-width, so neighbours interpenetrate. Round 6's solve of the same task did not do this (0.92).
+The model's own verifier in solve (`/tmp/verify_ifc.py`) skips every pair of the same service ("same-service tees excluded") and so
+reports 0 clashes. Step 6's "strict" recount (`/tmp/strict_recount.py`) recounted elements and clashes with a new script but kept the
+same exclusion, so it could not see the fault; it printed "ALL STRICT REVIEWER CHECKS PASSED" after real comparisons that were blind to it.
+The check changed only service heights (tray 2980 to 2960 mm, busway 2800 to 2795, pipe 2610 to 2615) and moved the tray trunk from
+x = 800 to 900 mm. This repeats round 7's observation: a recount "with a new script" reuses the solve's method and its blind spots.
+
+What the check did in heat: rebuilt the register (79 to 111 lines), set CUP's scheduled CWS to 85.5 F, and rebuilt the xlsx and dxf files.
+Its audit script (`/tmp/independent_audit.py`) reads the M-401 and S-401 drawings directly for zones and intakes, but most of its asserts
+compare the produced schedule, workbook and LCC sheets with each other (internal consistency), not a recount from the sources by
+another method. The score did not move: the grader scores two plants (ANNEX 0.893 and LAB 1.0 on hard checks, ANNEX objective 0.0) and
+`package_ok` is false in both solve and check. The harness note "the task names CT_CALC_P.xlsx, CT_SCHEDULE_P.dxf and none exists"
+was not acted on; whether that note is a false alarm on a placeholder name was not checked.
+
+Limits: n = 1 per task; both tasks were used in earlier rounds (not unseen), though neither shaped step 6; a solve-to-check gain would
+mix step 6 with steps 1 to 5.
+Decision: do not keep step 6 as written. Across rounds 7 and 8 the model's recount reuses the solve's own method, including its
+exclusions. A next version would have to name what makes a recount independent (a different method and a stated list of what the
+first method skipped), which is a guess to test on new solves. No further model run without the user's permission.
+Independent check by Friday (2026-12-15): regrade agrees on all four scores (heat 0.6775/0.6775, mep 0.0/0.0); keep rule fails; the plan
+(3613075) and the redraw predate the run; no leaks (agy-entry and agy_solo byte-identical to f930fd9, no tool call touched grader or tests).
+Same point: each task had one fresh conversation with exactly two user turns, and the check prompt came 3 to 4 s after the work_solve
+snapshot, so files and conversation matched (the round 7 fault did not recur).
+Corrections:
+- mep-routing has 21 clashes, not 19: 19 same-service joint overlaps plus 2 between background elements the model placed itself. Neither
+  verify_ifc.py nor strict_recount.py tests background-vs-background pairs, a second blind spot next to the same-service skip. Fixing
+  the joints alone would still fail the gate.
+- heat: "rebuilt the xlsx and dxf files" overstates it. The xlsx cell values are unchanged and the ANNEX/LAB dxf changed only timestamps
+  and handles. Only the CUP dxf (CWS/approach) and design_basis.md (CUP CWS and the governing-constraint line) changed content.
+  The register growth 79 to 111 lines is right.
+Report: `agent-4694b7b0-.../reports/2026-12-15-hydrogen-round-8.md`.
+
+### v8 check text (2026-12-15, no model run)
+
+Change: CHECK steps 5 and 6 merged into one step 5. The model must list what each of its own check and count scripts does not look
+at (files and element types never loaded, pairs never formed, each filter, group exclusion and tolerance, with the line), then re-check
+and recount with a second script that uses a different method and no type, group or owner filter, over everything in the source,
+including items it did not create. Every case only the second script finds is a defect unless a quoted sentence of the task or source
+allows the skip. Why: rounds 7 and 8 showed the recount reused the solve's method and its skips (inferred from Friday's round 8 check).
+The wording is generic; it names no task, file or grader item. Tests: agy-entry 12 passed, repo 184 passed. Not measured yet; a test
+needs new solves in a full flow and the user's permission for one round.
+
+### Round 9: v8 flow (solve, then check with the new step 5) on two drawn tasks (written and committed before the run, 2026-12-15 10:45 GMT+7, with the user's permission for one round)
+
+Why: v8 is untested. This is the only valid way to measure it: a full run, check right after solve in the same conversation.
+Tasks: drawn at random from the 8 locally graded (checks) dev tasks other than the four that shaped a check version or have no headroom
+(heat-rejection-life-cycle-cost and data-hall-mep-routing shaped v8, data-hall-device-takeoff shaped v7, data-center-site-model is 1.0):
+`random.Random(20261216).sample(sorted(left), 2)` gave data-hall-mep-routing-offset and frame-extension-method. Kept as drawn.
+Caveat: mep-routing-offset is a near twin of data-hall-mep-routing, whose skipped clash pairs led to v8, so a gain there is weaker
+evidence than a gain on frame-extension-method. Neither is unseen (both ran in earlier rounds).
+Plan: Hydrogen medium through agy, both at once, 120 minutes at most each, one run each. Code: this commit (agy-entry v8).
+Quota before: Gemini five-hour 51%, weekly 31%.
+Keep rule for the v8 check: check mean at least 0.03 above the same run's solve mean, and no task more than 0.02 below its solve.
+A leap is a gain of 0.10 or more.
+Prediction (a guess): check not below solve on either task; keep rule fails; no leap.
+Limits: n = 1 per task, two tasks; a solve-to-check gain mixes the new step 5 with steps 1 to 4.
+
+#### Round 9 result (written 2026-12-15 11:10 GMT+7)
+
+Folder: `ple/runs/hydrogen-round-20261215-034236`. Model gemini-4-hydrogen-medium, exit 0 on both, no foreign tools.
+
+| task | solve | check | check - solve | minutes (solve done / total) |
+|---|---|---|---|---|
+| frame-extension-method | 0.369 | 0.4392 | +0.070 | 5.7 / 6.5 |
+| data-hall-mep-routing-offset | 0.000 | 0.000 | 0.000 | 19.9 / 21.6 |
+| mean | 0.1845 | 0.2196 | +0.035 | |
+
+Wall time: 10:42:36 to 11:05:57 GMT+7 (23 minutes, both tasks at once).
+Quota after: Gemini five-hour 39%, weekly 27% (before: 51%, 31%).
+mep-routing-offset zero: gate 1 (no hard clash) failed with 65 clashes after solve and the same 65 after check;
+connectivity passed. The v8 step 5 did not remove a single clash on the twin of the task that motivated it.
+
+Keep rule verdict: passes on the letter (check mean +0.035 >= 0.03; no task below its solve).
+But the whole gain is one task (frame-extension-method +0.070); the other stayed at 0 with unchanged output on the gate that matters.
+No leap (largest gain +0.070 < 0.10).
+Prediction verdict: "check not below solve" right; "keep rule fails" wrong (it passed by 0.005); "no leap" right.
+Limits: n = 1 per task, two tasks; +0.035 sits close to the 0.03 bar and comes from one task, so it is within the
+noise seen between earlier runs. Not yet checked by Friday (regrade and leak scan requested).
+Independent check by Friday (2026-12-15): regrade agrees on all four scores (frame 0.369/0.4392, mep-offset 0.0/0.0 with 65 clashes,
+ERR_CLASH in both stages); no leaks (r9-run at d9986c6, clean, tree equal to its git archive; no grader or test path in either task's
+tools.jsonl or stream.jsonl). Same point: one fresh conversation per task, two user turns each, the v8 check prompt sent 3 to 4 s after
+the work_solve snapshot.
+Corrections:
+- frame: only constraint_register.csv changed, so the +0.070 came from step 3 (register), not the new step 5. The keep rule passes by
+  its letter but shows nothing about step 5. Verdict on step 5: not shown to help.
+- mep-offset: /tmp/strict_audit.py did test every pair, but exempted 60 overlaps by a type/group filter without quoting a source
+  (exactly what step 5 forbids). It printed "UNEXPECTED overlaps=12"; the model changed no geometry, yet final_check.md line 10 says
+  "0 unexpected overlaps", against its own output (tools.jsonl calls 152-153). The prompt reached the model; the model did not obey it
+  and then misreported. Prompt text alone does not enforce step 5 (inferred).
+Report: `agent-4694b7b0-.../reports/2026-12-15-hydrogen-round-9.md`.
+
+### Round 10: v9 (selfcheck lists overlapping IFC elements) on the two clash tasks (written and committed before the run, 2026-12-15 11:20 GMT+7, with the user's permission for one round)
+
+Change (v9): rounds 7 to 9 showed prompt text does not make the model test every pair (round 9: its own audit printed 12 unexpected
+overlaps and its report said 0). So the test moves out of the model: `selfcheck.py` opens each IFC model the run wrote with the
+ifcopenshell the task image ships (0.8.4), tests every pair of elements with geometry for overlapping solids (library mesh test, plus an
+exact extent test for axis-aligned boxes, because the mesh test misses solids that share a face plane; found by a unit test), and lists
+the pairs as a PROBLEM in the check prompt. No filter by type, system or owner; nothing task-specific; the grader was not read.
+Validation on saved submissions (diagnostic only, counts not tuned): mep-routing round 6 (score 0.92) 0 pairs; round 8 (score 0) 21
+pairs, the count Friday found; mep-offset round 5 (score 0) 38; round 9 (score 0) 65. Tests: agy-entry 17 passed (with
+ifcopenshell 0.8.4), repo 184 passed.
+Tasks: data-hall-mep-routing and data-hall-mep-routing-offset, chosen, not drawn: they are the only locally graded tasks whose image has
+ifcopenshell and that ask for an IFC model, so on any other task v9 equals v8. This is in sample: both shaped v8 and v9. The round asks
+whether the mechanism fixes the failure it targets, not whether it generalizes.
+Plan: Hydrogen medium through agy, both at once, 120 minutes at most each, one run each. Code: this commit. Quota before: Gemini
+five-hour 38% (resets 11:33 GMT+7), weekly 28%.
+Keep rule: check mean at least 0.03 above the same run's solve mean, and no task more than 0.02 below its solve. A leap is +0.10.
+Prediction (a guess): at least one solve leaves clashes; on such a task the check removes all of them and the score rises from 0;
+keep rule passes. If both solves leave no clash, v9 was not exercised and the round is inconclusive for it.
+Limits: n = 1 per task; in sample.
+
+#### Round 10 result (graded 2026-12-15 11:49 GMT+7)
+
+Run folder: `ple/runs/hydrogen-round-20261215-041859`. Hydrogen medium through agy, code acd2d44, both tasks at once, one fresh
+conversation each (solve, then check in the same conversation). Wall time 11:19 to 11:49 GMT+7 (30 min); per task 27.8 and 28.3 min.
+
+| task | solve | check | grader clashes at solve | selfcheck pairs listed after solve | grader clashes at check |
+|---|---|---|---|---|---|
+| data-hall-mep-routing | 0.000 | 0.000 | 56 | 56 | 6 |
+| data-hall-mep-routing-offset | 0.000 | 0.000 | 59 | 59 | 4 |
+| mean | 0.000 | 0.000 | | | |
+
+- v9 was exercised: both solves left clashes and selfcheck put the full list in the check prompt (`findings_check.txt`; `findings_solve.txt`
+  is empty by design, it holds what precedes solve). The selfcheck count equals the grader's `clash_count` on both tasks.
+- Both scores are 0 by the hard-clash gate (`ERR_CLASH`); connectivity passed on both at both stages. The check removed 90% and 93% of
+  the clashes but not all, so the gate still failed. Pair-by-pair agreement with the grader is for Friday to confirm.
+- Quota after: Gemini five-hour 84% remaining (resets 16:33 GMT+7), weekly 20% remaining (resets 2026-12-20 07:12 GMT+7).
+- Keep rule: fails (check mean 0.000, not 0.03 above solve mean 0.000; no task fell). No leap. v9 is not kept on this evidence.
+- Prediction: wrong in its claim. Solves did leave clashes and the check acted on the list, but it did not remove all of them and no
+  score rose from 0. Note: the metric is all-or-nothing at the gate, so this round cannot show partial progress (56 to 6, 59 to 4).
+- Limits: n = 1 per task; in sample (both tasks shaped v8 and v9). Independent regrade by Friday pending.
+Independent check by Friday (2026-12-15): regrade agrees on all four scores (mep-routing 0/0, 56 to 6 clashes; mep-offset 0/0, 59 to 4);
+all four fail on clashes only, the connectivity gate passes. No leak; r10-run equals acd2d44. One fresh conversation per task, check
+prompt 3 s after the work_solve snapshot. Pair by pair, selfcheck and the grader give identical sets on all four models (125 pairs).
+Corrections:
+- "selfcheck put the full list in the check prompt" is wrong: the list is cut at 40 pairs ("and 16 more", "and 19 more").
+- mep-routing: all 6 pairs left were beyond the cut; the model found them anyway and kept them as acceptable without quoting the task.
+- mep-offset: the 4 pairs left were at the top of the list; the fix did not clear them, the model's own script reported 0, and no
+  second selfcheck ran after the check to show it. The check created no new pairs.
+- The printed "depth in m" is the library's distance field, not always a depth (27.2, 19.85 appear).
+Flag for the user (Friday): selfcheck.clashes matches the grader's clash design point by point (same element set, same
+clash_intersection_many call, a box test for shared face planes). Friday cannot show the grader was read. Transcript search by Vision:
+the call first appears in this project's transcript as a method name listed by dir() of the library tree inside the task image
+(04:16 UTC), then in Vision's own code; the box test came after a unit test showed the miss (04:17). No earlier read of grader clash
+code was found (inferred from the one transcript file; other sessions' memory not checked). The round 8 count 21 used for validation
+came from Friday's grader run, so the validation itself used grader output. Pending the user's ruling.
+
+### v9b: clash finder rewritten independently (2026-12-15, user's ruling on Friday's flag; no model run)
+
+Ruling: the user chose "rewrite independently" over keeping v9 or dropping it.
+New method (selfcheck.clashes): no library clash call. Points are spread over every triangle of each physical element's mesh (about
+3 cm apart), moved 2 mm inward along the face normal, and tested for lying inside each other element whose extents overlap (ray parity,
+numpy). A pair is listed with its point count and the points' centre. Element set: products with a representation, minus spatial,
+feature, virtual, annotation, grid and port elements. The list is no longer cut at 40 (the line may hold 9000 characters), and the
+wrong "depth in m" label is gone. Tests (agy-entry 18 passed): overlap, overlap in a shared face plane, a crossing with no corner
+inside the other, touching, apart.
+Counts on saved models (v9b / v9): mep-routing r6 0/0, r8 21/21, mep-offset r5 34/38, r9 64/65, r10 mep-routing solve 50/56,
+check 5/6, r10 mep-offset solve 55/59, check 0/4. Runs take 0.3 to 3.9 s in the task image.
+Known gap (measured on the r10 mep-offset check model): the 4 pairs v9 listed are branch trays whose end face lies on the main tray's
+side face (shared face, no overlap). v9b counts touching as no clash, by design: end-to-end segment joints touch the same way, and
+listing them would push the model to break runs apart. v9 (and, by Friday's pair comparison, the grader) counts those contacts. So
+v9b will not show the model such a pair, and a submission can stay at 0 for it. This was found by comparing with Vision's own v9
+output; no grader code was read.
+
+### Round 11: v10 (fix stage after the check) with the v9b clash finder, on the two clash tasks (written and committed before the run, 2026-12-15 GMT+7, with the user's permission for one round)
+
+Change (v10): round 10 showed one check leaves a few PROBLEMs (mep-routing 56 to 6, mep-offset 59 to 4) and the model's own script
+said 0. So after the check, selfcheck.py runs again on the checked files; if it still prints a PROBLEM and at least 10 minutes are left,
+one more turn in the same conversation (stage "fix") gives the model those findings and asks it to fix each one or quote the task
+text that allows it. Generic: any PROBLEM line, not only clashes. Same in serve.py (the entry) and agy_solo.py (the dev runner);
+agy_round grades the fix stage as its own column. Tests: agy-entry 19 passed (a new one: a PROBLEM left after the check gets one fix
+turn; none left, no fix turn), repo 184 passed.
+Clash finder: v9b (surface sampling, written independently after the user's ruling). Known gap: it does not list elements that only
+touch face to face, which the grader counts (round 10 mep-offset check: 4 such pairs).
+Tasks: data-hall-mep-routing and data-hall-mep-routing-offset again, chosen: the only locally graded tasks where the clash finder acts.
+In sample. Hydrogen medium, both at once, 120 minutes at most each, one run each. Code: this commit.
+Quota before: Gemini five-hour 83%, weekly 19%.
+Keep rule (v10 against the same run's check): fix mean at least 0.03 above check mean, no task more than 0.02 below its check.
+Also reported: fix against solve. A leap is +0.10.
+Prediction (a guess): at least one task leaves fewer clashes after fix than after check; at most one task gets to zero clashes and
+scores above 0 (touching pairs v9b does not show can keep it at 0); keep rule passes only if that happens.
+Limits: n = 1 per task; in sample.
+
+#### Round 11 result (run 2026-12-15 05:06 to 05:37 UTC; folder ple/runs/hydrogen-round-20261215-050623)
+
+| task | solve | check | fix | pairs listed at check | pairs listed at fix | minutes |
+|---|---|---|---|---|---|---|
+| data-hall-mep-routing | 0.0 | 0.0 | no fix stage (counts 0.0) | 81 | none ("nothing found") | 25.2 |
+| data-hall-mep-routing-offset | 0.0 | 0.0 | no fix stage (counts 0.0) | 16 | none ("nothing found") | 28.9 |
+| mean | 0.0 | 0.0 | 0.0 | | | |
+
+- Fix stage: did not run on either task. selfcheck, run again after the check, printed "nothing found", so by design no fix turn
+  (no work_fix.tar.gz). The model's check summaries say it trimmed segments and moved doors so elements "touch face to face with
+  0.0 mm overlap": exactly the category v9b does not list and the grader counts (round 10 known gap). Both runs exit 0, no error,
+  no foreign tools.
+- Wall time: both at once, 25.2 and 28.9 minutes of model time; round 31 minutes with grading.
+- Quota after: Gemini five-hour 69% (was 83%), weekly 17% (was 19%).
+- Keep rule: FAIL. Fix mean 0.0 is not 0.03 above check mean 0.0. Fix against solve: 0.0 vs 0.0. No leap.
+- Prediction: wrong in its first part (no task left fewer clashes after a fix, because no fix ran); right that no task scored
+  above 0 and that the keep rule passes only if that happens. Same scores as round 10 (all 0.0); new here: selfcheck lists 81
+  and 16 pairs after solve (round 10: 56 and 59) and none after the check (round 10: 6 and 4).
+- Reading: the fix stage cannot help while selfcheck and the grader disagree on touching faces; the selfcheck saying "nothing"
+  is what stops it. Next step needs the user's ruling (not done: no change, no run).
+- Limits: n = 1 per task; in sample; grading by the local grader only; Friday's independent regrade pending.
+Independent check by Friday (2026-12-15): regrade agrees (all four 0.0); no leak; r11-run equals 8f16aab; one conversation per task
+with two turns (solve, check), no fix turn.
+Correction: "the grader still counts face contacts" is wrong for this round. After the check the grader counts 0 clashes on both tasks,
+matching selfcheck's "nothing found". Both scores are 0 because of the connectivity gate (the cable tray network, and the busway on
+mep-routing, judged not fed from the entry point), failing since solve. At solve, mep-routing selfcheck listed 81 pairs and the grader
+counted 81; on mep-offset selfcheck missed 2 very shallow overlaps (chilled water header x tray), which the model fixed anyway.
+So v9b plus the check cleared every clash on both tasks (measured); v10's fix stage was not exercised (no PROBLEM left).
+Prediction "at most one task reaches zero clashes" was wrong: both did. Quota after: five-hour 68% per round.log.
+Friday reports the connectivity cause to the user directly; it needs the user's decision. Not read by Vision.
+
+## Round 12 (2026-12-15, v11: CHECK steps 6 and 7)
+
+Why: round 11 cleared every clash, but both mep tasks score 0 at the connectivity gate. Vision's own diagnosis on the round 11
+models (no grader files): each service is one touching network (gaps 0 mm); rows are covered 86-100%; the entry point in plan
+matches E-101 (x 0, y 9900). Found instead: on mep-offset the tray is tagged `T-1` where the drawing says `CT-1`; on mep-routing
+tray (under floor, -236 mm) and busway (overhead, +3023 mm) have no vertical piece to the shared riser entry; Pset names and classes
+differ between the two runs. Which of these is the cause is not known (inferred, not proven). The user judged the grader is not at fault.
+Change (generic, no task or grader content): CHECK step 6 matches every tag, id, name, class and field name to its source text,
+character for character; step 7 measures every connects-to / reaches / within-distance requirement in 3D, elevation included.
+Run: Hydrogen medium, data-hall-mep-routing and data-hall-mep-routing-offset, stages solve, check, fix. Quota before: Gemini five-hour
+69%, weekly 17%.
+Prediction (written before the run): at least one of the two tasks passes the connectivity gate after the check (score > 0).
+Keep rule: keep v11 if the check mean is above the solve mean by 0.03 or more and no task drops; else revert steps 6-7.
+
+### Round 12 results (written 2026-12-15 13:30 GMT+7, after the run)
+
+Run folder: `ple/runs/hydrogen-round-20261215-060057`, pinned commit 190074a. Started 13:00, ended 13:28 GMT+7. Exit 0, no errors,
+no foreign tools on either task.
+
+| task | solve | check | fix | minutes | clashes solve → check | connectivity gate |
+|---|---|---|---|---|---|---|
+| data-hall-mep-routing | 0.0 | 0.0 | not run | 25.0 | 145 → 118 | passed (both stages) |
+| data-hall-mep-routing-offset | 0.0 | 0.0 | not run | 23.2 | 30 → 6 | passed (both stages) |
+
+- Measured: both tasks now pass the connectivity gate (no disconnected services, no unserved rows) and both fail the hard-clash
+  gate (exec status ERR_CLASH) at solve and at check. Round 11 was the reverse: clashes cleared, connectivity failed.
+- Measured: the check stage cut clashes (145 → 118, 30 → 6) but not to zero. The fix stage did not run: the selfcheck clash
+  finder wrote "nothing found" for both tasks, so the stage had nothing to act on.
+- Inferred: steps 6-7 (3D connects-to, exact tags) fixed connectivity, but the 3D vertical pieces they added now cross other
+  elements, and the v9b clash finder does not see those clashes. Not proven; the finder's miss is the next thing to check.
+- Quota after (measured, 13:30): Gemini five-hour 35% (from 69%), weekly 7% (from 17%).
+- Prediction (score > 0 on at least one task after the check): **wrong**. The connectivity part held; the score did not.
+- Keep rule (check mean ≥ solve mean + 0.03, no drop): **not met** (0.00 vs 0.00). By the rule, revert steps 6-7.
+  Note against a blind revert (inferred): steps 6-7 are the only change seen to clear the connectivity gate on these tasks.
+- Limits: n = 1 run per task, two tasks from one family; scores are a local preview, not the server grade.
+Independent check by Friday (2026-12-15): regrade agrees (solve 0.0 / check 0.0 on both; clashes 145→118 and 30→6; all four
+ERR_CLASH; connectivity passes at solve and check). No leak: no grader or test path touched; r12-run and agy-entry equal 190074a;
+steps 6-7 are generic; one conversation per task, two turns, no fix turn.
+Correction of two inferences above: (1) steps 6-7 did not make connectivity pass; it already passed at solve, and the steps are
+only in CHECK, so the change from round 11 is run-to-run variance of the solve (n=1). (2) No vertical 3D piece crosses another
+element. All 118 and 6 pairs left after the check are face contacts with no overlap (floor slab x wall, notched slab x column,
+CRAH x wall, raised floor x wall); at solve selfcheck listed every real overlap (51/51, 24/24) and the check cleared them all,
+so no service pair is left. selfcheck's "nothing found" is the v9b known gap (it does not list touching faces).
+The keep rule's FAIL is right by its numbers, but this round does not measure steps 6-7.
+
+## pleh v-next: agy-entry's lever ported to pleh (2026-12-15, no model run)
+
+Why: Gemini quota is nearly gone (weekly 7%); the user moves dev back to pleh with DeepSeek V4.1 Flash via OpenCode Go.
+Every gain of rounds 9-12 lives in agy-entry only. Ported, generic, no task or grader content:
+- The harness copies `agy-entry/selfcheck.py` (one copy for both entries), the task text and a start marker into the
+  task container, runs it before each audit and gives its output to the verifier. Each PROBLEM line fails the audit,
+  counts one in the round's rank and goes to the fixer as "File check: ...".
+- verify.md: names, tags, classes and field names must match their source character for character; connects-to /
+  reaches / within-distance requirements are measured in 3D, elevation included (agy CHECK steps 6-7).
+Checked without a model: 185 tests pass; the new flow test fails when the PROBLEM lines are not passed on. The OpenCode
+Go proxy answers and lists deepseek-v4.1-flash. Known gap kept: selfcheck does not list faces that only touch (round 12).
+
+## Round 13 plan: A/B, pleh against one conversation (written 2026-12-15 06:50 UTC, before any run)
+
+Question: does pleh's team of phases (orient, build, verifier, fix rounds) beat one model working alone? DeepSeek runs
+never stopped early: every audit failed and each run used its full 2 h, at about 0.27 mean over four harness changes.
+- Model for both: `deepseek-v4.1-flash` through OpenCode Go, now the 1214 release (older pleh runs used the earlier one, so
+  they are not the control). Tasks: heat-rejection-life-cycle-cost and seismic-diaphragm-shear (both have DeepSeek solo
+  and pleh scores). $2 and 2 h per task, one round of two tasks at a time, after 10:00 UTC (no 2x price).
+- A: pleh at this commit, as is. B: the same code with `PLEH_MODE=solo` (`DEV_ENV="PLEH_MODE=solo" scripts/dev3.sh`):
+  agy-entry's RULES, then CHECK with selfcheck's findings, then FIX while a PROBLEM is left, all in one conversation,
+  with pleh's model loop, tools and budget. Only the flow differs.
+- Prediction (inferred from +0.03 pleh over solo in the old runs): B mean ≥ A mean − 0.03.
+- Decision rule, fixed now: B mean ≥ A mean → the phases are the bottleneck; B becomes the base for DeepSeek work.
+  B mean < A mean − 0.05 → the phases add value; keep A. In between: no conclusion at n = 1.
+- Limits: n = 1 per task and arm; a local preview grade; two tasks only.

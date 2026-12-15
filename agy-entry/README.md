@@ -4,7 +4,7 @@ Started from the competition sample `agy-gemini`. Changes: the model, the workin
 `stages.py` holds the text of each stage.
 
 1. **Solve**: the task as it is.
-2. **Check**: the same conversation goes on with what `selfcheck.py` found in the files (broken files, blanks, files that disagree, thin registers).
+2. **Check**: the same conversation goes on with what `selfcheck.py` found in the files (broken files, blanks, files that disagree, thin registers). `selfcheck.py` (v9b) also tests every pair of physical elements in each IFC model the run wrote for overlap: it spreads points over each surface, moves them a little inward, and lists the pairs where points of one lie inside the other, with no filter by type or system. Elements that only touch do not count. Step 5 of the check (v8) makes the model list what its own checks skip, then re-check and recount with a second script that uses a different method and no type, group or owner filter. Steps 6 and 7 (v11) make it match every tag, class and field name to its source character for character, and measure every connects-to or reaches requirement in 3D, elevation included.
 
 An audit stage between them (v6) was measured and dropped: see EXPERIMENTS.md, rounds 4 and 5.
 

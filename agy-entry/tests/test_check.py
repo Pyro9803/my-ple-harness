@@ -22,16 +22,16 @@ else:
 
 
 class Session:
-  mcp_servers, workdir, instruction, final_message = [], "/w", "the task", ""
+  mcp_servers, workdir, instruction, final_message, found = [], "/w", "the task", "", "FOUND"
   def __init__(self, left): self.left = left
   def time_left(self): return self.left
   async def log(self, *a): pass
   async def usage(self, *a): pass
   async def write_file(self, *a): pass
-  async def exec(self, command, timeout_sec=120): return {"exit_code": 0, "output": "FOUND"}
+  async def exec(self, command, timeout_sec=120): return {"exit_code": 0, "output": self.found}
 
 
-def run(tmp_path, monkeypatch, left, fail_first=False):
+def run(tmp_path, monkeypatch, left, fail_first=False, found="FOUND"):
   stub, calls = tmp_path / "agy", tmp_path / "calls"
   stub.write_text(STUB); stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
   monkeypatch.setattr(serve, "AGY", str(stub))
@@ -48,7 +48,9 @@ def run(tmp_path, monkeypatch, left, fail_first=False):
     subprocess.run(argv, env=env, cwd=cwd, check=True)
   monkeypatch.setattr(serve.taskbridge, "Relay", Relay)
   monkeypatch.setattr(serve.taskbridge, "run_process", run_process)
-  answer = asyncio.run(serve.solve(Session(left)))
+  session = Session(left)
+  session.found = found
+  answer = asyncio.run(serve.solve(session))
   return answer, [json.loads(l) for l in calls.read_text().splitlines()]
 
 
@@ -71,3 +73,11 @@ def test_no_further_stage_when_time_is_short(tmp_path, monkeypatch):
 def test_an_interrupted_run_is_resumed_before_the_next_stage(tmp_path, monkeypatch):
   _, calls = run(tmp_path, monkeypatch, 7200, fail_first=True)
   assert [c["prompt"] for c in calls] == ["the task", serve.RESUME, CHECK]
+
+
+def test_a_problem_left_after_the_check_gets_one_fix_stage(tmp_path, monkeypatch):
+  answer, calls = run(tmp_path, monkeypatch, 7200, found="PROBLEM x")
+  assert [c["prompt"] for c in calls] == ["the task", serve.stages.CHECK.format(findings="PROBLEM x"),
+                                          serve.stages.FIX.format(findings="PROBLEM x")]
+  assert [c["resumed"] for c in calls] == [False, True, True]
+  assert answer == "answer 3"

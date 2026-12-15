@@ -16,7 +16,8 @@ SESSION = "stream.jsonl"
 
 def trials(runs: Path) -> list[Path]:
   found = [p.parent.parent for pattern in ("*/*/empty/.agents", "*/*/run/empty/.agents") for p in runs.glob(pattern)]
-  return sorted(d for d in found if (d / SESSION).is_file())
+  found += runs.glob("*/*/run")  # a check-only run (--after-solve) has no empty/ of its own
+  return sorted({d for d in found if (d / SESSION).is_file()})
 
 
 def task_dir(d: Path) -> Path:
@@ -35,7 +36,7 @@ def grader_score(verifier: Path) -> float | None:
 def stage_scores(d: Path) -> dict:
   """{stage: (score, the folder that holds the stage's verifier/)} of a round's trial, in the order of the stages."""
   found = {}
-  for stage in ("solve", "audit", "check", "review", "last"):
+  for stage in ("solve", "audit", "check", "fix", "review", "last"):
     for verifier in (d.parent / f"grade_{stage}").glob("attempt*/jobs/*/*/verifier") if d.name == "run" else ():
       score = grader_score(verifier)
       if score is not None:
@@ -56,7 +57,10 @@ def alive(d: Path) -> bool:
 
 def session(path: Path) -> dict:
   """The same dict as h2_trials.session, from agy's stream; `model` is the one agy reports."""
-  start, model = (path.parent / "empty").stat().st_mtime, ""
+  # agy's settings folder, written as the run began: empty/ itself changes when a later check-only run borrows it
+  marker = next(m for m in (path.parent / "empty" / ".agents", path.parent / "agents_used", path.parent / "stderr.txt") if m.exists())
+  start = marker.stat().st_mtime
+  model = ""
   tin = tcache = tout = exec_total = exec_fail = 0
   t, step_secs, live, trace, text = 0.0, [], [], [], []
   for line in path.read_text(errors="replace").splitlines():

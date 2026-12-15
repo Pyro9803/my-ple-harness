@@ -163,7 +163,33 @@ def test_flow_fix_then_optimize_then_report(monkeypatch):
 
 def test_the_helper_scripts_reach_the_task_container(monkeypatch):
   s, roles = run_flow(["PASS"], monkeypatch)
-  assert {"/tmp/harness/bin/conform.py", "/tmp/harness/bin/normative.py"} <= set(s.written)
+  assert {"/tmp/harness/bin/conform.py", "/tmp/harness/bin/normative.py", "/tmp/harness/bin/selfcheck.py",
+          "/tmp/harness/bin/task.md"} <= set(s.written)
+
+
+def test_a_file_check_problem_fails_a_passing_audit_and_goes_to_the_fixer(monkeypatch):
+  real, sent = FakeSession.exec, []
+
+  async def exec_(self, command, timeout_sec=120):
+    if "selfcheck.py" in command:
+      self.cmds.append(command)
+      return {"exit_code": 0, "output": "PROBLEM model.ifc: 3 pairs of elements overlap\nNOTE x: judge"}
+    return await real(self, command, timeout_sec)
+
+  monkeypatch.setattr(FakeSession, "exec", exec_)
+  monkeypatch.setattr(orchestrator.prompts, "FIX", "FIXER {report}")
+  monkeypatch.setattr(orchestrator.prompts, "OPTIMIZE", "OPTIMIZER {report}")
+  real_work = orchestrator.Run.work
+
+  async def work(self, until, follow, **kw):
+    sent.append(follow)
+    return await real_work(self, until, follow, **kw)
+
+  monkeypatch.setattr(orchestrator.Run, "work", work)
+  run_flow(["PASS"] * 5, monkeypatch)
+  fixes = [x for x in sent if x.startswith(("FIXER", "OPTIMIZER"))]
+  assert fixes and all(x.startswith("FIXER") for x in fixes)
+  assert "File check: PROBLEM model.ifc: 3 pairs of elements overlap" in fixes[0]
 
 
 def test_flow_restores_snapshot_after_late_failure(monkeypatch):
@@ -538,3 +564,58 @@ def test_no_fix_starts_that_the_final_check_could_not_audit():
   assert not r.time_for(r.fix_until())
   s.now = 10800 - 3000
   assert r.time_for(r.fix_until()) and r.fix_until() >= r.report_until() + r.b.at(orchestrator.VERIFY_LEN)
+
+
+def run_solo(monkeypatch, findings, total=7200, step_sec=600):
+  """Version B (PLEH_MODE=solo) on a fake session: selfcheck prints `findings` in turn; (session, conversations)."""
+  s = FakeSession(total)
+  monkeypatch.setenv("PLEH_MODE", "solo")
+  real, out = FakeSession.exec, iter(findings)
+
+  async def exec_(self, command, timeout_sec=120):
+    if "selfcheck.py ." in command:
+      self.cmds.append(command)
+      return {"exit_code": 0, "output": next(out, "nothing found")}
+    return await real(self, command, timeout_sec)
+
+  monkeypatch.setattr(FakeSession, "exec", exec_)
+  r = orchestrator.Run(s)
+  r.b.clock = lambda: s.now
+  r.b.start, r.b.total = 0.0, s.deadline
+  seen = []
+
+  async def fake_run(ctx, msgs, until, final=False, **kw):
+    seen.append(msgs)
+    s.now += step_sec
+    text = f"summary {len(seen)}"
+    msgs.append({"role": "assistant", "content": text})
+    if final:
+      s.final_message = text
+    return text, "done"
+
+  monkeypatch.setattr(orchestrator.agent, "run", fake_run)
+  asyncio.run(r.solve())
+  return s, seen
+
+
+def test_solo_checks_then_fixes_in_one_conversation_while_a_problem_is_left(monkeypatch):
+  s, seen = run_solo(monkeypatch, ["PROBLEM a.xlsx: error cells", "PROBLEM model.ifc: 3 pairs of elements overlap"])
+  assert len(seen) == 3 and all(m is seen[0] for m in seen)  # solve, check, fix: one conversation
+  msgs = seen[0]
+  assert "How to work:" in msgs[0]["content"] and msgs[1]["content"] == "Do the task."
+  asks = [m["content"] for m in msgs if m["role"] == "user"][1:]
+  assert asks[0].startswith("Before this is handed in") and "PROBLEM a.xlsx: error cells" in asks[0]
+  assert "PROBLEM model.ifc: 3 pairs of elements overlap" in asks[1] and "still finds" in asks[1]
+  assert [m["role"] for m in msgs[2:]] == ["assistant", "user", "assistant", "user", "assistant"]
+  assert s.final_message == "summary 3"
+  assert all("cd /w && python3 /tmp/.selfcheck/selfcheck.py . " in c for c in s.cmds if "selfcheck.py ." in c)
+
+
+def test_solo_skips_the_fix_when_selfcheck_finds_nothing_after_the_check(monkeypatch):
+  s, seen = run_solo(monkeypatch, ["NOTE a: judge", "nothing found"])
+  assert len(seen) == 2 and s.final_message == "summary 2"
+
+
+def test_solo_with_no_time_for_a_check_hands_in_the_solve(monkeypatch):
+  s, seen = run_solo(monkeypatch, ["PROBLEM a: empty file"], total=1200, step_sec=600)
+  assert len(seen) == 1 and s.final_message == "summary 1"
