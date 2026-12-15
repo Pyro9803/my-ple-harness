@@ -533,3 +533,10 @@ def test_a_round_shows_its_tasks_with_the_score_of_each_stage(tmp_path, monkeypa
   [row] = dashboard.scan(tmp_path)
   assert (row["run"], row["task"], row["score"]) == ("round-1", "heat", 0.5)
   assert "solve 0.200 → review 0.500" in row["outcome_detail"]
+
+
+def test_a_graded_file_that_fails_a_gate_is_infeasible_not_a_missing_hand_in():
+  for status, want in [("ERR_CLASH", "INFEASIBLE"), ("ERR_CONNECTIVITY", "INFEASIBLE"),
+                       ("ERR_NO_SUBMISSION", "NO_SUBMISSION")]:
+    outcome, detail, measured = dashboard.classify_outcome("done", 0.0, None, {"exec_status": status}, {}, 2.0, 0.5, 0)
+    assert (outcome, detail, measured) == (want, status, True)
