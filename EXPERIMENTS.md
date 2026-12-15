@@ -616,3 +616,42 @@ tasks were used before, so none is unseen. Redrawn with the same seed from the 1
 heat-rejection-life-cycle-cost and data-hall-mep-routing. Kept as drawn. Both are out of sample for step 6 but not unseen: heat shaped
 v5's register text and swung 0.38 to 0.99 across rounds 4 and 5; mep-routing solved to 0.92 in round 6, so it has little headroom.
 Keep rule, prediction and limits as above.
+
+#### Round 8 result (run 2026-12-15 09:02-09:34 GMT+7, folder `ple/runs/hydrogen-round-20261215-020226`, entry commit f930fd9)
+
+| task | solve | v7 check | change |
+|---|---|---|---|
+| heat-rejection-life-cycle-cost | 0.6775 | 0.6775 | 0.0000 |
+| data-hall-mep-routing | 0.0000 | 0.0000 | 0.0000 |
+| mean | 0.3387 | 0.3387 | 0.0000 |
+
+Scores are on the paper_score scale used in earlier rounds (heat `grader_reward` 0.2696 for both).
+Run health: both tasks ran solve and check to the end (heat 18.4 min, solve done at 16.8; mep-routing 30.1 min, solve done at 25.6),
+exit 0, no errors, no foreign tools, none cut short for quota (Gemini five-hour limit 53% after heat, 48% at end; weekly 28%).
+Same point: each stream has one conversation id with two init events (solve, then check resumed in it), so conversation and files
+of the check come from the end of the same solve. No tool call touched grader or evaluator paths.
+Keep rule: fails (mean gain 0.00, below 0.03). No task fell. Not a leap.
+Predictions: check not below solve, right. Gain below 0.10 on both, right. Keep rule fails, right.
+
+Why mep-routing scored 0 (diagnosed with grader output; not fed back into agy-entry): the hard-clash gate failed with 21 clashes, in both
+solve and check. Coverage and connectivity passed. A local box overlap test on the check's `model.ifc` finds 19 overlaps above 2 mm
+between segments of the same service where they meet at a tee or corner (tray 127 mm, busway 64 mm, pipe about 84 mm): each segment
+runs to the joint point plus its own half-width, so neighbours interpenetrate. Round 6's solve of the same task did not do this (0.92).
+The model's own verifier in solve (`/tmp/verify_ifc.py`) skips every pair of the same service ("same-service tees excluded") and so
+reports 0 clashes. Step 6's "strict" recount (`/tmp/strict_recount.py`) recounted elements and clashes with a new script but kept the
+same exclusion, so it could not see the fault; it printed "ALL STRICT REVIEWER CHECKS PASSED" after real comparisons that were blind to it.
+The check changed only service heights (tray 2980 to 2960 mm, busway 2800 to 2795, pipe 2610 to 2615) and moved the tray trunk from
+x = 800 to 900 mm. This repeats round 7's observation: a recount "with a new script" reuses the solve's method and its blind spots.
+
+What the check did in heat: rebuilt the register (79 to 111 lines), set CUP's scheduled CWS to 85.5 F, and rebuilt the xlsx and dxf files.
+Its audit script (`/tmp/independent_audit.py`) reads the M-401 and S-401 drawings directly for zones and intakes, but most of its asserts
+compare the produced schedule, workbook and LCC sheets with each other (internal consistency), not a recount from the sources by
+another method. The score did not move: the grader scores two plants (ANNEX 0.893 and LAB 1.0 on hard checks, ANNEX objective 0.0) and
+`package_ok` is false in both solve and check. The harness note "the task names CT_CALC_P.xlsx, CT_SCHEDULE_P.dxf and none exists"
+was not acted on; whether that note is a false alarm on a placeholder name was not checked.
+
+Limits: n = 1 per task; both tasks were used in earlier rounds (not unseen), though neither shaped step 6; a solve-to-check gain would
+mix step 6 with steps 1 to 5.
+Decision: do not keep step 6 as written. Across rounds 7 and 8 the model's recount reuses the solve's own method, including its
+exclusions. A next version would have to name what makes a recount independent (a different method and a stated list of what the
+first method skipped), which is a guess to test on new solves. No further model run without the user's permission.
