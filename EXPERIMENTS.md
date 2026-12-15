@@ -655,3 +655,15 @@ mix step 6 with steps 1 to 5.
 Decision: do not keep step 6 as written. Across rounds 7 and 8 the model's recount reuses the solve's own method, including its
 exclusions. A next version would have to name what makes a recount independent (a different method and a stated list of what the
 first method skipped), which is a guess to test on new solves. No further model run without the user's permission.
+Independent check by Friday (2026-12-15): regrade agrees on all four scores (heat 0.6775/0.6775, mep 0.0/0.0); keep rule fails; the plan
+(3613075) and the redraw predate the run; no leaks (agy-entry and agy_solo byte-identical to f930fd9, no tool call touched grader or tests).
+Same point: each task had one fresh conversation with exactly two user turns, and the check prompt came 3 to 4 s after the work_solve
+snapshot, so files and conversation matched (the round 7 fault did not recur).
+Corrections:
+- mep-routing has 21 clashes, not 19: 19 same-service joint overlaps plus 2 between background elements the model placed itself. Neither
+  verify_ifc.py nor strict_recount.py tests background-vs-background pairs, a second blind spot next to the same-service skip. Fixing
+  the joints alone would still fail the gate.
+- heat: "rebuilt the xlsx and dxf files" overstates it. The xlsx cell values are unchanged and the ANNEX/LAB dxf changed only timestamps
+  and handles. Only the CUP dxf (CWS/approach) and design_basis.md (CUP CWS and the governing-constraint line) changed content.
+  The register growth 79 to 111 lines is right.
+Report: `agent-4694b7b0-.../reports/2026-12-15-hydrogen-round-8.md`.
