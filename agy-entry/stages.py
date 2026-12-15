@@ -16,7 +16,8 @@
 
 1. solve: RULES in the system prompt, the task as the prompt.
 2. check: CHECK with the findings of selfcheck.py, in the same conversation.
-3. fix: only if selfcheck.py, run again on the checked files, still finds a PROBLEM: FIX with those findings.
+3. improve: with time to spare, IMPROVE with the findings again: margin on every limit, inputs recounted, the objective searched.
+4. fix: only if selfcheck.py, run again on the files, still finds a PROBLEM: FIX with those findings.
 """
 
 BOX = "/tmp/.selfcheck"  # the scripts, the instruction (task.md) and an empty file from the time the work began (start)
@@ -25,11 +26,15 @@ FINDINGS = f"python3 {BOX}/selfcheck.py . {BOX}/task.md {BOX}/start"
 NO_SCRIPT = "(the script could not run here; go through the files yourself)"
 CHECK_MIN_SEC = 900  # the check starts only with this much time left
 FIX_MIN_SEC = 600
+IMPROVE_MIN_SEC = 1800  # the improve stage starts only with this much time left beyond the fix's
 
 RULES = """How to work:
 - Read the whole instruction first, then inspect the files it points to before deciding anything.
 - Where documents conflict, find the one that governs and say which you used.
-- Meet every mandatory limit before you optimize anything.
+- Meet every mandatory limit before you optimize anything. Where the task leaves you the choice, meet each limit with a
+  margin of at least 2 %: a design at the limit fails on rounding or on a stricter reading.
+- Where the task states what to minimize or maximize, the first design that meets every limit is a starting point,
+  not the answer: compare alternatives with the same checks and keep the best.
 - Where a register, compliance list or traceability table is required, and unless the task defines its rows differently,
   one row holds one requirement: one document, the one clause, table or note that states it, and that one value with
   units (the source's formula, then the number applied). A row that bundles several is hard to trace: split it. Every
@@ -54,7 +59,9 @@ def following(stage, left):
   """The stage after this one with `left` seconds to go (None: no limit), or None."""
   if stage == "solve" and (left is None or left > CHECK_MIN_SEC):
     return "check"
-  if stage == "check" and (left is None or left > FIX_MIN_SEC):
+  if stage == "check" and (left is None or left > IMPROVE_MIN_SEC + FIX_MIN_SEC):
+    return "improve"
+  if stage in ("check", "improve") and (left is None or left > FIX_MIN_SEC):
     return "fix"
   return None
 
@@ -63,6 +70,8 @@ def prompt(stage, findings):
   """What a later stage is told, given what selfcheck.py found now; None: the stage has nothing to do."""
   if stage == "check":
     return CHECK.format(findings=findings)
+  if stage == "improve":
+    return IMPROVE.format(findings=findings)
   if stage == "fix" and "PROBLEM" in findings:
     return FIX.format(findings=findings)
   return None
@@ -79,6 +88,17 @@ CHECK = """Before this is handed in, check it once as a strict reviewer who did 
 Fix what is wrong, re-run the checks on the new files, and restore the copy if a change made the result worse. End with the final summary of the deliverables, written for the person who asked for the work.
 
 A script with no knowledge of the task read the files you wrote. Fix each PROBLEM or be sure it is none; judge each NOTE:
+{findings}"""
+
+
+IMPROVE = """There is time left. Use it to make the result safer and better, not to start over. Copy the deliverables to a scratch folder under /tmp first.
+1. Margin: with a script, print one table of every mandatory limit the design is checked against, for every member and scenario: the computed value, the limit, and the margin in percent. Where the task leaves you the choice and a limit is met by less than 2 %, change the design until it is met by at least 2 %. Re-run every check after each change.
+2. Inputs: with a new script, recount every quantity taken from the existing conditions or the input data (counts, dimensions, ratings, ids, quantities) directly from the source files, not from your notes or intermediate files, and compare each with what the deliverables use. Fix every difference everywhere the value is used.
+3. Objective: where the task states what to minimize or maximize, build at least three other designs that meet every mandatory limit under the same checks, compute the objective of each, print them side by side, and keep the best. Keep the current design if none beats it.
+4. Restore the copy for any part that got worse or that you could not verify again. Confirm every deliverable is written where the task asks, opens, and agrees with the others.
+End with the final summary of the deliverables, written for the person who asked for the work.
+
+A script with no knowledge of the task read the files as they are now. Fix each PROBLEM or be sure it is none; judge each NOTE:
 {findings}"""
 
 
