@@ -609,3 +609,10 @@ Reference (not a control): the v5 check after solve over 18 runs gained +0.046 o
 A leap is a gain of 0.10 or more.
 Prediction (a guess): check not below solve on either task; gain below 0.10 on both; keep rule fails.
 Limits: n = 1 per task, two tasks; a solve-to-check gain mixes step 6 with steps 1 to 5, so a pass shows the v7 check helps, not step 6 alone.
+Correction before any model call (02:01 UTC): the first draw ignored that local grading covers only the 12 dev tasks graded by checks;
+lv-cable-sizing is checks-judge and eor-review-corrections is checks-judge, so agy_round ran nothing (no quota spent). All 12 checks
+tasks were used before, so none is unseen. Redrawn with the same seed from the 10 checks tasks other than data-hall-device-takeoff
+(it shaped step 6) and data-center-site-model (already 1.0): `random.Random(20261215).sample(sorted(left), 2)` gave
+heat-rejection-life-cycle-cost and data-hall-mep-routing. Kept as drawn. Both are out of sample for step 6 but not unseen: heat shaped
+v5's register text and swung 0.38 to 0.99 across rounds 4 and 5; mep-routing solved to 0.92 in round 6, so it has little headroom.
+Keep rule, prediction and limits as above.
