@@ -486,7 +486,8 @@ def classify_outcome(status, score, exc_type, v, funnel, cap_usd, usd, regrade_c
   exec_st = v.get("exec_status") or ""
   if exec_st and exec_st.lower() != "ok":
     detail = f"cap ${cap_usd:g} · {exec_st}" if soft_capped and cap_usd else exec_st
-    return "NO_SUBMISSION", detail, True
+    # only a missing hand-in is NO_SUBMISSION; ERR_CLASH, ERR_CONNECTIVITY ... grade a file that failed a gate
+    return ("NO_SUBMISSION" if "NO_SUBMISSION" in exec_st.upper() else "INFEASIBLE"), detail, True
 
   if v.get("parse_ok") is False:
     err = (v.get("parse_errors") or ["parse_ok=false"])[0]
