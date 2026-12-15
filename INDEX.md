@@ -4,6 +4,8 @@ One row per trial, newest run first. See README.md for what each file holds.
 
 | run | date | label | sha | model | task | score | cost | min | status | digest |
 |---|---|---|---|---|---|---|---|---|---|---|
+| pleh-20261215-160347 | 2026-12-15 | r15-solo-audit | bfb3f85 | openai-compatible/deepseek-v4.1-flash | heat-rejection-life-cycle-cost | 0.329 | $0.42 | 87 | ok | [digest](runs/pleh-20261215-160347/heat-rejection-life-cycle-cost.md) |
+| pleh-20261215-160347 | 2026-12-15 | r15-solo-audit | bfb3f85 | openai-compatible/deepseek-v4.1-flash | seismic-diaphragm-shear | 0.291 | $0.41 | 82 | ok | [digest](runs/pleh-20261215-160347/seismic-diaphragm-shear.md) |
 | pleh-20261215-140109 | 2026-12-15 | r14-solo-improve | a986d01 | openai-compatible/deepseek-v4.1-flash | heat-rejection-life-cycle-cost | 0.329 | $0.32 | 56 | ok | [digest](runs/pleh-20261215-140109/heat-rejection-life-cycle-cost.md) |
 | pleh-20261215-140109 | 2026-12-15 | r14-solo-improve | a986d01 | openai-compatible/deepseek-v4.1-flash | seismic-diaphragm-shear | 0.259 | $0.30 | 57 | ok | [digest](runs/pleh-20261215-140109/seismic-diaphragm-shear.md) |
 | pleh-20261215-105954 | 2026-12-15 | r13-A-pleh | 7a3ce83 | openai-compatible/deepseek-v4.1-flash | heat-rejection-life-cycle-cost | 0.357 | $0.82 | 114 | ok | [digest](runs/pleh-20261215-105954/heat-rejection-life-cycle-cost.md) |
