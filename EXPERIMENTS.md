@@ -863,3 +863,25 @@ Run: Hydrogen medium, data-hall-mep-routing and data-hall-mep-routing-offset, st
 69%, weekly 17%.
 Prediction (written before the run): at least one of the two tasks passes the connectivity gate after the check (score > 0).
 Keep rule: keep v11 if the check mean is above the solve mean by 0.03 or more and no task drops; else revert steps 6-7.
+
+### Round 12 results (written 2026-12-15 13:30 GMT+7, after the run)
+
+Run folder: `ple/runs/hydrogen-round-20261215-060057`, pinned commit 190074a. Started 13:00, ended 13:28 GMT+7. Exit 0, no errors,
+no foreign tools on either task.
+
+| task | solve | check | fix | minutes | clashes solve → check | connectivity gate |
+|---|---|---|---|---|---|---|
+| data-hall-mep-routing | 0.0 | 0.0 | not run | 25.0 | 145 → 118 | passed (both stages) |
+| data-hall-mep-routing-offset | 0.0 | 0.0 | not run | 23.2 | 30 → 6 | passed (both stages) |
+
+- Measured: both tasks now pass the connectivity gate (no disconnected services, no unserved rows) and both fail the hard-clash
+  gate (exec status ERR_CLASH) at solve and at check. Round 11 was the reverse: clashes cleared, connectivity failed.
+- Measured: the check stage cut clashes (145 → 118, 30 → 6) but not to zero. The fix stage did not run: the selfcheck clash
+  finder wrote "nothing found" for both tasks, so the stage had nothing to act on.
+- Inferred: steps 6-7 (3D connects-to, exact tags) fixed connectivity, but the 3D vertical pieces they added now cross other
+  elements, and the v9b clash finder does not see those clashes. Not proven; the finder's miss is the next thing to check.
+- Quota after (measured, 13:30): Gemini five-hour 35% (from 69%), weekly 7% (from 17%).
+- Prediction (score > 0 on at least one task after the check): **wrong**. The connectivity part held; the score did not.
+- Keep rule (check mean ≥ solve mean + 0.03, no drop): **not met** (0.00 vs 0.00). By the rule, revert steps 6-7.
+  Note against a blind revert (inferred): steps 6-7 are the only change seen to clear the connectivity gate on these tasks.
+- Limits: n = 1 run per task, two tasks from one family; scores are a local preview, not the server grade.
