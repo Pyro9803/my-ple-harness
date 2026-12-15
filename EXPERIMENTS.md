@@ -996,3 +996,12 @@ never stopped early: every audit failed and each run used its full 2 h, at about
 - All 4 submissions failed the HARD gate. Every score is only the 0.4·p term, so this round cannot compare design quality between the arms.
 - Reading: the rule is met by its letter (0.315 ≥ 0.313), but "phases are the bottleneck" is not supported at +0.002, n=1. B is the base on cost (42%) and time (47%), not on score. Arm A came close to the time cap (114 and 113 of 120 min).
 - Next lever: the HARD gate. It holds back the 0.6 term on every trial.
+
+## Round 14 plan: solo + improve stage (written before the run, 2026-12-15)
+- **Why:** all 4 round 13 submissions failed the HARD gate, the same way in both arms. Heat misses only the objective family (net savings near the best known design). Seismic misses an input count, margins at the limit (0.1 % and 0.75 % over), a geometric limit and register rows. Solo also stopped at 48–53 of 120 minutes.
+- **Change (generic, no task or grader content):** a new `improve` stage between check and fix, used only with ≥ 40 min left. It asks for a margin table of every limit (≥ 2 % where the task leaves the choice), a recount of every input quantity from the source files, and at least three alternative designs when the task states an objective, keeping the best. RULES gains the same two lines. Selfcheck is unchanged: Friday's round 6 check showed that splitting register rows alone does not move seismic.
+- **Run:** PLEH_MODE=solo, deepseek-v4.1-flash (OpenCode Go), heat-rejection-life-cycle-cost and seismic-diaphragm-shear, $2 and 2 h per task, n=1.
+- **Baseline:** round 13 arm B, mean 0.315 (0.371 / 0.259).
+- **Prediction:** mean 0.33–0.45. Heat has the better chance of passing HARD.
+- **Rule:** keep the stage if any task passes the HARD gate or the mean is ≥ 0.36. Revert it if the mean is < 0.30. In between: no conclusion at n=1.
+- **Caveat:** both tasks have been used for development many times, so a gain here can be overfitting. A keep must be confirmed on two tasks not used before.

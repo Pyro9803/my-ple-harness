@@ -476,7 +476,8 @@ class Run:
             {"role": "user", "content": s.instruction}]
     # a stage wraps up while the later ones still have their minimum time once its wrap-up call is back
     w = agent.WRAP_UP_SEC
-    reserve = {"solve": stages.CHECK_MIN_SEC + stages.FIX_MIN_SEC + w, "check": stages.FIX_MIN_SEC + w, "fix": 0.0}
+    reserve = {"solve": stages.CHECK_MIN_SEC + stages.FIX_MIN_SEC + w, "check": stages.FIX_MIN_SEC + w,
+               "improve": stages.FIX_MIN_SEC + w, "fix": 0.0}
     stage = "solve"
     while True:
       await self.phase(stage)
