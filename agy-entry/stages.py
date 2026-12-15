@@ -16,7 +16,8 @@
 
 1. solve: RULES in the system prompt, the task as the prompt.
 2. check: CHECK with the findings of selfcheck.py, in the same conversation.
-3. fix: only if selfcheck.py, run again on the checked files, still finds a PROBLEM: FIX with those findings.
+3. audit: only with AUDIT_MIN_SEC + FIX_MIN_SEC left: AUDIT in a new conversation, which never saw how the work was done.
+4. fix: only if selfcheck.py, run again on the checked files, still finds a PROBLEM: FIX with those findings.
 """
 
 BOX = "/tmp/.selfcheck"  # the scripts, the instruction (task.md) and an empty file from the time the work began (start)
@@ -25,6 +26,8 @@ FINDINGS = f"python3 {BOX}/selfcheck.py . {BOX}/task.md {BOX}/start"
 NO_SCRIPT = "(the script could not run here; go through the files yourself)"
 CHECK_MIN_SEC = 900  # the check starts only with this much time left
 FIX_MIN_SEC = 600
+AUDIT_MIN_SEC = 1800
+FRESH = ("audit",)  # these stages start a new conversation
 
 RULES = """How to work:
 - Read the whole instruction first, then inspect the files it points to before deciding anything.
@@ -54,7 +57,9 @@ def following(stage, left):
   """The stage after this one with `left` seconds to go (None: no limit), or None."""
   if stage == "solve" and (left is None or left > CHECK_MIN_SEC):
     return "check"
-  if stage == "check" and (left is None or left > FIX_MIN_SEC):
+  if stage == "check" and (left is None or left > AUDIT_MIN_SEC + FIX_MIN_SEC):
+    return "audit"
+  if stage in ("check", "audit") and (left is None or left > FIX_MIN_SEC):
     return "fix"
   return None
 
@@ -63,6 +68,8 @@ def prompt(stage, findings):
   """What a later stage is told, given what selfcheck.py found now; None: the stage has nothing to do."""
   if stage == "check":
     return CHECK.format(findings=findings)
+  if stage == "audit":
+    return AUDIT.format(findings=findings)
   if stage == "fix" and "PROBLEM" in findings:
     return FIX.format(findings=findings)
   return None
@@ -80,6 +87,25 @@ Fix what is wrong, re-run the checks on the new files, and restore the copy if a
 
 A script with no knowledge of the task read the files you wrote. Fix each PROBLEM or be sure it is none; judge each NOTE:
 {findings}"""
+
+
+AUDIT = f"""Someone else did the task in {BOX}/task.md and wrote the deliverables in the current folder. You did not see the
+work. Check it as an independent reviewer before it is handed in. Copy the deliverables to a scratch folder under /tmp first.
+1. Read task.md and the input files it points to. Do not open the scripts, notes or working files of the earlier work until
+   step 2 is done: your numbers must not come from theirs.
+2. List every mandatory limit and every required result. For each, write your own script that computes it from the input
+   files and the design as delivered, following the governing source text term by term, for every member, case and
+   scenario. Print one table: limit, governing clause, your value, the value the deliverables state, the limit, margin.
+3. Where your value and the delivered one differ by more than rounding, read the source again to find which is right, then
+   open the earlier scripts to see where they went another way.
+4. Where a limit fails, or holds by less than the rounding or modelling tolerance, change the design and every deliverable
+   it touches so the limit holds with margin. Where the task asks to minimise or maximise something, score the delivered
+   design and at least two others with your script and keep the best one that meets every limit.
+5. Re-run your script on the new files. Restore the copy if a change made a limit or the objective worse.
+End with the final summary of the deliverables, written for the person who asked for the work.
+
+A script with no knowledge of the task read the files. Fix each PROBLEM or be sure it is none; judge each NOTE:
+{{findings}}"""
 
 
 FIX = """The script ran again on the files as they are now, after your check, and still finds what is below. Fix each PROBLEM in

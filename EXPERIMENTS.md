@@ -1033,3 +1033,19 @@ never stopped early: every audit failed and each run used its full 2 h, at about
 - Cause of the heat p drop: one more hard limit per plant fails on an independent recompute while the deliverable's own calculation passes it. A margin table built on the model's own method cannot catch that (same lesson as rounds 7–8).
 - Corrections to the results above: the model did run the margin table, recount and alternatives, only briefly. The early end is the flow, not the model: selfcheck found 0 PROBLEM before fix, so no fix stage ran and solo() ended. Unused time was about 64 and 63 min.
 - Verdict: revert by the rule (0.294 < 0.30). The stage changed neither score, so it is neither shown harmful nor useful. The 2 RULES lines act from solve on and cannot be told apart from noise at n=1.
+
+## Round 15 plan (2026-12-15, written before the run)
+- **Change:** solo gets an audit stage after the check: a new conversation (system prompt only, no solve or check history)
+  told that someone else did the task in task.md, to recompute every mandatory limit and required result from the inputs
+  with its own script before it opens the earlier scripts, to fix failing or thin limits, and to score two alternatives
+  where the task has an objective. Runs only with ≥ 2400 s left. Fix follows in the audit conversation if a PROBLEM is left.
+  The improve stage and its two RULES lines are gone (PR #55).
+- **Why:** rounds 7–8 and 14 show the HARD failures are limits the model's own calculation passes and an independent
+  recompute fails. The check runs in the solve conversation and repeats its method. About 63 min per task went unused.
+- **Same:** deepseek-v4.1-flash, heat-rejection-life-cycle-cost + seismic-diaphragm-shear, $2 and 2 h per task.
+- **Measure:** grade the live snapshot at the start of the audit and the final submission of the same run, per task.
+  This removes solve noise from the read.
+- **Rule:** keep if the audit raises at least one task's score over its own pre-audit snapshot and lowers none, or any task
+  passes the HARD gate. Revert if it lowers any task, or changes neither.
+- **Prediction:** the audit finds at least one limit the deliverable gets wrong on heat; heat rises ≥ 0.03 over pre-audit.
+- **Caveat:** two much-used tasks. A keep must be confirmed on two unused tasks.
