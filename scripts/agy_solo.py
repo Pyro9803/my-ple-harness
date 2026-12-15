@@ -2,9 +2,9 @@
 """Runs one task with Google's own Antigravity CLI (`agy`, headless) and no pleh: is a low score the model or the harness?
 
   python3 scripts/agy_solo.py --image <task env image> --instruction <file> --out <new folder>
-      [--model gemini-4-neon-high] [--minutes 120] [--stages solve,audit,check]
+      [--model gemini-4-neon-high] [--minutes 120] [--stages solve,check]
 
-The stages and their texts are those of agy-entry (stages.py, selfcheck.py, clauses.py); the files are saved after each stage as
+The stages and their texts are those of agy-entry (stages.py, selfcheck.py); the files are saved after each stage as
 work_<stage>.tar.gz, so one run measures what every stage adds. agy's own system prompt stays, which the entry replaces.
 
 agy runs here, signed in, in an empty folder, with its own tools denied. It works only through the two tools of the MCP
@@ -146,7 +146,7 @@ def restore(box, run):
   """Puts the files an earlier run's solve stage left into the new box, as old as they were; returns that conversation's id."""
   with open(os.path.join(run, "work_solve.tar.gz"), "rb") as f:
     subprocess.run(["docker", "exec", "-i", box, "tar", "-xzpf", "-", "-C", "/"], stdin=f, check=True)
-  # clauses.py goes: without an audit the check never had it. The marker must be older than every restored file.
+  # the marker must be older than every restored file; clauses.py of a v6 run goes
   subprocess.run(["docker", "exec", box, "sh", "-c", f"rm -f {stages.BOX}/clauses.py && touch -d @$(($(stat -c %Y {stages.BOX}/start) - 1)) /.agy_start"],
                  check=True)
   return solve_conversation(os.path.join(run, "stream.jsonl"))
@@ -170,7 +170,7 @@ def main():
   p.add_argument("--model", default="gemini-4-neon-high")
   p.add_argument("--workdir", default="/workspace")
   p.add_argument("--minutes", type=int, default=120)
-  p.add_argument("--stages", default="solve,audit,check", help="the next ones of stages.py also need enough time left")
+  p.add_argument("--stages", default="solve,check", help="the check also needs enough time left")
   p.add_argument("--after-solve", metavar="RUN", help="take the files and the conversation of this finished run's solve stage, and run only the check")
   a = p.parse_args()
   out, box = os.path.abspath(a.out), f"agy-solo-{uuid.uuid4().hex[:10]}"
@@ -217,13 +217,13 @@ def main():
     return code, *last_run(stream, offset)
   try:
     while stage in wanted:
-      found = output(box, a.workdir, {"audit": stages.LIST, "check": stages.FINDINGS}[stage]) if done else ""
+      found = output(box, a.workdir, stages.FINDINGS) if done else ""
       with open(os.path.join(out, f"findings_{stage}.txt"), "w", encoding="utf-8") as f:
         f.write(found)
       if stage == "check":
         code, _, error, text = agy(stages.CHECK.format(findings=found), "--conversation", talk)
       else:
-        code, talk, error, text = agy(intro.replace("{task}", stages.audit(task, found) if stage == "audit" else task), "--new-project")
+        code, talk, error, text = agy(intro.replace("{task}", task), "--new-project")
       if code or error:
         break
       save_work(box, os.path.join(out, f"work_{stage}.tar.gz"))
@@ -231,8 +231,6 @@ def main():
         f.write(text or "")
       done[stage] = round((time.time() - start) / 60, 1)
       stage = stages.following(stage, a.minutes * 60 - (time.time() - start))
-      if stage == "audit" and stage not in wanted:
-        stage = "check"
   except subprocess.TimeoutExpired:
     code = "killed at the time limit"
   finally:

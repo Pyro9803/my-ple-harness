@@ -1,13 +1,12 @@
-# agy-neon: Antigravity CLI on Gemini 4 Neon, in three stages
+# agy-neon: Antigravity CLI on Gemini 4 Neon, in two stages
 
-Started from the competition sample `agy-gemini`. Changes: the model, the working rules, and three stages instead of one run.
+Started from the competition sample `agy-gemini`. Changes: the model, the working rules, and two stages instead of one run.
 `stages.py` holds the text of each stage.
 
 1. **Solve**: the task as it is.
-2. **Audit**: a new conversation. `clauses.py` lists the binding sentences of the task's documents in a CSV. The model gives each a verdict with the value
-   found in the final files, and corrects what is not met. A long standard is one row; the model lists the sections that apply.
-3. **Check**: the audit's conversation goes on with what `selfcheck.py` found in the files (broken files, blanks, files that disagree, thin registers) and
-   with the rows of the list that are still open.
+2. **Check**: the same conversation goes on with what `selfcheck.py` found in the files (broken files, blanks, files that disagree, thin registers).
+
+An audit stage between them (v6) was measured and dropped: see EXPERIMENTS.md, rounds 4 and 5.
 
 None of these files names a task. The dev runner `../scripts/agy_solo.py` uses the same texts and scripts.
 The rest below is the sample's text.

@@ -1,5 +1,5 @@
 """solve() against a stand-in for agy that records its prompts: no model call."""
-import asyncio, contextlib, json, os, pathlib, stat, subprocess, sys
+import asyncio, json, os, pathlib, stat, subprocess, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 os.environ.setdefault("MODEL_NAME", "gemini-4-neon")
@@ -55,21 +55,12 @@ def run(tmp_path, monkeypatch, left, fail_first=False):
 CHECK = serve.stages.CHECK.format(findings="FOUND")
 
 
-AUDIT = serve.stages.audit("the task", "FOUND")
-
-
-def test_the_audit_starts_afresh_and_the_check_continues_it(tmp_path, monkeypatch):
+def test_the_check_continues_the_solve(tmp_path, monkeypatch):
   answer, calls = run(tmp_path, monkeypatch, 7200)
-  assert [c["prompt"] for c in calls] == ["the task", AUDIT, CHECK]
-  assert [c["resumed"] for c in calls] == [False, False, True]
-  assert answer == "answer 3"
-  assert calls[0]["model"] == "gemini-4-neon-byom"
-
-
-def test_only_the_check_when_time_is_short_for_an_audit(tmp_path, monkeypatch):
-  _, calls = run(tmp_path, monkeypatch, 1500)
   assert [c["prompt"] for c in calls] == ["the task", CHECK]
-  assert calls[1]["resumed"]
+  assert [c["resumed"] for c in calls] == [False, True]
+  assert answer == "answer 2"
+  assert calls[0]["model"] == "gemini-4-neon-byom"
 
 
 def test_no_further_stage_when_time_is_short(tmp_path, monkeypatch):
@@ -79,4 +70,4 @@ def test_no_further_stage_when_time_is_short(tmp_path, monkeypatch):
 
 def test_an_interrupted_run_is_resumed_before_the_next_stage(tmp_path, monkeypatch):
   _, calls = run(tmp_path, monkeypatch, 7200, fail_first=True)
-  assert [c["prompt"] for c in calls] == ["the task", serve.RESUME, AUDIT, CHECK]
+  assert [c["prompt"] for c in calls] == ["the task", serve.RESUME, CHECK]

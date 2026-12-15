@@ -525,3 +525,19 @@ Corrections:
 - Heat's saved solve archive lacks selfcheck.py and task.md (file time equals the marker); they were in the box and selfcheck ran.
 Not checked: repeatability (n = 1), whether a check right after solve behaves like this resumed one, hidden tasks.
 
+
+### Round 6: the v5 flow again, on two other tasks (written and committed before the run, 2026-12-15 GMT+7, with the user's permission)
+
+Change: the audit stage is removed, as rounds 4 and 5 decided. clauses.py and its tests are gone. Stages are solve, then check in the same
+conversation. RULES and CHECK are byte-identical to v5 (round 3); selfcheck.py differs only in comment examples. Tested without a real task:
+12 unit tests, and one toy task end to end with Hydrogen (solve and check in one conversation).
+Question: does the check gain repeat on tasks it has not been tuned on?
+Tasks: data-hall-mep-routing and data-hall-device-takeoff. Of the 12, none is clean. These two never shaped agy-entry, but mep-routing shares
+grader code with mep-routing-offset (whose diagnosis shaped v3 RULES), and device-takeoff was used to develop pleh. Neither has an earlier
+Hydrogen score. Left out: the four tasks of rounds 4 and 5, frame-extension and roof-deck (their graders shaped v5), mv and division-26
+(they shaped v4 and v5), data-center-site-model (already 1.0), mep-routing-offset (its diagnosis shaped v3).
+Plan: Hydrogen medium, both at once, 120 minutes at most each, one run each.
+Keep rule for the check: mean of check at least 0.03 above the same run's solve, and no task more than 0.02 below its solve.
+A leap is a gain of 0.10 or more.
+Prediction (a guess): check is not below solve on either task; the check gain stays below 0.10 on both; both scores stay below 0.40.
+Limits: n = 1 per task, two tasks only. Round 5's heat jump rested on a summary row and a thin margin, so one task can swing the mean.

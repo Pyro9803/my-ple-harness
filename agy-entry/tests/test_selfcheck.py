@@ -1,5 +1,5 @@
 """selfcheck.py as the container runs it: on files, from the command line."""
-import json, os, pathlib, subprocess, sys, zipfile
+import os, pathlib, subprocess, sys, zipfile
 
 SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "selfcheck.py"
 sys.path.insert(0, str(SCRIPT.parent))

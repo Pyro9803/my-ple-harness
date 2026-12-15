@@ -15,18 +15,14 @@
 """What agy is told at each stage of a task. serve.py and the dev runner both read it, so a dev run tests the entry's text.
 
 1. solve: RULES in the system prompt, the task as the prompt.
-2. audit: AUDIT with the list clauses.py wrote, in a new conversation that has not seen the first one.
-3. check: CHECK with the findings of selfcheck.py and clauses.py, in the audit's conversation.
+2. check: CHECK with the findings of selfcheck.py, in the same conversation.
 """
 
 BOX = "/tmp/.selfcheck"  # the scripts, the instruction (task.md) and an empty file from the time the work began (start)
-SCRIPTS = ("selfcheck.py", "clauses.py")
-CLAUSES = "/tmp/clauses.csv"
-LIST = f"python3 {BOX}/clauses.py list . {BOX}/task.md {BOX}/start {CLAUSES}"
-FINDINGS = f"python3 {BOX}/selfcheck.py . {BOX}/task.md {BOX}/start && if [ -f {CLAUSES} ]; then python3 {BOX}/clauses.py check {CLAUSES}; fi"
+SCRIPTS = ("selfcheck.py",)
+FINDINGS = f"python3 {BOX}/selfcheck.py . {BOX}/task.md {BOX}/start"
 NO_SCRIPT = "(the script could not run here; go through the files yourself)"
-AUDIT_MIN_SEC = 2400  # a stage starts only with this much time left
-CHECK_MIN_SEC = 900
+CHECK_MIN_SEC = 900  # the check starts only with this much time left
 
 RULES = """How to work:
 - Read the whole instruction first, then inspect the files it points to before deciding anything.
@@ -52,38 +48,9 @@ RULES = """How to work:
 - End with a short summary of what you delivered and where, the key results, and any assumptions you made.
 """
 
-AUDIT = """An engineer finished the task at the end of this message and the deliverables are on disk. You audit them against every binding sentence of the source documents, and you correct them. Most errors left in such work are of two kinds: a clause nobody applied to the design, and a reported number that no longer matches the final files.
-
-A script listed the binding sentences of the documents in {csv}, one per row, with the columns id, file, line, clause, text, verdict, found, where:
-{listing}
-
-1. Copy the deliverables to /tmp/before. Read the task text, then open every deliverable.
-2. Fill the list, document by document, the task text and the project's own documents first. For each row read the sentence, decide whether its subject occurs in this work, and write
-   - verdict: MET, NOT MET or N/A;
-   - found: for MET or NOT MET the value or wording that is in the final files now, next to what the sentence asks; for N/A the reason in a few words;
-   - where: the deliverable and the place in it.
-   Take "found" from the final files, by a script that reads them where it is a number, never from the engineer's notes or memory. A condition the design only meets if something is so ("where", "if", "unless", "within") needs that condition checked for every member, opening, phase and scenario. A sentence that sends you to another clause or document counts with what that clause says. Write the verdicts in batches with python3, but decide each row by reading it: a verdict given to a whole group by a keyword is worth nothing.
-3. A row that stands for a whole document: decide from its contents pages which of its sections govern this work, list them with `python3 {tool} add {csv} '<document>' '<regular expression for the clause number or text>'`, fill the new rows, and give the document's row a verdict with the sections you used.
-4. Documents in an image or a drawing have no text to list. Look at their pages and add rows by hand for what they require or state.
-5. Recompute every number the deliverables report from the final files and the source data, with a new script that does not import or copy the engineer's. Compare all of them: tables, summaries, drawings, models and the text. Correct what is stale or wrong, everywhere it appears.
-6. Correct the design or the document for every NOT MET row. When a correction changes the design, run all limits again, not only the one you corrected, and update every file that shows the result. Then set the row to MET with the new value.
-7. Change only what a NOT MET row or a wrong number justifies. Keep the engineer's correct work, its file names and formats, and register rows that are right. Where a sentence can be read two ways and the deliverables meet one reading, keep that reading unless the documents rule it out.
-8. `python3 {tool} check {csv}` names the rows still open. Finish only when none is open or NOT MET. Keep the list in /tmp; it is not a deliverable.
-
-The task, as the engineer got it:
-
-{task}"""
-
-
-def audit(task, listing):
-  return AUDIT.format(task=task, listing=listing, csv=CLAUSES, tool=f"{BOX}/clauses.py")
-
-
 def following(stage, left):
   """The stage after this one with `left` seconds to go (None: no limit), or None."""
-  if stage == "solve" and (left is None or left > AUDIT_MIN_SEC):
-    return "audit"
-  if stage in ("solve", "audit") and (left is None or left > CHECK_MIN_SEC):
+  if stage == "solve" and (left is None or left > CHECK_MIN_SEC):
     return "check"
   return None
 
