@@ -1,0 +1,36 @@
+{
+  "run": "pleh-20261215-073326",
+  "date": "2026-12-15T08:23:11Z",
+  "label": "smoke-B-solo-1task",
+  "git_sha": "7a3ce83",
+  "git_dirty": false,
+  "model": "openai-compatible/deepseek-v4.1-flash",
+  "model_base_url": "<redacted>",
+  "env": {
+    "COST_CAP_USD": "1",
+    "TIME_LIMIT_SEC": "6600",
+    "PLEH_MODE": "solo",
+    "MODEL_METERED": "1"
+  },
+  "mean_score": 0.328571,
+  "cost_usd": 0.2672,
+  "trials": [
+    {
+      "task": "heat-rejection-life-cycle-cost",
+      "score": 0.328571,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 48.0,
+      "cost_usd": 0.2672,
+      "tokens": {
+        "input": 32143429,
+        "cache": 31768832,
+        "output": 192889
+      },
+      "symptoms": [],
+      "digest": "heat-rejection-life-cycle-cost.md",
+      "notes": "heat-rejection-life-cycle-cost.notes.md"
+    }
+  ]
+}
