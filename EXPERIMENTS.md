@@ -581,3 +581,17 @@ Lesson: asking for a recount "with a new script" is not enough; the model reuses
 a different method (for example, read counts by hand from a different source view, or count with a different technique) and states which.
 Limits: n = 1 per task, tasks not fully unseen, and step 6 was chosen after reading round 6's device-takeoff result (in-sample).
 Decision: do not keep step 6 as is. No further model run without the user's permission.
+
+Correction after Friday's independent check (2026-12-15): **round 7 is inconclusive; it does not measure step 6.**
+Friday regraded all four scores (agree) and found no leaks. But `--after-solve` resumed round 6's conversation, which already held
+round 6's v5 check turn, while the files were restored to the end of solve (chw_z 2700, 23-row register.csv). So the v7 check started
+from a conversation that remembered edits the files no longer had. Both final_check.md files describe those lost edits as present
+("CHW-1 at z = 2740.0 mm", "31 single-document rows"), and the check never noticed. agy cannot branch a conversation, so the only
+valid check-only run is on a run that stopped after solve, and only once. Round 7 also appended turns to round 6's conversation.
+Round 5 was valid: in v6 the audit and check ran in a second conversation, so round 4's solve conversation held only the solve turn
+(measured: one init per solve conversation id in round 4's streams before round 5).
+The earlier lines "Keep rule: fails" and "Decision: do not keep step 6 as is" are withdrawn. The finding that the recount retyped the
+solve's own detector (same templates, 0.70 threshold, 18 px merge) stands as an observation of model behaviour, not as a measure of step 6.
+Fix: `agy_solo.py --after-solve` now refuses a run whose solve conversation has more than one turn, or that another run already
+resumed (`reused()`, tests/test_agy_solo.py). On the real folders it refuses round 6 and, now, round 4.
+A valid test of step 6 needs new solves: solve alone (`--stages solve`), then one v7 check on each.

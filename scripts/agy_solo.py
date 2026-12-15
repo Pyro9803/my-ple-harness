@@ -16,6 +16,7 @@ it as a raw model API, so do not turn this into a proxy for pleh.
 
 import argparse
 import base64
+import glob
 import json
 import os
 import shlex
@@ -152,6 +153,28 @@ def restore(box, run):
   return solve_conversation(os.path.join(run, "stream.jsonl"))
 
 
+def reused(run):
+  """Why the solve conversation of `run` is no longer at the end of its solve stage, or None.
+
+  agy cannot branch a conversation: resuming it continues after every turn it already has. A check resumed there,
+  on the files the solve left, would see turns those files never received (round 7 read round 6's lost check edits).
+  """
+  stream = os.path.join(run, "stream.jsonl")
+  talk = solve_conversation(stream)
+  with open(stream, encoding="utf-8", errors="replace") as f:
+    turns = sum(1 for line in f if talk in line and '"init"' in line and json.loads(line).get("event") == "init")
+  if turns > 1:
+    return f"conversation {talk} has {turns} turns in {run}; a later stage of that run went on in it"
+  runs = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(run))))
+  for pattern in ("*/*/run/stream.jsonl", "*/*/stream.jsonl"):
+    for other in glob.glob(os.path.join(runs, pattern)):
+      if os.path.abspath(other) != os.path.abspath(stream):
+        with open(other, encoding="utf-8", errors="replace") as f:
+          if talk in f.read():
+            return f"conversation {talk} was already resumed by {os.path.dirname(other)}"
+  return None
+
+
 def solve_conversation(stream):
   with open(stream, encoding="utf-8", errors="replace") as f:
     return next(json.loads(line)["conversation_id"] for line in f if '"init"' in line and json.loads(line).get("event") == "init")
@@ -171,8 +194,10 @@ def main():
   p.add_argument("--workdir", default="/workspace")
   p.add_argument("--minutes", type=int, default=120)
   p.add_argument("--stages", default="solve,check", help="the check also needs enough time left")
-  p.add_argument("--after-solve", metavar="RUN", help="take the files and the conversation of this finished run's solve stage, and run only the check")
+  p.add_argument("--after-solve", metavar="RUN", help="take the files and the conversation of this finished run's solve stage, and run only the check; refused unless that run stopped after solve and no run resumed it yet")
   a = p.parse_args()
+  if a.after_solve and (why := reused(a.after_solve)):
+    sys.exit(f"--after-solve refused: {why}. Run solve alone (--stages solve), then the check on that run, once.")
   out, box = os.path.abspath(a.out), f"agy-solo-{uuid.uuid4().hex[:10]}"
   cwd = os.path.join(out, "empty")
   os.makedirs(out)
