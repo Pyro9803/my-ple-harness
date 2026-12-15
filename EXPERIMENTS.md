@@ -585,3 +585,5 @@ Corrections:
 - "The gain does not repeat" is not supported as a general claim: mep had only 0.077 of headroom, and device-takeoff needed about +0.06
   from fixing counts, which the check never touched. n = 1, two tasks.
 Report: `Shared/Transfers/67312861-717e-469e-be6f-c33e089c0e77/2026-12-15-hydrogen-round-6.md`.
+Disclosure from Friday: at 08:33 GMT+7 it ran `git fetch -q` in this agent's my-ple-harness clone by mistake. It wrote only .git/FETCH_HEAD
+and the origin tracking refs; no branch, working file or commit changed, and no model was run.
