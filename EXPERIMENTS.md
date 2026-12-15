@@ -677,3 +677,18 @@ including items it did not create. Every case only the second script finds is a 
 allows the skip. Why: rounds 7 and 8 showed the recount reused the solve's method and its skips (inferred from Friday's round 8 check).
 The wording is generic; it names no task, file or grader item. Tests: agy-entry 12 passed, repo 184 passed. Not measured yet; a test
 needs new solves in a full flow and the user's permission for one round.
+
+### Round 9: v8 flow (solve, then check with the new step 5) on two drawn tasks (written and committed before the run, 2026-12-15 10:45 GMT+7, with the user's permission for one round)
+
+Why: v8 is untested. This is the only valid way to measure it: a full run, check right after solve in the same conversation.
+Tasks: drawn at random from the 8 locally graded (checks) dev tasks other than the four that shaped a check version or have no headroom
+(heat-rejection-life-cycle-cost and data-hall-mep-routing shaped v8, data-hall-device-takeoff shaped v7, data-center-site-model is 1.0):
+`random.Random(20261216).sample(sorted(left), 2)` gave data-hall-mep-routing-offset and frame-extension-method. Kept as drawn.
+Caveat: mep-routing-offset is a near twin of data-hall-mep-routing, whose skipped clash pairs led to v8, so a gain there is weaker
+evidence than a gain on frame-extension-method. Neither is unseen (both ran in earlier rounds).
+Plan: Hydrogen medium through agy, both at once, 120 minutes at most each, one run each. Code: this commit (agy-entry v8).
+Quota before: Gemini five-hour 51%, weekly 31%.
+Keep rule for the v8 check: check mean at least 0.03 above the same run's solve mean, and no task more than 0.02 below its solve.
+A leap is a gain of 0.10 or more.
+Prediction (a guess): check not below solve on either task; keep rule fails; no leap.
+Limits: n = 1 per task, two tasks; a solve-to-check gain mixes the new step 5 with steps 1 to 4.
