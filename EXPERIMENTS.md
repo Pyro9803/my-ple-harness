@@ -478,3 +478,33 @@ Decision rule, against the last stage of round 4 (heat 0.6908, seismic 0.2706, w
 - If heat reaches 0.60 or more here, the audit is dropped whatever the mean says: its one large gain was then not its own.
 Prediction (a guess): heat stays below 0.60, the mean lands between 0.28 and 0.32, and the audit stays.
 Limits: n = 1 per arm. Heat alone can decide it. One check of one solve says how often nothing. The tasks are not unseen.
+
+#### Round 5 results (2026-12-15, run 07:00-07:06 GMT+7, folder `ple/runs/hydrogen-round-20261215-000000`)
+
+All four tasks ran and were graded. No errors, no foreign tools, none left out. The restored solve graded exactly as in round 4 for all four
+(control met). Round 4's `run/empty/.agents` folders are back in place and no `.agents.first` is left.
+
+| Task | Solve | v5 check (this round) | v6 last stage (round 4) |
+|---|---|---|---|
+| heat-rejection-life-cycle-cost | 0.3786 | **0.9964** | 0.6908 |
+| seismic-diaphragm-shear | 0.2706 | 0.2706 | 0.2706 |
+| wind-diaphragm-shear | 0.1635 | **0.2444** | 0.2127 |
+| cooling-water-flush-plan | 0.2861 | 0.2861 | 0.2861 |
+| **Mean** | 0.2747 | **0.4494** | 0.3651 |
+
+Decision: **the audit is dropped.** Both conditions fail: v6 is 0.0843 *below* this check (the rule needed 0.03 above), and heat reached 0.9964 (>= 0.60).
+Prediction: wrong on all three points (heat below 0.60, mean 0.28-0.32, audit stays).
+
+What moved the scores (from the deliverables of solve and check, and the grader's own report on both):
+- Heat: two things. (1) The check rewrote the register (52 to 114 rows) and it now holds the required row whose absence cost the solve; this is
+  the same requirement round 4's audit filled. (2) At one plant the model judged a reported water margin too thin and raised one setpoint by
+  0.1 F (net savings 0.3 % lower). The solve was in fact over that limit when recomputed, and the buffer brought it inside, so all plants now
+  pass their hard checks. Round 4 never fixed (2) and stayed at 0.6908. The model did this as a margin choice, not because it saw the violation.
+- Wind: register only (more required rows matched); design, drawings and objective unchanged, still infeasible. Same pattern as round 4's check.
+- Seismic and flush: files changed (register, design record; flush plan, MOP), score did not.
+- The check stage was short: 4-6 tool calls and 1.1-1.7 minutes a task, against about 7 extra minutes a task for the audit.
+
+Leaks: no grader, test or old-run path appears in the four check transcripts; the only `ple/runs` hit is the working folder in the session init.
+
+Limits: n = 1 per arm, and heat decides most of it; the gain in (2) partly rests on a lucky margin. The tasks are development tasks, not unseen.
+Next: keep the v5 flow (solve, then check in the same conversation) and do not develop the audit further unless a new reason appears.
