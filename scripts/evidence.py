@@ -283,16 +283,30 @@ def git(*args, cwd=HERE, check=True):
   return subprocess.run(["git", *args], cwd=cwd, check=check, capture_output=True, text=True)
 
 
+def checked_out(branch):
+  """Path of the worktree that has `branch` checked out, or None."""
+  path = None
+  for line in git("worktree", "list", "--porcelain").stdout.splitlines():
+    if line.startswith("worktree "):
+      path = line[len("worktree "):]
+    elif line == f"branch refs/heads/{branch}":
+      return path
+  return None
+
+
 def ensure_worktree(out):
-  """Checks out branch `evidence` at `out`, creating the orphan branch on first use."""
+  """Returns a checkout of branch `evidence`: the existing one, else a new one at `out`."""
   if os.path.isdir(os.path.join(out, ".git")) or os.path.isfile(os.path.join(out, ".git")):
-    return
+    return out
+  if have := checked_out("evidence"):
+    return have
   if git("rev-parse", "--verify", "-q", "refs/heads/evidence", check=False).returncode == 0:
     git("worktree", "add", out, "evidence")
   elif git("rev-parse", "--verify", "-q", "refs/remotes/origin/evidence", check=False).returncode == 0:
     git("worktree", "add", "-b", "evidence", out, "origin/evidence")
   else:
     git("worktree", "add", "--orphan", "-b", "evidence", out)
+  return out
 
 
 def commit(out, message):
@@ -334,7 +348,7 @@ def main(argv=None):
                    and os.path.basename(d) != "_all")
   if not runs:
     ap.error("give <run_dir>... or --all")
-  ensure_worktree(out)
+  out = ensure_worktree(out)
   vals = secrets(ple)
   failed = 0
   for run_dir in runs:

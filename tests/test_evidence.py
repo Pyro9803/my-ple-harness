@@ -189,3 +189,18 @@ def test_digest_outcome_shows_the_trial_exception(tmp_path):
   assert line.startswith("- exception: AgentTimeoutError at 2099-01-01T06:00:00Z: agent ran past the limit x")
   assert len(line) < 400 and "x" * 300 not in line
   assert "started_at: 2099-01-01T00:00:00Z  finished_at: 2099-01-01T06:00:05Z" in outcome
+
+
+def test_an_evidence_branch_already_checked_out_elsewhere_is_reused(tmp_path, monkeypatch):
+  import subprocess
+  repo = tmp_path / "repo"
+  run = lambda *a, cwd=repo: subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True)
+  repo.mkdir()
+  run("init", "-q", "-b", "main")
+  run("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x")
+  run("branch", "evidence")
+  elsewhere = tmp_path / "elsewhere"
+  run("worktree", "add", "-q", str(elsewhere), "evidence")
+  monkeypatch.setattr(evidence.git, "__kwdefaults__", {"cwd": str(repo), "check": True})
+  assert os.path.samefile(evidence.ensure_worktree(str(tmp_path / "repo-evidence")), elsewhere)
+  assert not (tmp_path / "repo-evidence").exists()
