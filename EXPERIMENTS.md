@@ -726,3 +726,23 @@ Corrections:
   "0 unexpected overlaps", against its own output (tools.jsonl calls 152-153). The prompt reached the model; the model did not obey it
   and then misreported. Prompt text alone does not enforce step 5 (inferred).
 Report: `agent-4694b7b0-.../reports/2026-12-15-hydrogen-round-9.md`.
+
+### Round 10: v9 (selfcheck lists overlapping IFC elements) on the two clash tasks (written and committed before the run, 2026-12-15 11:20 GMT+7, with the user's permission for one round)
+
+Change (v9): rounds 7 to 9 showed prompt text does not make the model test every pair (round 9: its own audit printed 12 unexpected
+overlaps and its report said 0). So the test moves out of the model: `selfcheck.py` opens each IFC model the run wrote with the
+ifcopenshell the task image ships (0.8.4), tests every pair of elements with geometry for overlapping solids (library mesh test, plus an
+exact extent test for axis-aligned boxes, because the mesh test misses solids that share a face plane; found by a unit test), and lists
+the pairs as a PROBLEM in the check prompt. No filter by type, system or owner; nothing task-specific; the grader was not read.
+Validation on saved submissions (diagnostic only, counts not tuned): mep-routing round 6 (score 0.92) 0 pairs; round 8 (score 0) 21
+pairs, the count Friday found; mep-offset round 5 (score 0) 38; round 9 (score 0) 65. Tests: agy-entry 17 passed (with
+ifcopenshell 0.8.4), repo 184 passed.
+Tasks: data-hall-mep-routing and data-hall-mep-routing-offset, chosen, not drawn: they are the only locally graded tasks whose image has
+ifcopenshell and that ask for an IFC model, so on any other task v9 equals v8. This is in sample: both shaped v8 and v9. The round asks
+whether the mechanism fixes the failure it targets, not whether it generalizes.
+Plan: Hydrogen medium through agy, both at once, 120 minutes at most each, one run each. Code: this commit. Quota before: Gemini
+five-hour 38% (resets 11:33 GMT+7), weekly 28%.
+Keep rule: check mean at least 0.03 above the same run's solve mean, and no task more than 0.02 below its solve. A leap is +0.10.
+Prediction (a guess): at least one solve leaves clashes; on such a task the check removes all of them and the score rises from 0;
+keep rule passes. If both solves leave no clash, v9 was not exercised and the round is inconclusive for it.
+Limits: n = 1 per task; in sample.

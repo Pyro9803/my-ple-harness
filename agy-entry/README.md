@@ -4,7 +4,7 @@ Started from the competition sample `agy-gemini`. Changes: the model, the workin
 `stages.py` holds the text of each stage.
 
 1. **Solve**: the task as it is.
-2. **Check**: the same conversation goes on with what `selfcheck.py` found in the files (broken files, blanks, files that disagree, thin registers). Step 5 of the check (v8) makes the model list what its own checks skip, then re-check and recount with a second script that uses a different method and no type, group or owner filter.
+2. **Check**: the same conversation goes on with what `selfcheck.py` found in the files (broken files, blanks, files that disagree, thin registers). `selfcheck.py` (v9) also tests every pair of elements in each IFC model the run wrote for overlapping solids, with no filter by type or system, and lists them. Step 5 of the check (v8) makes the model list what its own checks skip, then re-check and recount with a second script that uses a different method and no type, group or owner filter.
 
 An audit stage between them (v6) was measured and dropped: see EXPERIMENTS.md, rounds 4 and 5.
 

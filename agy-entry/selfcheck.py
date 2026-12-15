@@ -415,6 +415,55 @@ def leaves(value, path=""):
     yield path, value
 
 
+def solid(shape):
+  """(lowest corner, highest corner, is an axis-aligned box) of a shape in world coordinates."""
+  v, f = shape.geometry.verts, shape.geometry.faces
+  pts = [v[i:i + 3] for i in range(0, len(v), 3)]
+  lo, hi = [min(p[k] for p in pts) for k in range(3)], [max(p[k] for p in pts) for k in range(3)]
+  vol = abs(sum(  # the mesh's volume, from the tetrahedra its triangles form with the origin
+    (lambda a, b, c: a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]))(
+      pts[f[i]], pts[f[i + 1]], pts[f[i + 2]]) for i in range(0, len(f), 3))) / 6
+  box = (hi[0] - lo[0]) * (hi[1] - lo[1]) * (hi[2] - lo[2])
+  return lo, hi, box > 0 and vol >= 0.99 * box
+
+
+def clashes(data, depth=0.001):
+  """(name, name, depth in m) of every two elements of an IFC model whose solids overlap deeper than depth,
+  over all elements with geometry: no filter by type, system, group or who placed them. The mesh test misses solids
+  that share a face plane, so two axis-aligned boxes are also tested by their extents, which is exact for them."""
+  import ifcopenshell
+  import ifcopenshell.geom
+  model = ifcopenshell.file.from_string(data.decode("utf-8", "replace"))
+  settings = ifcopenshell.geom.settings()
+  settings.set("use-world-coords", True)
+  tree, items, shapes = ifcopenshell.geom.tree(), [], {}
+  it = ifcopenshell.geom.iterator(settings, model, os.cpu_count() or 1,
+                                  include=[e for e in model.by_type("IfcElement") if not e.is_a("IfcFeatureElement")])
+  if it.initialize():
+    while True:
+      shape = it.get()
+      tree.add_element(shape)
+      items.append(model.by_id(shape.id))
+      shapes[shape.id] = solid(shape)
+      if not it.next():
+        break
+  found = {}
+  for c in tree.clash_intersection_many(items, items, tolerance=depth, check_all=False):
+    a, b = model.by_guid(c.a.get_argument(0)), model.by_guid(c.b.get_argument(0))
+    if a.id() != b.id():
+      found.setdefault(tuple(sorted((a.id(), b.id()))), abs(c.distance))
+  boxes = sorted((k for k, v in shapes.items() if v[2]), key=lambda k: shapes[k][0][0])
+  for i, x in enumerate(boxes):  # sweep along x
+    for y in boxes[i + 1:]:
+      if shapes[y][0][0] >= shapes[x][1][0] - depth:
+        break
+      lap = min(min(shapes[x][1][k], shapes[y][1][k]) - max(shapes[x][0][k], shapes[y][0][k]) for k in range(3))
+      if lap > depth:
+        found.setdefault(tuple(sorted((x, y))), lap)
+  name = lambda e: f"{e.is_a()} {e.Name or e.GlobalId}"
+  return sorted(((name(model.by_id(a)), name(model.by_id(b)), round(d, 4)) for (a, b), d in found.items()), key=lambda x: -x[2])
+
+
 def some(items, n=12):
   return ", ".join(map(str, items[:n])) + (f" and {len(items) - n} more" if len(items) > n else "")
 
@@ -465,6 +514,11 @@ def contents(ext, data):
         found.append((True, f"sheet {ws.title!r} shows errors at {some(errors, 5)}"))
   elif ext == ".dxf":
     layers(data)
+  elif ext == ".ifc":
+    if hits := clashes(data):
+      found.append((True, f"{len(hits)} pairs of elements overlap (checked every pair with geometry, no filter by type, system "
+                          "or who placed them; depth in m): " + some([f"{a} x {b} ({d})" for a, b, d in hits], 40)
+                          + ". Each is a clash unless the task text allows it; fix the geometry and run this again"))
   elif ext == ".py":
     ast.parse(data.decode("utf-8"))
   elif ext in (".md", ".txt", ".csv", ".html"):
@@ -516,7 +570,7 @@ def main(argv):
     except Exception as exc:  # an unreadable file is itself worth reporting
       issues = [f"could not compare ({type(exc).__name__}: {exc})"]
     lines += [f"PROBLEM {label} vs template {tpl}: {i}" for i in issues]
-  print("\n".join(x[:6000 if "no row for these" in x else 1500] for x in lines) or "nothing found")
+  print("\n".join(x[:6000 if "no row for these" in x or "pairs of elements overlap" in x else 1500] for x in lines) or "nothing found")
   return 0
 
 
