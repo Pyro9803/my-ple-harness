@@ -598,29 +598,22 @@ def run_solo(monkeypatch, findings, total=7200, step_sec=600):
   return s, seen
 
 
-def test_solo_checks_improves_then_fixes_in_one_conversation_while_a_problem_is_left(monkeypatch):
-  s, seen = run_solo(monkeypatch, ["PROBLEM a.xlsx: error cells", "NOTE b: judge", "PROBLEM model.ifc: 3 pairs of elements overlap"])
-  assert len(seen) == 4 and all(m is seen[0] for m in seen)  # solve, check, improve, fix: one conversation
+def test_solo_checks_then_fixes_in_one_conversation_while_a_problem_is_left(monkeypatch):
+  s, seen = run_solo(monkeypatch, ["PROBLEM a.xlsx: error cells", "PROBLEM model.ifc: 3 pairs of elements overlap"])
+  assert len(seen) == 3 and all(m is seen[0] for m in seen)  # solve, check, fix: one conversation
   msgs = seen[0]
   assert "How to work:" in msgs[0]["content"] and msgs[1]["content"] == "Do the task."
   asks = [m["content"] for m in msgs if m["role"] == "user"][1:]
   assert asks[0].startswith("Before this is handed in") and "PROBLEM a.xlsx: error cells" in asks[0]
-  assert asks[1].startswith("There is time left") and "NOTE b: judge" in asks[1]
-  assert "PROBLEM model.ifc: 3 pairs of elements overlap" in asks[2] and "still finds" in asks[2]
-  assert [m["role"] for m in msgs[2:]] == ["assistant", "user"] * 3 + ["assistant"]
-  assert s.final_message == "summary 4"
+  assert "PROBLEM model.ifc: 3 pairs of elements overlap" in asks[1] and "still finds" in asks[1]
+  assert [m["role"] for m in msgs[2:]] == ["assistant", "user", "assistant", "user", "assistant"]
+  assert s.final_message == "summary 3"
   assert all("cd /w && python3 /tmp/.selfcheck/selfcheck.py . " in c for c in s.cmds if "selfcheck.py ." in c)
 
 
-def test_solo_skips_the_fix_when_selfcheck_finds_nothing_after_the_improve(monkeypatch):
-  s, seen = run_solo(monkeypatch, ["NOTE a: judge", "nothing", "nothing found"])
-  assert len(seen) == 3 and s.final_message == "summary 3"
-
-
-def test_solo_without_time_to_improve_goes_from_check_to_fix(monkeypatch):
-  s, seen = run_solo(monkeypatch, ["NOTE a: judge", "PROBLEM b: empty"], total=3600, step_sec=600)
-  asks = [m["content"] for m in seen[0] if m["role"] == "user"][1:]
-  assert len(seen) == 3 and asks[1].startswith("The script ran again")
+def test_solo_skips_the_fix_when_selfcheck_finds_nothing_after_the_check(monkeypatch):
+  s, seen = run_solo(monkeypatch, ["NOTE a: judge", "nothing found"])
+  assert len(seen) == 2 and s.final_message == "summary 2"
 
 
 def test_solo_with_no_time_for_a_check_hands_in_the_solve(monkeypatch):
