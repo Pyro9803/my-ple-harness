@@ -567,6 +567,10 @@ What the check changed (work_solve vs work_check):
 Keep rule: mean gain 0.000 < 0.03, so the check fails the keep rule; no task fell below solve. Not a leap.
 Predictions: check not below solve on either task: held (equal). Gain below 0.10 on both: held. Both scores below 0.40: wrong,
 mep-routing scored 0.92.
-Reading: on tasks it was not tuned on, the check stage moved nothing measurable. With rounds 4 and 5, the check gain does not repeat.
+Reading: on these two tasks the check moved nothing measurable. (An earlier draft said "with rounds 4 and 5, the check gain does not
+repeat"; that was wrong. Rounds 4 and 5 dropped the audit, not the check.)
+All runs where the check directly follows solve (rounds 1, 2, 3, 5, 6; 18 task runs): 6 up, 12 equal, 0 down. Mean gain +0.046,
++0.012 without heat in round 5. It takes about 1 to 2 minutes a task. Decision: keep the check. It failed this round's keep rule
+but has never lowered a score, and it costs little.
 Limits: n = 1 per task, two tasks, neither fully unseen (mep-routing shares grader code with mep-routing-offset; device-takeoff helped build pleh).
 Independent check by Friday: pending.
