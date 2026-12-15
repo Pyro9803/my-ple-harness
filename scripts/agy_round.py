@@ -132,15 +132,15 @@ def one(spec, a, stop):
 
 def record(out, spec, d, result, model):
   """Shows the last stage's deliverables in <run>/artifacts, then grades what each stage left."""
-  last = next((w for w in (d / f"work_{s}.tar.gz" for s in ("last", "check", "audit", "solve")) if w.exists()), None)
+  last = next((w for w in (d / f"work_{s}.tar.gz" for s in ("last", "fix", "check", "audit", "solve")) if w.exists()), None)
   if last:
     shutil.rmtree(d / "artifacts", ignore_errors=True)
     deliver(spec, last, d / "artifacts")
   scores = {s: grade(out, spec, s, d / f"work_{s}.tar.gz", model) if (d / f"work_{s}.tar.gz").exists() else ""
-            for s in ("solve", "audit", "check")}
+            for s in ("solve", "audit", "check", "fix")}
   if result.get("exit") or result.get("error"):
     scores["last"] = grade(out, spec, "last", d / "work_last.tar.gz", model)
-  row = [spec["id"], *[str(scores[s]) for s in ("solve", "audit", "check")], str(scores.get("last", "")),
+  row = [spec["id"], *[str(scores[s]) for s in ("solve", "audit", "check", "fix")], str(scores.get("last", "")),
          str(result.get("minutes")), str(result.get("error") or result.get("exit")), json.dumps(result.get("foreign_tools"))]
   with LOCK, open(out / "rows.tsv", "a", encoding="utf-8") as f:
     f.write("\t".join(row) + "\n")
@@ -192,7 +192,7 @@ def main():
   stop = datetime.datetime.now(datetime.timezone.utc).replace(hour=h, minute=m, second=0).timestamp()
   shutil.copytree(HERE.parent / "agy-entry", a.out / "code" / "agy-entry", ignore=shutil.ignore_patterns("__pycache__"))
   shutil.copy(HERE / "agy_solo.py", a.out / "code")
-  (a.out / "rows.tsv").write_text("task\tsolve\taudit\tcheck\tlast\tminutes\terror\tforeign_tools\n")
+  (a.out / "rows.tsv").write_text("task\tsolve\taudit\tcheck\tfix\tlast\tminutes\terror\tforeign_tools\n")
   with concurrent.futures.ThreadPoolExecutor(2) as pool:
     for f in [pool.submit(one, specs[t], a, stop) for t in todo]:
       if f.exception():

@@ -799,3 +799,22 @@ side face (shared face, no overlap). v9b counts touching as no clash, by design:
 listing them would push the model to break runs apart. v9 (and, by Friday's pair comparison, the grader) counts those contacts. So
 v9b will not show the model such a pair, and a submission can stay at 0 for it. This was found by comparing with Vision's own v9
 output; no grader code was read.
+
+### Round 11: v10 (fix stage after the check) with the v9b clash finder, on the two clash tasks (written and committed before the run, 2026-12-15 GMT+7, with the user's permission for one round)
+
+Change (v10): round 10 showed one check leaves a few PROBLEMs (mep-routing 56 to 6, mep-offset 59 to 4) and the model's own script
+said 0. So after the check, selfcheck.py runs again on the checked files; if it still prints a PROBLEM and at least 10 minutes are left,
+one more turn in the same conversation (stage "fix") gives the model those findings and asks it to fix each one or quote the task
+text that allows it. Generic: any PROBLEM line, not only clashes. Same in serve.py (the entry) and agy_solo.py (the dev runner);
+agy_round grades the fix stage as its own column. Tests: agy-entry 19 passed (a new one: a PROBLEM left after the check gets one fix
+turn; none left, no fix turn), repo 184 passed.
+Clash finder: v9b (surface sampling, written independently after the user's ruling). Known gap: it does not list elements that only
+touch face to face, which the grader counts (round 10 mep-offset check: 4 such pairs).
+Tasks: data-hall-mep-routing and data-hall-mep-routing-offset again, chosen: the only locally graded tasks where the clash finder acts.
+In sample. Hydrogen medium, both at once, 120 minutes at most each, one run each. Code: this commit.
+Quota before: Gemini five-hour 83%, weekly 19%.
+Keep rule (v10 against the same run's check): fix mean at least 0.03 above check mean, no task more than 0.02 below its check.
+Also reported: fix against solve. A leap is +0.10.
+Prediction (a guess): at least one task leaves fewer clashes after fix than after check; at most one task gets to zero clashes and
+scores above 0 (touching pairs v9b does not show can keep it at 0); keep rule passes only if that happens.
+Limits: n = 1 per task; in sample.

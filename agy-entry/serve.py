@@ -560,12 +560,13 @@ async def solve(session: taskbridge.Session) -> str:
             and runs[-1]["answered"]
             and n + 1 < MAX_RUNS
         ):
-          stage = following
-          prompt = stages.CHECK.format(
-              findings=await output(session, stages.FINDINGS)
+          text = stages.prompt(
+              following, await output(session, stages.FINDINGS)
           )
-          await session.log(f"agy finished; next stage: {stage}")
-          continue
+          if text:
+            stage, prompt = following, text
+            await session.log(f"agy finished; next stage: {stage}")
+            continue
         # resume only with at least two minutes to work before run_process would
         # stop agy
         if (

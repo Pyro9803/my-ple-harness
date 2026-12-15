@@ -2,7 +2,7 @@
 """Runs one task with Google's own Antigravity CLI (`agy`, headless) and no pleh: is a low score the model or the harness?
 
   python3 scripts/agy_solo.py --image <task env image> --instruction <file> --out <new folder>
-      [--model gemini-4-neon-high] [--minutes 120] [--stages solve,check]
+      [--model gemini-4-neon-high] [--minutes 120] [--stages solve,check,fix]
 
 The stages and their texts are those of agy-entry (stages.py, selfcheck.py); the files are saved after each stage as
 work_<stage>.tar.gz, so one run measures what every stage adds. agy's own system prompt stays, which the entry replaces.
@@ -193,7 +193,7 @@ def main():
   p.add_argument("--model", default="gemini-4-neon-high")
   p.add_argument("--workdir", default="/workspace")
   p.add_argument("--minutes", type=int, default=120)
-  p.add_argument("--stages", default="solve,check", help="the check also needs enough time left")
+  p.add_argument("--stages", default="solve,check,fix", help="the check also needs enough time left")
   p.add_argument("--after-solve", metavar="RUN", help="take the files and the conversation of this finished run's solve stage, and run only the check; refused unless that run stopped after solve and no run resumed it yet")
   a = p.parse_args()
   if a.after_solve and (why := reused(a.after_solve)):
@@ -245,8 +245,10 @@ def main():
       found = output(box, a.workdir, stages.FINDINGS) if done else ""
       with open(os.path.join(out, f"findings_{stage}.txt"), "w", encoding="utf-8") as f:
         f.write(found)
-      if stage == "check":
-        code, _, error, text = agy(stages.CHECK.format(findings=found), "--conversation", talk)
+      if stage != "solve":
+        if not (said := stages.prompt(stage, found)):
+          break
+        code, _, error, text = agy(said, "--conversation", talk)
       else:
         code, talk, error, text = agy(intro.replace("{task}", task), "--new-project")
       if code or error:

@@ -16,6 +16,7 @@
 
 1. solve: RULES in the system prompt, the task as the prompt.
 2. check: CHECK with the findings of selfcheck.py, in the same conversation.
+3. fix: only if selfcheck.py, run again on the checked files, still finds a PROBLEM: FIX with those findings.
 """
 
 BOX = "/tmp/.selfcheck"  # the scripts, the instruction (task.md) and an empty file from the time the work began (start)
@@ -23,6 +24,7 @@ SCRIPTS = ("selfcheck.py",)
 FINDINGS = f"python3 {BOX}/selfcheck.py . {BOX}/task.md {BOX}/start"
 NO_SCRIPT = "(the script could not run here; go through the files yourself)"
 CHECK_MIN_SEC = 900  # the check starts only with this much time left
+FIX_MIN_SEC = 600
 
 RULES = """How to work:
 - Read the whole instruction first, then inspect the files it points to before deciding anything.
@@ -52,6 +54,17 @@ def following(stage, left):
   """The stage after this one with `left` seconds to go (None: no limit), or None."""
   if stage == "solve" and (left is None or left > CHECK_MIN_SEC):
     return "check"
+  if stage == "check" and (left is None or left > FIX_MIN_SEC):
+    return "fix"
+  return None
+
+
+def prompt(stage, findings):
+  """What a later stage is told, given what selfcheck.py found now; None: the stage has nothing to do."""
+  if stage == "check":
+    return CHECK.format(findings=findings)
+  if stage == "fix" and "PROBLEM" in findings:
+    return FIX.format(findings=findings)
   return None
 
 
@@ -65,3 +78,10 @@ Fix what is wrong, re-run the checks on the new files, and restore the copy if a
 
 A script with no knowledge of the task read the files you wrote. Fix each PROBLEM or be sure it is none; judge each NOTE:
 {findings}"""
+
+
+FIX = """The script ran again on the files as they are now, after your check, and still finds what is below. Fix each PROBLEM in
+the files. If you are sure one is not a problem, say why and quote the task text that allows it. Keep your earlier fixes. Re-run
+your own checks and this script ({command}) on the new files until the PROBLEMs are gone, then end with the final summary of the
+deliverables, written for the person who asked for the work.
+{{findings}}""".format(command=FINDINGS)
