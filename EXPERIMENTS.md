@@ -556,3 +556,28 @@ A leap is a gain of 0.10 or more.
 Prediction (a guess): mep-routing stays within 0.02 of 0.9231; device-takeoff rises but less than 0.10; the keep rule fails (gain below 0.03).
 Limits: n = 1 per task, two tasks, neither fully unseen, and the step was chosen after reading round 6's device-takeoff result,
 so a gain there is in-sample. A real test needs tasks it was not chosen on.
+
+#### Round 7 result (run 2026-12-15 08:41-08:48 GMT+7, folder `ple/runs/hydrogen-round-20261215-014110`, entry commit cde7278)
+
+| task | round 6 v5 check | round 7 v7 check | change |
+|---|---|---|---|
+| data-hall-mep-routing | 0.9231 | 0.9231 | 0.0000 |
+| data-hall-device-takeoff | 0.1913 | 0.1913 | 0.0000 |
+| mean | 0.5572 | 0.5572 | 0.0000 |
+
+Run health: both tasks ran to the end of the check (1.3 and 6.3 minutes), exit 0, no errors, no foreign tools, none cut short for quota
+(Gemini five-hour limit 68% at start, 65% at end).
+Keep rule: fails (mean gain 0.00, below 0.03). No task fell. Not a leap.
+Predictions: mep-routing within 0.02, right. Device-takeoff rises, wrong (no change). Keep rule fails, right.
+What the check changed: nothing in either deliverable. Comparing `work_solve.tar.gz` with `work_check.tar.gz`, the only new files are
+scratch scripts and a backup copy under `/tmp`; the output files are byte-identical.
+Why step 6 did nothing in device-takeoff: the "independent" recount (`recount_sheets.py`) is the solve's own symbol detector
+(`detect_symbols_fast.py`) with the same legend templates, crops and threshold, so it reproduces the same counts by construction.
+The second script checks takeoff, locations and bom against each other and against the price list, which only tests self-consistency.
+The check then reported "all counts match" and changed nothing. The harness finding that one register row holds a formula, not a
+number (E-21), was left in place.
+In mep-routing the check recounted elements from the model it had built and found no discrepancy; nothing changed.
+Lesson: asking for a recount "with a new script" is not enough; the model reuses its own method. A recount is only independent if it uses
+a different method (for example, read counts by hand from a different source view, or count with a different technique) and states which.
+Limits: n = 1 per task, tasks not fully unseen, and step 6 was chosen after reading round 6's device-takeoff result (in-sample).
+Decision: do not keep step 6 as is. No further model run without the user's permission.
