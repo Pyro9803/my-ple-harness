@@ -4,7 +4,7 @@ Started from the competition sample `agy-gemini`. Changes: the model, the workin
 `stages.py` holds the text of each stage.
 
 1. **Solve**: the task as it is.
-2. **Check**: the same conversation goes on with what `selfcheck.py` found in the files (broken files, blanks, files that disagree, thin registers).
+2. **Check**: the same conversation goes on with what `selfcheck.py` found in the files (broken files, blanks, files that disagree, thin registers). Step 6 of the check (v7) recounts every count and total from the source files with a new script.
 
 An audit stage between them (v6) was measured and dropped: see EXPERIMENTS.md, rounds 4 and 5.
 

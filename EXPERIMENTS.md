@@ -541,3 +541,18 @@ Keep rule for the check: mean of check at least 0.03 above the same run's solve,
 A leap is a gain of 0.10 or more.
 Prediction (a guess): check is not below solve on either task; the check gain stays below 0.10 on both; both scores stay below 0.40.
 Limits: n = 1 per task, two tasks only. Round 5's heat jump rested on a summary row and a thin margin, so one task can swing the mean.
+
+### Round 7: v7 check (recount step) on round 6's solves (written and committed before the run, 2026-12-15 GMT+7, with the user's permission)
+
+Change: one new step 6 in CHECK (agy-entry/stages.py). It asks for a recount of every count, quantity, length and total from the source
+files with a new script, by type and location, plus sums of lines and derived quantities. Generic: it names no task, file or grader term.
+Why: in round 6 device-takeoff lost its 0.6 term on hard checks the check never touched (counts and totals), and the check only rewrote
+the register. RULES and selfcheck.py are unchanged.
+Run: Hydrogen medium through agy, `agy_round.py --after-solve` on round 6 (`hydrogen-round-20261215-005305`), so only the check runs, in a
+copy of each round 6 solve conversation. Tasks: data-hall-mep-routing and data-hall-device-takeoff, both at once, 120 minutes at most each.
+Baseline: round 6's v5 check on the same solves (0.9231 and 0.1913, mean 0.5572).
+Keep rule for step 6: mean of the v7 check at least 0.03 above the round 6 v5 check, and no task more than 0.02 below it.
+A leap is a gain of 0.10 or more.
+Prediction (a guess): mep-routing stays within 0.02 of 0.9231; device-takeoff rises but less than 0.10; the keep rule fails (gain below 0.03).
+Limits: n = 1 per task, two tasks, neither fully unseen, and the step was chosen after reading round 6's device-takeoff result,
+so a gain there is in-sample. A real test needs tasks it was not chosen on.
