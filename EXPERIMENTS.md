@@ -508,3 +508,20 @@ Leaks: no grader, test or old-run path appears in the four check transcripts; th
 
 Limits: n = 1 per arm, and heat decides most of it; the gain in (2) partly rests on a lucky margin. The tasks are development tasks, not unseen.
 Next: keep the v5 flow (solve, then check in the same conversation) and do not develop the audit further unless a new reason appears.
+
+#### Round 5: independent check and corrections (Friday, 2026-12-15 GMT+7)
+
+All 8 scores regraded and equal. Control held: restored solve files are byte-identical and score the same. The code that ran equals 60a8dcc,
+committed before the run. The audit is dropped on both counts, and also without heat (v5 check 0.2670 against v6 0.2565). No leak found in the
+check part of the 4 resumed conversations; nothing from the audit conversation appears.
+Corrections:
+- Heat 0.9964 needs two changes together. Solve + check register only: 0.6908. Solve + setpoint only: 0.3857. Both: 0.9964.
+- The register gap was closed by a general row from the governing-documents table ("adopted in full"), with no clause and no limit. The check
+  did not find the requirement itself, so that credit is fragile.
+- The setpoint change was a margin choice that CHECK step 2 (add margin under 2%) triggered. It brought the result inside by a very thin margin.
+  The same CHECK ran in round 4 and did not do this. Log 0.9964 as the rule's outcome, not as proof that the check works.
+- Wind: the gain is the register only. The check also rewrote calculations.pdf; it now states a chord demand above the stated capacity and marks
+  it PASS. Score-neutral, but a wrong report: PASS printed without comparing.
+- Heat's saved solve archive lacks selfcheck.py and task.md (file time equals the marker); they were in the box and selfcheck ran.
+Not checked: repeatability (n = 1), whether a check right after solve behaves like this resumed one, hidden tasks.
+
