@@ -20,7 +20,9 @@ stage=$(mktemp -d)/my-ple-harness
 trap 'rm -rf "$(dirname "$stage")"' EXIT
 mkdir "$stage"
 tar -C "$here" --exclude=./.git --exclude=./artifacts --exclude=./notes --exclude=__pycache__ -cf - . | tar -C "$stage" -xf -
-python3 "$here/scripts/stage_env.py" "$stage/submission.yaml" "COST_CAP_USD=$cap_usd" "TIME_LIMIT_SEC=$limit_sec"
+# DEV_ENV: more KEY=VALUE pairs for the staged env, space separated (PLEH_MODE=solo runs version B of the A/B)
+read -ra more <<< "${DEV_ENV:-}"
+python3 "$here/scripts/stage_env.py" "$stage/submission.yaml" "COST_CAP_USD=$cap_usd" "TIME_LIMIT_SEC=$limit_sec" "${more[@]}"
 # the code and commit of the start: read at the end, they named a commit made after the round began (pleh-20261214-023434)
 sha=$(git -C "$here" rev-parse --short HEAD)
 dirty=$(git -C "$here" status --porcelain)

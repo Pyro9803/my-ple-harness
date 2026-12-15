@@ -906,3 +906,18 @@ Every gain of rounds 9-12 lives in agy-entry only. Ported, generic, no task or g
   reaches / within-distance requirements are measured in 3D, elevation included (agy CHECK steps 6-7).
 Checked without a model: 185 tests pass; the new flow test fails when the PROBLEM lines are not passed on. The OpenCode
 Go proxy answers and lists deepseek-v4.1-flash. Known gap kept: selfcheck does not list faces that only touch (round 12).
+
+## Round 13 plan: A/B, pleh against one conversation (written 2026-12-15 06:50 UTC, before any run)
+
+Question: does pleh's team of phases (orient, build, verifier, fix rounds) beat one model working alone? DeepSeek runs
+never stopped early: every audit failed and each run used its full 2 h, at about 0.27 mean over four harness changes.
+- Model for both: `deepseek-v4.1-flash` through OpenCode Go, now the 1214 release (older pleh runs used the earlier one, so
+  they are not the control). Tasks: heat-rejection-life-cycle-cost and seismic-diaphragm-shear (both have DeepSeek solo
+  and pleh scores). $2 and 2 h per task, one round of two tasks at a time, after 10:00 UTC (no 2x price).
+- A: pleh at this commit, as is. B: the same code with `PLEH_MODE=solo` (`DEV_ENV="PLEH_MODE=solo" scripts/dev3.sh`):
+  agy-entry's RULES, then CHECK with selfcheck's findings, then FIX while a PROBLEM is left, all in one conversation,
+  with pleh's model loop, tools and budget. Only the flow differs.
+- Prediction (inferred from +0.03 pleh over solo in the old runs): B mean ≥ A mean − 0.03.
+- Decision rule, fixed now: B mean ≥ A mean → the phases are the bottleneck; B becomes the base for DeepSeek work.
+  B mean < A mean − 0.05 → the phases add value; keep A. In between: no conclusion at n = 1.
+- Limits: n = 1 per task and arm; a local preview grade; two tasks only.

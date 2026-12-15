@@ -6,6 +6,7 @@ the build's own. The first audit runs beside a formula audit of the build's code
 import asyncio
 import contextlib
 import copy
+import importlib.util
 import os
 import shlex
 import time
@@ -56,6 +57,10 @@ FORMULA_FOCUS = {
                   " equipment, a load or a capacity, one item or all). Then find where the source sets the same argument"
                   " and quote both lines. Never answer from the name of a parameter."),
 }
+# version B of the A/B (PLEH_MODE=solo): agy-entry's flow with this harness's model loop and tools, one conversation
+_spec = importlib.util.spec_from_file_location("agy_stages", os.path.join(os.path.dirname(SELFCHECK), "stages.py"))
+stages = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(stages)
 HELPER_CHARS = 15_000  # of a helper's reply in the next step's message; the rest is in its files
 NOTES_CHARS = 200_000  # notes reached 103 KB in a capable-model run (pleh-20261207-033405); ~50k tokens
 
@@ -448,6 +453,8 @@ class Run:
     await s.log(f"model {agent.MODEL}, effort {agent.EFFORT}, cap {b.cap}")
     await self.ctx.event("run_start", model=agent.MODEL, effort=agent.EFFORT, cap=b.cap, total=b.total)
 
+    if os.environ.get("PLEH_MODE") == "solo":
+      return await self.solo()
     helpers = self.start_helpers()
     try:
       return await self.main_line(helpers)
@@ -455,6 +462,45 @@ class Run:
       for task in helpers.values():  # none outlives the run, whatever ended it
         task.cancel()
       await asyncio.gather(*helpers.values(), return_exceptions=True)
+
+  async def solo(self):
+    """Version B: one model in one conversation, staged as agy-entry stages agy: solve; check with selfcheck's
+    findings; fix while a PROBLEM is left. No orient, helpers, verifier, snapshots or rollback."""
+    s, b = self.s, self.b
+    box = stages.BOX
+    await self.sh(f"mkdir -p {box} && cp {prompts.BIN}/selfcheck.py {prompts.BIN}/task.md {box}/"
+                  f" && cp -p {prompts.BIN}/start {box}/start")
+    left = b.left()
+    minutes = "an unknown number of" if left is None else int(left // 60)
+    msgs = [{"role": "system", "content": self.system(prompts.COMMON) + "\n\n" + stages.RULES.format(minutes=minutes)},
+            {"role": "user", "content": s.instruction}]
+    # a stage wraps up while the later ones still have their minimum time once its wrap-up call is back
+    w = agent.WRAP_UP_SEC
+    reserve = {"solve": stages.CHECK_MIN_SEC + stages.FIX_MIN_SEC + w, "check": stages.FIX_MIN_SEC + w, "fix": 0.0}
+    stage = "solve"
+    while True:
+      await self.phase(stage)
+      until = max(self.report_until(), reserve[stage])
+      text, reason = await agent.run(self.ctx, msgs, until, final=True)
+      await self.ctx.event("stage_end", stage=stage, reason=reason)
+      nxt = stages.following(stage, b.left())
+      if not nxt or b.money_soft():
+        break
+      code, out = await self.sh(f"cd {shlex.quote(s.workdir)} && {stages.FINDINGS}", 300)
+      findings = out.strip()[:12_000] if code == 0 else stages.NO_SCRIPT
+      ask = stages.prompt(nxt, findings)
+      await self.dump(f"selfcheck before {nxt}", findings)
+      if not ask:
+        break
+      if msgs[-1]["role"] != "assistant":  # agent.run keeps a reply with text only: the next ask must follow one
+        msgs.append({"role": "assistant", "content": text or "(no reply)"})
+      msgs.append({"role": "user", "content": ask})
+      stage = nxt
+    await self.trace()
+    await s.log(f"done: {b.summary()}")
+    await self.ctx.event("run_end", spent=round(b.spent, 4), calls=b.calls, **b.tokens,
+                         symptoms=dict(self.ctx.symptom.seen), final_chars=len(s.final_message or ""))
+    return s.final_message
 
   async def main_line(self, helpers):
     s, b = self.s, self.b
