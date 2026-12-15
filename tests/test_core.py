@@ -163,7 +163,33 @@ def test_flow_fix_then_optimize_then_report(monkeypatch):
 
 def test_the_helper_scripts_reach_the_task_container(monkeypatch):
   s, roles = run_flow(["PASS"], monkeypatch)
-  assert {"/tmp/harness/bin/conform.py", "/tmp/harness/bin/normative.py"} <= set(s.written)
+  assert {"/tmp/harness/bin/conform.py", "/tmp/harness/bin/normative.py", "/tmp/harness/bin/selfcheck.py",
+          "/tmp/harness/bin/task.md"} <= set(s.written)
+
+
+def test_a_file_check_problem_fails_a_passing_audit_and_goes_to_the_fixer(monkeypatch):
+  real, sent = FakeSession.exec, []
+
+  async def exec_(self, command, timeout_sec=120):
+    if "selfcheck.py" in command:
+      self.cmds.append(command)
+      return {"exit_code": 0, "output": "PROBLEM model.ifc: 3 pairs of elements overlap\nNOTE x: judge"}
+    return await real(self, command, timeout_sec)
+
+  monkeypatch.setattr(FakeSession, "exec", exec_)
+  monkeypatch.setattr(orchestrator.prompts, "FIX", "FIXER {report}")
+  monkeypatch.setattr(orchestrator.prompts, "OPTIMIZE", "OPTIMIZER {report}")
+  real_work = orchestrator.Run.work
+
+  async def work(self, until, follow, **kw):
+    sent.append(follow)
+    return await real_work(self, until, follow, **kw)
+
+  monkeypatch.setattr(orchestrator.Run, "work", work)
+  run_flow(["PASS"] * 5, monkeypatch)
+  fixes = [x for x in sent if x.startswith(("FIXER", "OPTIMIZER"))]
+  assert fixes and all(x.startswith("FIXER") for x in fixes)
+  assert "File check: PROBLEM model.ifc: 3 pairs of elements overlap" in fixes[0]
 
 
 def test_flow_restores_snapshot_after_late_failure(monkeypatch):

@@ -894,3 +894,15 @@ element. All 118 and 6 pairs left after the check are face contacts with no over
 CRAH x wall, raised floor x wall); at solve selfcheck listed every real overlap (51/51, 24/24) and the check cleared them all,
 so no service pair is left. selfcheck's "nothing found" is the v9b known gap (it does not list touching faces).
 The keep rule's FAIL is right by its numbers, but this round does not measure steps 6-7.
+
+## pleh v-next: agy-entry's lever ported to pleh (2026-12-15, no model run)
+
+Why: Gemini quota is nearly gone (weekly 7%); the user moves dev back to pleh with DeepSeek V4.1 Flash via OpenCode Go.
+Every gain of rounds 9-12 lives in agy-entry only. Ported, generic, no task or grader content:
+- The harness copies `agy-entry/selfcheck.py` (one copy for both entries), the task text and a start marker into the
+  task container, runs it before each audit and gives its output to the verifier. Each PROBLEM line fails the audit,
+  counts one in the round's rank and goes to the fixer as "File check: ...".
+- verify.md: names, tags, classes and field names must match their source character for character; connects-to /
+  reaches / within-distance requirements are measured in 3D, elevation included (agy CHECK steps 6-7).
+Checked without a model: 185 tests pass; the new flow test fails when the PROBLEM lines are not passed on. The OpenCode
+Go proxy answers and lists deepseek-v4.1-flash. Known gap kept: selfcheck does not list faces that only touch (round 12).

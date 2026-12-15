@@ -43,6 +43,9 @@ FINAL = f"{prompts.HOME}/best/final.tgz"  # what is handed in, kept while the re
 SNAP_MAX_BYTES = 500_000_000
 SNAP_BUILD_FILE_MB = 20  # larger files under build/ are caches, not scripts
 HELPERS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "helpers")
+# the task-blind file check of agy-entry (broken files, blanks, template drift, overlapping solids), one copy for both entries
+SELFCHECK = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "agy-entry",
+                         "selfcheck.py")
 # one auditor asked for both did each worse: it caught a factor applied twice in 2 of 2 reports without the second
 # focus and in 1 of 2 with it (probes, heat-rejection, 2026-12-14)
 FORMULA_FOCUS = {
@@ -370,12 +373,17 @@ class Run:
     # a peak-day quantity defined wrongly, a superseded layout, an undercount from drawings, all audited PASS)
     _, conform = await self.sh(on_list(f"python3 {prompts.BIN}/conform.py {shlex.quote(self.s.workdir)}"
                                        f" {prompts.DELIVERABLES} 2>&1 | tail -c 20000"), 300)
+    _, files = await self.sh(f"python3 {prompts.BIN}/selfcheck.py {shlex.quote(self.s.workdir)} {prompts.BIN}/task.md"
+                             f" {prompts.BIN}/start 2>&1 | tail -c 20000", 600)
+    problems = [x[:500] for x in files.splitlines() if x.startswith("PROBLEM")]
     msgs = [{"role": "system", "content": self.system(prompts.VERIFY)},
             {"role": "user", "content": (
                 f"## Task\n{self.s.instruction}\n\n## Deliverable paths\n{paths[1]}\n\n"
                 f"## HARD requirements the audit must cover\n{hard_list.strip() or '(none listed)'}\n\n"
                 f"## Template check (conform.py, run by the harness; report every real MISMATCH as an issue)\n"
-                f"{conform.strip() or '(no output)'}")}]
+                f"{conform.strip() or '(no output)'}\n\n"
+                f"## File check (selfcheck.py, run by the harness with no knowledge of the task; each PROBLEM is an issue"
+                f" unless the task text allows it, each NOTE needs your judgement)\n{files.strip() or '(no output)'}")}]
     before = await self.sums()  # the verifier is read-only: a file it fixed by hand would not survive a rebuild
     home = f"{prompts.HOME}/"
     # what this audit looks at: the HARD ids it must cover, and which version of each deliverable (by checksum)
@@ -413,10 +421,10 @@ class Run:
         return "FAIL", text
     gone = await self.missing()  # a weak verifier once passed five missing files
     found = ([self.missing_note(gone)] if gone else []) + [f"HARD: {x}" for x in broken] + [
-        f"Audit incomplete: {x}" for x in gaps]
+        f"Audit incomplete: {x}" for x in gaps] + [f"File check: {x}" for x in problems]
     await self.s.log(f"hard checks: {len(broken)} broken or unregistered, {len(gaps)} audit gaps")
     last = verdict.parse(text) if not found and not cut else "FAIL"
-    self.rank = (bool(gone), sum(map(verdict.weight, broken + gaps)), last != "PASS")
+    self.rank = (bool(gone), sum(map(verdict.weight, broken + gaps)) + len(problems), last != "PASS")
     await self.ctx.event("audit", verdict=last, said=verdict.parse(text), broken=broken, gaps=gaps,
                          missing=gone.splitlines(), rank=self.rank, edited=changed,
                          **({"cut_short": reason} if cut else {}))
@@ -431,6 +439,11 @@ class Run:
       if name.endswith(".py") and not name.startswith("_"):
         with open(os.path.join(HELPERS, name), encoding="utf-8") as f, contextlib.suppress(taskbridge.TaskError):
           await s.write_file(f"{prompts.BIN}/{name}", f.read())
+    with open(SELFCHECK, encoding="utf-8") as f, contextlib.suppress(taskbridge.TaskError):
+      await s.write_file(f"{prompts.BIN}/selfcheck.py", f.read())
+    with contextlib.suppress(taskbridge.TaskError):
+      await s.write_file(f"{prompts.BIN}/task.md", s.instruction)
+    await self.sh(f"touch {prompts.BIN}/start")  # selfcheck counts files newer than this as written by the run
     await self.tb.connect_mcp()
     await s.log(f"model {agent.MODEL}, effort {agent.EFFORT}, cap {b.cap}")
     await self.ctx.event("run_start", model=agent.MODEL, effort=agent.EFFORT, cap=b.cap, total=b.total)
