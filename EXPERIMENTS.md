@@ -818,3 +818,25 @@ Also reported: fix against solve. A leap is +0.10.
 Prediction (a guess): at least one task leaves fewer clashes after fix than after check; at most one task gets to zero clashes and
 scores above 0 (touching pairs v9b does not show can keep it at 0); keep rule passes only if that happens.
 Limits: n = 1 per task; in sample.
+
+#### Round 11 result (run 2026-12-15 05:06 to 05:37 UTC; folder ple/runs/hydrogen-round-20261215-050623)
+
+| task | solve | check | fix | pairs listed at check | pairs listed at fix | minutes |
+|---|---|---|---|---|---|---|
+| data-hall-mep-routing | 0.0 | 0.0 | no fix stage (counts 0.0) | 81 | none ("nothing found") | 25.2 |
+| data-hall-mep-routing-offset | 0.0 | 0.0 | no fix stage (counts 0.0) | 16 | none ("nothing found") | 28.9 |
+| mean | 0.0 | 0.0 | 0.0 | | | |
+
+- Fix stage: did not run on either task. selfcheck, run again after the check, printed "nothing found", so by design no fix turn
+  (no work_fix.tar.gz). The model's check summaries say it trimmed segments and moved doors so elements "touch face to face with
+  0.0 mm overlap": exactly the category v9b does not list and the grader counts (round 10 known gap). Both runs exit 0, no error,
+  no foreign tools.
+- Wall time: both at once, 25.2 and 28.9 minutes of model time; round 31 minutes with grading.
+- Quota after: Gemini five-hour 69% (was 83%), weekly 17% (was 19%).
+- Keep rule: FAIL. Fix mean 0.0 is not 0.03 above check mean 0.0. Fix against solve: 0.0 vs 0.0. No leap.
+- Prediction: wrong in its first part (no task left fewer clashes after a fix, because no fix ran); right that no task scored
+  above 0 and that the keep rule passes only if that happens. Same scores as round 10 (all 0.0); new here: selfcheck lists 81
+  and 16 pairs after solve (round 10: 56 and 59) and none after the check (round 10: 6 and 4).
+- Reading: the fix stage cannot help while selfcheck and the grader disagree on touching faces; the selfcheck saying "nothing"
+  is what stops it. Next step needs the user's ruling (not done: no change, no run).
+- Limits: n = 1 per task; in sample; grading by the local grader only; Friday's independent regrade pending.
