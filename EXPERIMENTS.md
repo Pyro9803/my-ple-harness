@@ -885,3 +885,12 @@ no foreign tools on either task.
 - Keep rule (check mean ≥ solve mean + 0.03, no drop): **not met** (0.00 vs 0.00). By the rule, revert steps 6-7.
   Note against a blind revert (inferred): steps 6-7 are the only change seen to clear the connectivity gate on these tasks.
 - Limits: n = 1 run per task, two tasks from one family; scores are a local preview, not the server grade.
+Independent check by Friday (2026-12-15): regrade agrees (solve 0.0 / check 0.0 on both; clashes 145→118 and 30→6; all four
+ERR_CLASH; connectivity passes at solve and check). No leak: no grader or test path touched; r12-run and agy-entry equal 190074a;
+steps 6-7 are generic; one conversation per task, two turns, no fix turn.
+Correction of two inferences above: (1) steps 6-7 did not make connectivity pass; it already passed at solve, and the steps are
+only in CHECK, so the change from round 11 is run-to-run variance of the solve (n=1). (2) No vertical 3D piece crosses another
+element. All 118 and 6 pairs left after the check are face contacts with no overlap (floor slab x wall, notched slab x column,
+CRAH x wall, raised floor x wall); at solve selfcheck listed every real overlap (51/51, 24/24) and the check cleared them all,
+so no service pair is left. selfcheck's "nothing found" is the v9b known gap (it does not list touching faces).
+The keep rule's FAIL is right by its numbers, but this round does not measure steps 6-7.
