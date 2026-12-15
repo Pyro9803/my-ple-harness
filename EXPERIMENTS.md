@@ -746,3 +746,24 @@ Keep rule: check mean at least 0.03 above the same run's solve mean, and no task
 Prediction (a guess): at least one solve leaves clashes; on such a task the check removes all of them and the score rises from 0;
 keep rule passes. If both solves leave no clash, v9 was not exercised and the round is inconclusive for it.
 Limits: n = 1 per task; in sample.
+
+#### Round 10 result (graded 2026-12-15 11:49 GMT+7)
+
+Run folder: `ple/runs/hydrogen-round-20261215-041859`. Hydrogen medium through agy, code acd2d44, both tasks at once, one fresh
+conversation each (solve, then check in the same conversation). Wall time 11:19 to 11:49 GMT+7 (30 min); per task 27.8 and 28.3 min.
+
+| task | solve | check | grader clashes at solve | selfcheck pairs listed after solve | grader clashes at check |
+|---|---|---|---|---|---|
+| data-hall-mep-routing | 0.000 | 0.000 | 56 | 56 | 6 |
+| data-hall-mep-routing-offset | 0.000 | 0.000 | 59 | 59 | 4 |
+| mean | 0.000 | 0.000 | | | |
+
+- v9 was exercised: both solves left clashes and selfcheck put the full list in the check prompt (`findings_check.txt`; `findings_solve.txt`
+  is empty by design, it holds what precedes solve). The selfcheck count equals the grader's `clash_count` on both tasks.
+- Both scores are 0 by the hard-clash gate (`ERR_CLASH`); connectivity passed on both at both stages. The check removed 90% and 93% of
+  the clashes but not all, so the gate still failed. Pair-by-pair agreement with the grader is for Friday to confirm.
+- Quota after: Gemini five-hour 84% remaining (resets 16:33 GMT+7), weekly 20% remaining (resets 2026-12-20 07:12 GMT+7).
+- Keep rule: fails (check mean 0.000, not 0.03 above solve mean 0.000; no task fell). No leap. v9 is not kept on this evidence.
+- Prediction: wrong in its claim. Solves did leave clashes and the check acted on the list, but it did not remove all of them and no
+  score rose from 0. Note: the metric is all-or-nothing at the gate, so this round cannot show partial progress (56 to 6, 59 to 4).
+- Limits: n = 1 per task; in sample (both tasks shaped v8 and v9). Independent regrade by Friday pending.
