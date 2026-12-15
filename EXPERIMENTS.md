@@ -542,6 +542,52 @@ A leap is a gain of 0.10 or more.
 Prediction (a guess): check is not below solve on either task; the check gain stays below 0.10 on both; both scores stay below 0.40.
 Limits: n = 1 per task, two tasks only. Round 5's heat jump rested on a summary row and a thin margin, so one task can swing the mean.
 
+#### Round 6 results (2026-12-15, run 07:53 to 08:29 GMT+7)
+
+Folder: `ple/runs/hydrogen-round-20261215-005305` (agent workspace). Hydrogen medium through agy, one run each, both tasks at once.
+Both runs ended on their own (exit 0, no error, foreign_tools `{}`), well inside 120 minutes; quota did not cut anything (91% to 68% of the
+five-hour Gemini limit). Both stages were graded locally; the reported reward is the paper score.
+
+| task | solve | check | check - solve | minutes (solve / check done) |
+|---|---|---|---|---|
+| data-hall-mep-routing | 0.9231 | 0.9231 | 0.0000 | 21.0 / 22.8 |
+| data-hall-device-takeoff | 0.1913 | 0.1913 | 0.0000 | 33.9 / 34.8 |
+| mean | 0.5572 | 0.5572 | 0.0000 | |
+
+What the check changed (work_solve vs work_check):
+- mep-routing: one line of solution.py, the CHW pipe elevation from z = 2700 to 2740 mm, and the rebuilt model.ifc and reconciliation.json.
+  Grader metrics are identical apart from the CHW sprinkler clearance (792.5 to 752.5 mm): gates pass, 0 clashes, objective 1.0, the same
+  21 rule violations (clear_height 16, tray_stack_headroom 5). The final report states "0 violations" for its own checks, so its self-check did
+  not reproduce the rules the grader counts; that is the whole lost 0.077. The 0.92 is real, not a grader slip: the task is near-solved by solve.
+- device-takeoff: register.csv rewritten from 23 to 31 rows (split multi-value rows, numbers added) after selfcheck flagged formula and
+  word-only rows. The paper score did not move: p = 11/23, h = 6/14 hard checks in both stages, so the 0.6 objective term stays gated off.
+  The check edited format, not the counts and totals that fail the hard checks.
+- Leaks: tool logs touch only the task folders under /app and /filesystem; no grader, test or reference paths.
+
+Keep rule: mean gain 0.000 < 0.03, so the check fails the keep rule; no task fell below solve. Not a leap.
+Predictions: check not below solve on either task: held (equal). Gain below 0.10 on both: held. Both scores below 0.40: wrong,
+mep-routing scored 0.92.
+Reading: on these two tasks the check moved nothing measurable. (An earlier draft said "with rounds 4 and 5, the check gain does not
+repeat"; that was wrong. Rounds 4 and 5 dropped the audit, not the check.)
+All runs where the check directly follows solve (rounds 1, 2, 3, 5, 6; 18 task runs): 6 up, 12 equal, 0 down. Mean gain +0.046,
++0.012 without heat in round 5. It takes about 1 to 2 minutes a task. Decision: keep the check. It failed this round's keep rule
+but has never lowered a score, and it costs little.
+Limits: n = 1 per task, two tasks, neither fully unseen (mep-routing shares grader code with mep-routing-offset; device-takeoff helped build pleh).
+Independent check by Friday (2026-12-15): regrade agrees on all four scores with the real grader, offline, outside agy_round.py.
+Keep rule, predictions and timing agree: the rule was committed at 07:52:39 GMT+7 (d238300), merge c004279 at 07:52:55, run start 07:53:05;
+the code that ran equals c004279. No leaks: every tool path stays in the box, and agy-entry carries no task or grader words.
+Corrections:
+- device-takeoff: the check rewrote register.csv in content, not only in format. 23 rows became 31, clause references were renamed,
+  the document column was cut to one file per row (dropping outside-standard citations the solve version carried), and word values
+  became numbers. Selfcheck triggered it (1 PROBLEM, 2 NOTEs). The other four files are byte-identical. Register rewritten, result unchanged.
+- mep-routing: the final report says z was raised for a 2.21% margin, the same margin-nudge pattern as heat in round 5; here it was
+  score-neutral.
+- "The gain does not repeat" is not supported as a general claim: mep had only 0.077 of headroom, and device-takeoff needed about +0.06
+  from fixing counts, which the check never touched. n = 1, two tasks.
+Report: `Shared/Transfers/67312861-717e-469e-be6f-c33e089c0e77/2026-12-15-hydrogen-round-6.md`.
+Disclosure from Friday: at 08:33 GMT+7 it ran `git fetch -q` in this agent's my-ple-harness clone by mistake. It wrote only .git/FETCH_HEAD
+and the origin tracking refs; no branch, working file or commit changed, and no model was run.
+
 ### Round 7: v7 check (recount step) on round 6's solves (written and committed before the run, 2026-12-15 GMT+7, with the user's permission)
 
 Change: one new step 6 in CHECK (agy-entry/stages.py). It asks for a recount of every count, quantity, length and total from the source
