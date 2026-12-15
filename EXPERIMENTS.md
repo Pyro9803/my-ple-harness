@@ -692,3 +692,25 @@ Keep rule for the v8 check: check mean at least 0.03 above the same run's solve 
 A leap is a gain of 0.10 or more.
 Prediction (a guess): check not below solve on either task; keep rule fails; no leap.
 Limits: n = 1 per task, two tasks; a solve-to-check gain mixes the new step 5 with steps 1 to 4.
+
+#### Round 9 result (written 2026-12-15 11:10 GMT+7)
+
+Folder: `ple/runs/hydrogen-round-20261215-034236`. Model gemini-4-hydrogen-medium, exit 0 on both, no foreign tools.
+
+| task | solve | check | check - solve | minutes (solve done / total) |
+|---|---|---|---|---|
+| frame-extension-method | 0.369 | 0.4392 | +0.070 | 5.7 / 6.5 |
+| data-hall-mep-routing-offset | 0.000 | 0.000 | 0.000 | 19.9 / 21.6 |
+| mean | 0.1845 | 0.2196 | +0.035 | |
+
+Wall time: 10:42:36 to 11:05:57 GMT+7 (23 minutes, both tasks at once).
+Quota after: Gemini five-hour 39%, weekly 27% (before: 51%, 31%).
+mep-routing-offset zero: gate 1 (no hard clash) failed with 65 clashes after solve and the same 65 after check;
+connectivity passed. The v8 step 5 did not remove a single clash on the twin of the task that motivated it.
+
+Keep rule verdict: passes on the letter (check mean +0.035 >= 0.03; no task below its solve).
+But the whole gain is one task (frame-extension-method +0.070); the other stayed at 0 with unchanged output on the gate that matters.
+No leap (largest gain +0.070 < 0.10).
+Prediction verdict: "check not below solve" right; "keep rule fails" wrong (it passed by 0.005); "no leap" right.
+Limits: n = 1 per task, two tasks; +0.035 sits close to the 0.03 bar and comes from one task, so it is within the
+noise seen between earlier runs. Not yet checked by Friday (regrade and leak scan requested).
