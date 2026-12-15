@@ -849,3 +849,17 @@ counted 81; on mep-offset selfcheck missed 2 very shallow overlaps (chilled wate
 So v9b plus the check cleared every clash on both tasks (measured); v10's fix stage was not exercised (no PROBLEM left).
 Prediction "at most one task reaches zero clashes" was wrong: both did. Quota after: five-hour 68% per round.log.
 Friday reports the connectivity cause to the user directly; it needs the user's decision. Not read by Vision.
+
+## Round 12 (2026-12-15, v11: CHECK steps 6 and 7)
+
+Why: round 11 cleared every clash, but both mep tasks score 0 at the connectivity gate. Vision's own diagnosis on the round 11
+models (no grader files): each service is one touching network (gaps 0 mm); rows are covered 86-100%; the entry point in plan
+matches E-101 (x 0, y 9900). Found instead: on mep-offset the tray is tagged `T-1` where the drawing says `CT-1`; on mep-routing
+tray (under floor, -236 mm) and busway (overhead, +3023 mm) have no vertical piece to the shared riser entry; Pset names and classes
+differ between the two runs. Which of these is the cause is not known (inferred, not proven). The user judged the grader is not at fault.
+Change (generic, no task or grader content): CHECK step 6 matches every tag, id, name, class and field name to its source text,
+character for character; step 7 measures every connects-to / reaches / within-distance requirement in 3D, elevation included.
+Run: Hydrogen medium, data-hall-mep-routing and data-hall-mep-routing-offset, stages solve, check, fix. Quota before: Gemini five-hour
+69%, weekly 17%.
+Prediction (written before the run): at least one of the two tasks passes the connectivity gate after the check (score > 0).
+Keep rule: keep v11 if the check mean is above the solve mean by 0.03 or more and no task drops; else revert steps 6-7.
