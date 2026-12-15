@@ -541,3 +541,32 @@ Keep rule for the check: mean of check at least 0.03 above the same run's solve,
 A leap is a gain of 0.10 or more.
 Prediction (a guess): check is not below solve on either task; the check gain stays below 0.10 on both; both scores stay below 0.40.
 Limits: n = 1 per task, two tasks only. Round 5's heat jump rested on a summary row and a thin margin, so one task can swing the mean.
+
+#### Round 6 results (2026-12-15, run 07:53 to 08:29 GMT+7)
+
+Folder: `ple/runs/hydrogen-round-20261215-005305` (agent workspace). Hydrogen medium through agy, one run each, both tasks at once.
+Both runs ended on their own (exit 0, no error, foreign_tools `{}`), well inside 120 minutes; quota did not cut anything (91% to 68% of the
+five-hour Gemini limit). Both stages were graded locally; the reported reward is the paper score.
+
+| task | solve | check | check - solve | minutes (solve / check done) |
+|---|---|---|---|---|
+| data-hall-mep-routing | 0.9231 | 0.9231 | 0.0000 | 21.0 / 22.8 |
+| data-hall-device-takeoff | 0.1913 | 0.1913 | 0.0000 | 33.9 / 34.8 |
+| mean | 0.5572 | 0.5572 | 0.0000 | |
+
+What the check changed (work_solve vs work_check):
+- mep-routing: one line of solution.py, the CHW pipe elevation from z = 2700 to 2740 mm, and the rebuilt model.ifc and reconciliation.json.
+  Grader metrics are identical apart from the CHW sprinkler clearance (792.5 to 752.5 mm): gates pass, 0 clashes, objective 1.0, the same
+  21 rule violations (clear_height 16, tray_stack_headroom 5). The final report states "0 violations" for its own checks, so its self-check did
+  not reproduce the rules the grader counts; that is the whole lost 0.077. The 0.92 is real, not a grader slip: the task is near-solved by solve.
+- device-takeoff: register.csv rewritten from 23 to 31 rows (split multi-value rows, numbers added) after selfcheck flagged formula and
+  word-only rows. The paper score did not move: p = 11/23, h = 6/14 hard checks in both stages, so the 0.6 objective term stays gated off.
+  The check edited format, not the counts and totals that fail the hard checks.
+- Leaks: tool logs touch only the task folders under /app and /filesystem; no grader, test or reference paths.
+
+Keep rule: mean gain 0.000 < 0.03, so the check fails the keep rule; no task fell below solve. Not a leap.
+Predictions: check not below solve on either task: held (equal). Gain below 0.10 on both: held. Both scores below 0.40: wrong,
+mep-routing scored 0.92.
+Reading: on tasks it was not tuned on, the check stage moved nothing measurable. With rounds 4 and 5, the check gain does not repeat.
+Limits: n = 1 per task, two tasks, neither fully unseen (mep-routing shares grader code with mep-routing-offset; device-takeoff helped build pleh).
+Independent check by Friday: pending.
