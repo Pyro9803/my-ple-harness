@@ -1049,3 +1049,27 @@ never stopped early: every audit failed and each run used its full 2 h, at about
   passes the HARD gate. Revert if it lowers any task, or changes neither.
 - **Prediction:** the audit finds at least one limit the deliverable gets wrong on heat; heat rises ≥ 0.03 over pre-audit.
 - **Caveat:** two much-used tasks. A keep must be confirmed on two unused tasks.
+
+## Round 15 results (2026-12-15, pinned bfb3f85, deepseek-v4.1-flash, solo + audit)
+
+| task | score | r13 B | r14 | Δ vs r13 B | HARD | cost | minutes | round |
+|---|---|---|---|---|---|---|---|---|
+| heat-rejection-life-cycle-cost | 0.329 | 0.371 | 0.329 | −0.042 | fail (package_ok=False) | $0.42 | 87 | pleh-20261215-160347 |
+| seismic-diaphragm-shear | 0.291 | 0.259 | 0.259 | +0.032 | fail (hard_feasible_all=False) | $0.41 | 82 | pleh-20261215-160347 |
+| **mean** | **0.310** | **0.315** | **0.294** | **−0.005** | 0 / 2 | $0.84 | | |
+
+- Measured stages (phase_start, minutes from start): heat solve 0 → check 45.0 → audit 51.1 → fix 82.1 → end 86.6;
+  seismic solve 0 → check 52.2 → audit 63.9 → end 81.9 (no fix stage). The audit ran 31 min (93 calls) on heat
+  and 18 min (66 calls) on seismic; unused time was about 33 and 38 min.
+- Measured: both scores are only the 0.4·p term again. Heat p 0.821 (same as r14; plants ANNEX and LAB both h=1 but
+  package_ok=False). Seismic p rose 0.647 → 0.727 (mean_h 0.755, O' 0.718); hard_feasible_all still False.
+- Measured: evidence pushed to origin/evidence by the runner. Live snapshots: heat 005-solve, 050-check, 055-audit,
+  085-fix; seismic 005-solve, 053-check, 065-audit.
+- Rule: **pending** the per-stage grade. The rule compares the live snapshot at the start of the audit
+  (heat 055-audit, seismic 065-audit) with the final submission of the same run; not graded yet.
+- Prediction (audit finds a wrong limit on heat, heat +0.03 over pre-audit): heat final 0.329 equals the r14 and
+  end-of-solve level of earlier rounds, so **likely wrong** (inferred), to be confirmed by the per-stage grade.
+- Inferred: the audit used far more of the time than the improve stage (31 / 18 min vs 5–6), so the early-stop problem
+  is gone. The seismic gain over r13 B / r14 is the first move on that task in several rounds, but it can come from solve
+  noise until the pre-audit snapshot is graded.
+- Limits: n = 1, two tasks used many times for development, local preview grade. Independent regrade by Friday pending.
