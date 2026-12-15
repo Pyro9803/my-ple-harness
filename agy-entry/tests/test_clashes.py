@@ -30,7 +30,7 @@ def model(*xs):
 
 def test_overlapping_elements_are_listed_once():
   hits = selfcheck.clashes(model(0, 0.5))
-  assert [(a, b) for a, b, _ in hits] in ([("IfcWall W0", "IfcWall W1")], [("IfcWall W1", "IfcWall W0")])
+  assert [(a, b) for a, b, *_ in hits] in ([("IfcWall W0", "IfcWall W1")], [("IfcWall W1", "IfcWall W0")])
 
 
 def test_boxes_overlapping_in_a_shared_face_plane_are_found():
@@ -39,6 +39,14 @@ def test_boxes_overlapping_in_a_shared_face_plane_are_found():
 
 def test_touching_elements_are_no_clash():
   assert selfcheck.clashes(model(0, 1)) == []
+
+
+def test_crossing_elements_with_no_corner_inside_the_other_are_found():
+  f = ifcopenshell.file.from_string(model(0, 0).decode())
+  wall = f.by_type("IfcWall")[1]
+  m = np.array([[0, -1, 0, 0.6], [1, 0, 0, -0.4], [0, 0, 1, 0], [0, 0, 0, 1]], float)  # turned 90 degrees, through the first
+  ifcopenshell.api.run("geometry.edit_object_placement", f, product=wall, matrix=m)
+  assert len(selfcheck.clashes(f.to_string().encode())) == 1
 
 
 def test_elements_apart_are_no_clash():

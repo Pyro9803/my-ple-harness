@@ -782,3 +782,20 @@ the call first appears in this project's transcript as a method name listed by d
 (04:16 UTC), then in Vision's own code; the box test came after a unit test showed the miss (04:17). No earlier read of grader clash
 code was found (inferred from the one transcript file; other sessions' memory not checked). The round 8 count 21 used for validation
 came from Friday's grader run, so the validation itself used grader output. Pending the user's ruling.
+
+### v9b: clash finder rewritten independently (2026-12-15, user's ruling on Friday's flag; no model run)
+
+Ruling: the user chose "rewrite independently" over keeping v9 or dropping it.
+New method (selfcheck.clashes): no library clash call. Points are spread over every triangle of each physical element's mesh (about
+3 cm apart), moved 2 mm inward along the face normal, and tested for lying inside each other element whose extents overlap (ray parity,
+numpy). A pair is listed with its point count and the points' centre. Element set: products with a representation, minus spatial,
+feature, virtual, annotation, grid and port elements. The list is no longer cut at 40 (the line may hold 9000 characters), and the
+wrong "depth in m" label is gone. Tests (agy-entry 18 passed): overlap, overlap in a shared face plane, a crossing with no corner
+inside the other, touching, apart.
+Counts on saved models (v9b / v9): mep-routing r6 0/0, r8 21/21, mep-offset r5 34/38, r9 64/65, r10 mep-routing solve 50/56,
+check 5/6, r10 mep-offset solve 55/59, check 0/4. Runs take 0.3 to 3.9 s in the task image.
+Known gap (measured on the r10 mep-offset check model): the 4 pairs v9 listed are branch trays whose end face lies on the main tray's
+side face (shared face, no overlap). v9b counts touching as no clash, by design: end-to-end segment joints touch the same way, and
+listing them would push the model to break runs apart. v9 (and, by Friday's pair comparison, the grader) counts those contacts. So
+v9b will not show the model such a pair, and a submission can stay at 0 for it. This was found by comparing with Vision's own v9
+output; no grader code was read.
