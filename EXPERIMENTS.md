@@ -573,4 +573,15 @@ All runs where the check directly follows solve (rounds 1, 2, 3, 5, 6; 18 task r
 +0.012 without heat in round 5. It takes about 1 to 2 minutes a task. Decision: keep the check. It failed this round's keep rule
 but has never lowered a score, and it costs little.
 Limits: n = 1 per task, two tasks, neither fully unseen (mep-routing shares grader code with mep-routing-offset; device-takeoff helped build pleh).
-Independent check by Friday: pending.
+Independent check by Friday (2026-12-15): regrade agrees on all four scores with the real grader, offline, outside agy_round.py.
+Keep rule, predictions and timing agree: the rule was committed at 07:52:39 GMT+7 (d238300), merge c004279 at 07:52:55, run start 07:53:05;
+the code that ran equals c004279. No leaks: every tool path stays in the box, and agy-entry carries no task or grader words.
+Corrections:
+- device-takeoff: the check rewrote register.csv in content, not only in format. 23 rows became 31, clause references were renamed,
+  the document column was cut to one file per row (dropping outside-standard citations the solve version carried), and word values
+  became numbers. Selfcheck triggered it (1 PROBLEM, 2 NOTEs). The other four files are byte-identical. Register rewritten, result unchanged.
+- mep-routing: the final report says z was raised for a 2.21% margin, the same margin-nudge pattern as heat in round 5; here it was
+  score-neutral.
+- "The gain does not repeat" is not supported as a general claim: mep had only 0.077 of headroom, and device-takeoff needed about +0.06
+  from fixing counts, which the check never touched. n = 1, two tasks.
+Report: `Shared/Transfers/67312861-717e-469e-be6f-c33e089c0e77/2026-12-15-hydrogen-round-6.md`.
