@@ -967,3 +967,24 @@ never stopped early: every audit failed and each run used its full 2 h, at about
 - Decision rule, fixed now: B mean ≥ A mean → the phases are the bottleneck; B becomes the base for DeepSeek work.
   B mean < A mean − 0.05 → the phases add value; keep A. In between: no conclusion at n = 1.
 - Limits: n = 1 per task and arm; a local preview grade; two tasks only.
+
+## Round 13 results (2026-12-15, pinned 7a3ce83, deepseek-v4.1-flash)
+
+| arm | task | score | cost | minutes | round |
+|---|---|---|---|---|---|
+| B solo | heat-rejection-life-cycle-cost | 0.371 | $0.37 | 57 | pleh-20261215-100100 |
+| B solo | seismic-diaphragm-shear | 0.259 | $0.31 | 50 | pleh-20261215-100100 |
+| B solo | **mean** | **0.315** | $0.68 | 107 | |
+| A pleh | heat-rejection-life-cycle-cost | 0.357 | $0.82 | 114 | pleh-20261215-105954 |
+| A pleh | seismic-diaphragm-shear | 0.269 | $0.79 | 113 | pleh-20261215-105954 |
+| A pleh | **mean** | **0.313** | $1.61 | 227 | |
+
+- Measured: both arms scored on both tasks; no run hit the $2 or 2 h cap. B mean 0.315, A mean 0.313 (B − A = +0.002).
+  B used 42% of A's cost and 47% of its time. Per task the arms split: B ahead on heat (+0.014), A ahead on seismic (+0.010).
+- Measured: the runner's evidence step failed (pinned-commit bug fixed in PR #53); rerun with current evidence.py,
+  both rounds pushed to origin/evidence.
+- Rule: B mean ≥ A mean → **met**. By the rule the phases are the bottleneck and B (solo) becomes the base for DeepSeek work.
+- Prediction (B mean ≥ A mean − 0.03): **right**.
+- Inferred: the gap (0.002) is far inside run-to-run noise at n = 1, so the honest read is "phases add nothing measurable at
+  2.4x the cost", not "solo is better". The cost and time saving is the real argument for B.
+- Limits: n = 1 per task and arm; two tasks; local preview grade, not the server grade. Independent regrade by Friday pending.
