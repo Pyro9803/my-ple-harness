@@ -595,3 +595,17 @@ solve's own detector (same templates, 0.70 threshold, 18 px merge) stands as an 
 Fix: `agy_solo.py --after-solve` now refuses a run whose solve conversation has more than one turn, or that another run already
 resumed (`reused()`, tests/test_agy_solo.py). On the real folders it refuses round 6 and, now, round 4.
 A valid test of step 6 needs new solves: solve alone (`--stages solve`), then one v7 check on each.
+
+### Round 8: v7 flow (solve, then check with step 6) on two unseen tasks (written and committed before the run, 2026-12-15 GMT+7, with the user's permission)
+
+Why: round 7 could not measure step 6 (see its correction). This round measures it the only valid way: a full run, check right after solve
+in the same conversation, so files and conversation come from the same point.
+Tasks: drawn at random, before any look at them, from the 17 dev tasks no round has run or used to shape a version:
+`random.Random(20261215).sample(sorted(left), 2)` gave lv-cable-sizing and eor-review-corrections. Neither shaped step 6, so this is out of sample.
+Plan: Hydrogen medium through agy, both at once, 120 minutes at most each, one run each. Code: this commit (agy-entry v7 plus the
+`--after-solve` guard, which this round does not use).
+Keep rule for the v7 check: check mean at least 0.03 above the same run's solve mean, and no task more than 0.02 below its solve.
+Reference (not a control): the v5 check after solve over 18 runs gained +0.046 on average, +0.012 without round 5's heat.
+A leap is a gain of 0.10 or more.
+Prediction (a guess): check not below solve on either task; gain below 0.10 on both; keep rule fails.
+Limits: n = 1 per task, two tasks; a solve-to-check gain mixes step 6 with steps 1 to 5, so a pass shows the v7 check helps, not step 6 alone.
