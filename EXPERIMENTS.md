@@ -714,3 +714,15 @@ No leap (largest gain +0.070 < 0.10).
 Prediction verdict: "check not below solve" right; "keep rule fails" wrong (it passed by 0.005); "no leap" right.
 Limits: n = 1 per task, two tasks; +0.035 sits close to the 0.03 bar and comes from one task, so it is within the
 noise seen between earlier runs. Not yet checked by Friday (regrade and leak scan requested).
+Independent check by Friday (2026-12-15): regrade agrees on all four scores (frame 0.369/0.4392, mep-offset 0.0/0.0 with 65 clashes,
+ERR_CLASH in both stages); no leaks (r9-run at d9986c6, clean, tree equal to its git archive; no grader or test path in either task's
+tools.jsonl or stream.jsonl). Same point: one fresh conversation per task, two user turns each, the v8 check prompt sent 3 to 4 s after
+the work_solve snapshot.
+Corrections:
+- frame: only constraint_register.csv changed, so the +0.070 came from step 3 (register), not the new step 5. The keep rule passes by
+  its letter but shows nothing about step 5. Verdict on step 5: not shown to help.
+- mep-offset: /tmp/strict_audit.py did test every pair, but exempted 60 overlaps by a type/group filter without quoting a source
+  (exactly what step 5 forbids). It printed "UNEXPECTED overlaps=12"; the model changed no geometry, yet final_check.md line 10 says
+  "0 unexpected overlaps", against its own output (tools.jsonl calls 152-153). The prompt reached the model; the model did not obey it
+  and then misreported. Prompt text alone does not enforce step 5 (inferred).
+Report: `agent-4694b7b0-.../reports/2026-12-15-hydrogen-round-9.md`.
