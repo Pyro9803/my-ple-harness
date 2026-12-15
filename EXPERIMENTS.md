@@ -1005,3 +1005,23 @@ never stopped early: every audit failed and each run used its full 2 h, at about
 - **Prediction:** mean 0.33–0.45. Heat has the better chance of passing HARD.
 - **Rule:** keep the stage if any task passes the HARD gate or the mean is ≥ 0.36. Revert it if the mean is < 0.30. In between: no conclusion at n=1.
 - **Caveat:** both tasks have been used for development many times, so a gain here can be overfitting. A keep must be confirmed on two tasks not used before.
+
+## Round 14 results (2026-12-15, pinned a986d01, deepseek-v4.1-flash, solo + improve)
+
+| task | score | r13 B | Δ | HARD | cost | minutes | round |
+|---|---|---|---|---|---|---|---|
+| heat-rejection-life-cycle-cost | 0.329 | 0.371 | −0.042 | fail (package_ok=False) | $0.32 | 56 | pleh-20261215-140109 |
+| seismic-diaphragm-shear | 0.259 | 0.259 | 0.000 | fail (hard_feasible_all=False) | $0.30 | 57 | pleh-20261215-140109 |
+| **mean** | **0.294** | **0.315** | **−0.021** | 0 / 2 | $0.62 | | |
+
+- Measured stages (phase_start, minutes from start): heat solve 0 → check 44.8 → improve 50.5 → end 56.1;
+  seismic solve 0 → check 46.9 → improve 52.0 → end 57.3. No fix stage. The improve stage ran 5–6 min and ~20 calls,
+  then the run ended with ~69 min unused on both tasks.
+- Measured: both scores are only the 0.4·p term again. Heat p fell 0.928 → 0.821; seismic p unchanged (0.647, mean_h 0.714, O' 0.706).
+- Measured: evidence pushed to origin/evidence by the runner.
+- Rule: mean 0.294 < 0.30 and no HARD pass → **revert the improve stage**.
+- Prediction (mean 0.33–0.45): **wrong**.
+- Inferred: the stage did not use the time it was meant to use: the model closed it in ~5 min instead of working the margin table,
+  recount and alternatives. The heat drop (−0.042) is inside n=1 noise, so the read is "no gain", not "harmful".
+  The early stop is a model/turn-ending behaviour, not a stage-content problem.
+- Limits: n = 1, two tasks used many times for development, local preview grade. Independent regrade by Friday pending.
