@@ -1025,3 +1025,11 @@ never stopped early: every audit failed and each run used its full 2 h, at about
   recount and alternatives. The heat drop (−0.042) is inside n=1 noise, so the read is "no gain", not "harmful".
   The early stop is a model/turn-ending behaviour, not a stage-content problem.
 - Limits: n = 1, two tasks used many times for development, local preview grade. Independent regrade by Friday pending.
+
+### Round 14: Friday's independent check (2026-12-15)
+- Both scores reproduce offline (heat 0.328571, seismic 0.258824). No leaks. Code-as-run equals a986d01; the plan was committed before the start.
+- Graded per stage from the live snapshots: heat was 0.329 at the end of solve and did not move in improve. Seismic was 0.259 at every snapshot; improve edited only the register and design basis, never the design.
+- The heat drop against round 13 B happened in solve (0.350 there, lifted to 0.371 by its check). Here the check added nothing.
+- Cause of the heat p drop: one more hard limit per plant fails on an independent recompute while the deliverable's own calculation passes it. A margin table built on the model's own method cannot catch that (same lesson as rounds 7–8).
+- Corrections to the results above: the model did run the margin table, recount and alternatives, only briefly. The early end is the flow, not the model: selfcheck found 0 PROBLEM before fix, so no fix stage ran and solo() ended. Unused time was about 64 and 63 min.
+- Verdict: revert by the rule (0.294 < 0.30). The stage changed neither score, so it is neither shown harmful nor useful. The 2 RULES lines act from solve on and cannot be told apart from noise at n=1.
