@@ -1137,3 +1137,26 @@ Runner rows (copied from r15-run/EXPERIMENTS.md):
 - Prediction (audit raises one task ≥ 0.01 and lowers none): not checkable until the per-stage grade.
 - Inferred: both runs ended with about 50 min unused, as in round 15 (the flow ends, not the cap).
 - Limits: n = 1, local preview grade, one grader failure. Independent check by Friday pending.
+
+### Friday's round 16 check (2026-12-16)
+- Regrade (real grader, --network none, copies): frame-extension-method paper score 0.4325 (grader reward 0.2906),
+  mv-conveyance-study 0.3166 (matches 0.316643, manifest blob 53044334). Both fail the hard gate.
+- Pre-audit snapshots are valid: frame 060-audit newest file 01:13:45 < audit start 01:14:41 UTC; mv 050-audit
+  01:01:40 < 01:01:59 UTC.
+- Audit effect: frame 0.4325 -> 0.4325 (final zip byte-identical to 060-audit; no PROBLEM, no fix);
+  mv 0.3166 -> 0.3166 (audit and fix re-zipped; only the register row count changed). Rule: neither moves -> REVERT.
+  Prediction (>= +0.01 on one task): wrong. Rounds 15+16: audit +0.014 / 0 / 0 / 0 over 4 tasks, n = 1 each.
+- Frame grader failure cause: ple/runs carries a default ACL (other::---, group::---), inherited by the bind-mounted
+  /logs/verifier. Frame's test.sh runs `paper_score.py score` as user `grader` (runuser), which cannot read the
+  root-written grade.json; build_trial swallows the OSError and reports "grade.json holds no numeric reward".
+  mv (and r15's tasks) run paper_score as root, so they are unaffected. Reproduced with the same default ACL:
+  identical message and an 85065-byte grade.json. Any task whose test.sh uses runuser will fail the same way there.
+- No leak: egress only to the model server; no grader paths in logs; agent's verify.py is its own.
+- Code-as-run = git archive bfb3f85 except submission.yaml env; plan 64d2287 committed 00:14:41 UTC, before the
+  run (00:15:32). Costs $0.278 / $0.491 (audit $0.067 / $0.112).
+- Verdict (Vision, applying the pre-registered rule): **REVERT** the audit stage. Code returns to e1a9734
+  (solo = solve -> check -> fix). Rounds 15+16 give +0.014 / 0 / 0 / 0, below solve noise.
+- Corrected round 16 table: frame-extension-method 0.4325 (offline regrade; the run's 0.000 was a local grader
+  permission failure, not the agent), mv-conveyance-study 0.3166, mean 0.374. HARD 0/2.
+- Open (infra, not the agent): runs graded under ple/runs inherit a default ACL that hides grade.json from a
+  test.sh that drops to user `grader`. Local dev scores for such tasks read 0 until the run folder's ACL is fixed.

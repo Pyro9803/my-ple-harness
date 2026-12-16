@@ -55,14 +55,13 @@ def run(tmp_path, monkeypatch, left, fail_first=False, found="FOUND"):
 
 
 CHECK = serve.stages.CHECK.format(findings="FOUND")
-AUDIT = serve.stages.AUDIT.format(findings="FOUND")
 
 
-def test_the_check_continues_the_solve_and_the_audit_starts_a_new_conversation(tmp_path, monkeypatch):
+def test_the_check_continues_the_solve(tmp_path, monkeypatch):
   answer, calls = run(tmp_path, monkeypatch, 7200)
-  assert [c["prompt"] for c in calls] == ["the task", CHECK, AUDIT]
-  assert [c["resumed"] for c in calls] == [False, True, False]
-  assert answer == "answer 3"
+  assert [c["prompt"] for c in calls] == ["the task", CHECK]
+  assert [c["resumed"] for c in calls] == [False, True]
+  assert answer == "answer 2"
   assert calls[0]["model"] == "gemini-4-neon-byom"
 
 
@@ -73,18 +72,12 @@ def test_no_further_stage_when_time_is_short(tmp_path, monkeypatch):
 
 def test_an_interrupted_run_is_resumed_before_the_next_stage(tmp_path, monkeypatch):
   _, calls = run(tmp_path, monkeypatch, 7200, fail_first=True)
-  assert [c["prompt"] for c in calls] == ["the task", serve.RESUME, CHECK, AUDIT]
+  assert [c["prompt"] for c in calls] == ["the task", serve.RESUME, CHECK]
 
 
-def test_without_time_for_an_audit_the_check_is_the_last_stage(tmp_path, monkeypatch):
-  answer, calls = run(tmp_path, monkeypatch, 2000)
-  assert [c["prompt"] for c in calls] == ["the task", CHECK] and answer == "answer 2"
-
-
-def test_a_problem_left_after_the_audit_gets_one_fix_stage_in_the_audit_conversation(tmp_path, monkeypatch):
+def test_a_problem_left_after_the_check_gets_one_fix_stage(tmp_path, monkeypatch):
   answer, calls = run(tmp_path, monkeypatch, 7200, found="PROBLEM x")
   assert [c["prompt"] for c in calls] == ["the task", serve.stages.CHECK.format(findings="PROBLEM x"),
-                                          serve.stages.AUDIT.format(findings="PROBLEM x"),
                                           serve.stages.FIX.format(findings="PROBLEM x")]
-  assert [c["resumed"] for c in calls] == [False, True, False, True]
-  assert answer == "answer 4"
+  assert [c["resumed"] for c in calls] == [False, True, True]
+  assert answer == "answer 3"
