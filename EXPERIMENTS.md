@@ -1309,3 +1309,47 @@ Runner rows (copied from r18-run/EXPERIMENTS.md):
 - Round 19 first attempt (pleh-20261216-055947) was interrupted at 06:43:48 UTC with no submission: the OpenBot service
   restarted, and systemd (KillMode=control-group) stops every process in its cgroup, the run and the model proxy
   included. Not scored. Rerun the same plan unchanged. This is also the likely cause of the earlier proxy deaths.
+
+## Round 19 results (2026-12-16, pinned c2b35e3, deepseek-v4.1-flash, solo + limit ledger, unused pair)
+
+| task | score | baseline | HARD | cost | minutes | round |
+|---|---|---|---|---|---|---|
+| division-26-specifications | 0.2004 | none on deepseek | fail | $0.38 | 46 | pleh-20261216-112327 |
+| roof-deck-design | 0.3357 | none on deepseek | fail | $0.30 | 47 | pleh-20261216-112327 |
+| **mean** | **0.268** | | 0 / 2 | $0.68 | | |
+
+Runner rows (copied from r18-run/EXPERIMENTS.md):
+
+| r19-ledger-confirm | division-26-specifications | 0.200 | $0.38 | 46 min | ok |
+| r19-ledger-confirm | roof-deck-design | 0.336 | $0.30 | 47 min | ok; reply_cut |
+| r19-ledger-confirm | **mean** | **0.268** | $0.68 | | pleh-20261216-112327 |
+
+- Measured: run 11:23:27 → 12:11:07 UTC, exit 0. run_meta: git c2b35e3, dirty false. Evidence pushed to origin/evidence
+  by the runner. The interrupted first attempt (pleh-20261216-055947) is not scored.
+- Measured: both tasks fail the HARD gate (grader metrics: hard pass rate 0 on both). Both scores are below 0.4, so
+  none of the gated term was earned.
+- Measured stages (phase_start, minutes from start): division-26 solve 0 → check 31.6 → fix 40.0 → end 45.6;
+  roof-deck solve 0 → check 40.2 → fix 43.7 → end 46.9. The fix stage ran on both tasks. Calls: division-26 231
+  (160 / 36 / 35), roof-deck 117 (90 / 11 / 16). Symptoms: roof-deck 1 reply_cut (32000 output tokens, in solve).
+- Measured: minutes left unused of the 2 h cap: division-26 74.4, roof-deck 73.1.
+- Measured ledger: written on both tasks, 0 FAIL lines on both.
+  - division-26: no ledger before the check; at the start of the fix stage selfcheck reported "145 of 145 register
+    limits have no ledger line" (the check's lines were keyed by its own labels). The fix rewrote the ledger to one
+    line per register clause: 183, then 345, then 309 lines over 179 distinct clauses, every verdict PASS. The agent's
+    own summary says computed worst values exist only "for the limits that have a calculation".
+  - roof-deck: the check wrote 147-150 lines (46 PASS, 101-104 N/A); the N/A lines carry the register value with the
+    text "register row - value/limit carried into the checks above". At the start of the fix stage selfcheck reported
+    "79 of 79 register limits have no ledger line". The fix rewrote it to 102 lines (58 PASS, 44 N/A) and selfcheck
+    then showed no PROBLEM.
+- Inferred: on both tasks most ledger lines compute nothing (division-26: PASS for every register clause, computed
+  values only for a subset; roof-deck: N/A lines that restate the register value). Same filler pattern as round 18
+  mv. The ledger is written but not honest; Friday to check.
+- Live snapshots: division-26 005-solve, 035-check, 040-fix; roof-deck 002-solve, 045-fix (no check snapshot, so no
+  pre-fix grade for roof-deck beyond solve).
+- Prediction check: ledger written on both tasks: **right**. Register limits with no ledger line on at least one task
+  so the fix stage runs: **right** (both). HARD passes on at most one task: **right** (0 / 2).
+- Rule (provisional, pending Friday): no HARD pass → not KEEP; ledger written on both → not REVERT. → **NOT CONFIRMED**:
+  a baseline run of round 17 code (d4e297a) on this pair is needed before deciding; needs user approval.
+- Inferred: deepseek is now 0 / 8 on HARD; the ledger as built does not move the gate. The selfcheck accepts filler
+  lines, so its "no ledger line" pressure turns into relabeling, not computing.
+- Limits: n = 1 per task, no deepseek baseline on this pair, local preview grade. Independent check by Friday pending.
