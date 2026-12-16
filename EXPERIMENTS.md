@@ -1092,3 +1092,14 @@ never stopped early: every audit failed and each run used its full 2 h, at about
   The 33 / 38 min left are the flow ending (no PROBLEM before fix on seismic; one register PROBLEM on heat), not an
   early stop.
 - Advice: keep provisionally; confirm on two unused tasks before counting it as a gain.
+
+## Round 16 plan: audit on two unused tasks (2026-12-16, written before the run)
+- **Why:** round 15 kept the audit stage by the letter of its rule (heat +0.014, seismic 0) but the gain is below
+  solve noise and both tasks were used many times. This is the confirmation round the round 15 caveat asked for.
+- **Tasks:** frame-extension-method + mv-conveyance-study: the first two of the four clean tasks of agy-round 2, in that
+  round's fixed hash order. Neither shaped solo or the audit stage. Chosen by that order, not by score.
+- **Code:** pinned bfb3f85 (same as round 15), PLEH_MODE=solo, deepseek-v4.1-flash, $2 and 2 h per task.
+- **Measure:** grade the live snapshot at the start of the audit stage (end of check) and the final submission, per task.
+- **Rule:** confirm the audit if it raises at least one task over its own pre-audit snapshot and lowers none.
+  Revert it if it lowers either task. If neither moves, or the audit stage does not run, no confirmation: revert.
+- **Prediction:** audit raises one of the two by ≥ 0.01 and lowers none.
