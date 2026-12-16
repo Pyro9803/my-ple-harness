@@ -1217,3 +1217,15 @@ Runner rows (copied from r17-run/EXPERIMENTS.md):
   mv's verify.py is the agent's own under /tmp/harness/build.
 - Code-as-run = git archive d4e297a except 3 submission.yaml env lines; efa3c8d..d4e297a and e1a9734..efa3c8d touch only
   EXPERIMENTS.md. Plan d4e297a committed 02:02:15 UTC, before the run (02:02:30); run_meta dirty false.
+
+## Round 18 plan: limit ledger (2026-12-16, written before the run)
+- Change: PR "solo: a limit ledger the check writes and selfcheck reads" (branch limits-ledger, 7011662). Diagnosis came
+  from round 17 frame's grade (diagnosis only; no task or grader text in the harness).
+- Tasks: frame-extension-method + mv-conveyance-study, the pair with two runs each on the same flow without the ledger
+  (frame 0.4325 / 0.4233, mv 0.3166 / 0.3525). frame informed the diagnosis, so a gain there is weaker evidence; the
+  unused pair (division-26-specifications, roof-deck-design) is kept for confirmation.
+- Rule: KEEP if at least one task passes the HARD gate and no task falls below its lower baseline minus 0.05, or if
+  both tasks beat their higher baseline by at least 0.05. REVERT if any task falls below its lower baseline minus 0.05,
+  or the ledger is never written. Otherwise INCONCLUSIVE: confirm on the unused pair before keeping.
+- Prediction: the ledger is written on both tasks; frame's ledger flags at least one FAIL that the fix stage changes;
+  at least one task passes HARD.

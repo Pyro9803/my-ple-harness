@@ -92,3 +92,21 @@ def test_a_document_the_register_does_not_rely_on_is_left_alone(tmp_path):
 def test_a_cell_with_several_values_is_told_apart_from_one_value():
   assert selfcheck.bundled("<= 7 colours, <= 9 sizes") and selfcheck.bundled("red clay: 7 days; white clay: 9 days")
   assert not any(map(selfcheck.bundled, ("7,700 ml", "77.77 mm", "y = 1,234.5 ml", "inner and outer sides", "y = 7 a / b, 9 max; applied 7.7 mm")))
+
+
+def test_a_run_without_a_limit_ledger_is_told_to_write_one(tmp_path):
+  assert "PROBLEM no limit ledger" in check(tmp_path, {"result.json": '{"a": 1}'})
+
+
+def test_a_registered_limit_with_no_ledger_line_or_a_failed_line_is_a_problem(tmp_path):
+  (tmp_path / "limits.csv").write_text("clause,limit,worst_value,verdict\nA 4.1,<= 9.5 in,17 in,FAIL\nA 4.2,>= 18 in,18 in,PASS\n")
+  register = "document,clause,value\nA,A 4.1,9.5 in\nA,A 4.2,18 in\nA,A 4.3,4 x load\nA,A 4.4,planked\n"
+  out = check(tmp_path, {"register.csv": register})
+  assert "1 of 2 limits are not met or not checked" in out and "A 4.1: FAIL" in out
+  assert "1 of 3 register limits have no ledger line" in out and "A 4.3" in out and "A 4.4" not in out.split("ledger line")[-1]
+
+
+def test_a_ledger_where_every_limit_passes_is_no_problem(tmp_path):
+  (tmp_path / "limits.csv").write_text("clause,verdict\nA 4.1,PASS\nA 4.2,n/a: no crane\n")
+  out = check(tmp_path, {"register.csv": "document,clause,value\nA,A 4.1,9.5 in\nA,A 4.2,18 in\n"})
+  assert "limits.csv" not in out

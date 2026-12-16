@@ -2,6 +2,7 @@
 
 Usage: python3 selfcheck.py <task folder> <instruction file> <start marker file>
 Every file newer than the marker, outside system folders, counts as written by the run; archives are opened too.
+The run's limit ledger (LEDGER, next to the marker) must give a verdict for every limit its register states.
 Prints one line per finding. PROBLEM: the file is broken, missing, stale or unlike the template the task supplied.
 NOTE: needs a judgement.
 """
@@ -397,6 +398,50 @@ def register_issues(have, root):
   return lines
 
 
+LEDGER = "limits.csv"
+MET = re.compile(r"^\s*(?:pass\w*|ok|met|compliant|complies|n/?a|not applicable)\b", re.I)
+
+
+def key(clause):
+  return re.sub(r"\s+", "", clause).lower()
+
+
+def ledger_issues(path, have):
+  """What the run's limit ledger leaves open: no ledger, register limits without a line, lines not met."""
+  registered = {}
+  for ext, data in [(ext, data) for (ext, _), (_, data) in have.items()]:
+    try:
+      for _, clause, value in (r for t in tables(ext, data) for r in register_rows(t)):
+        if re.search(r"\d", value) and clause.strip():
+          registered.setdefault(key(clause), clause.strip())
+    except Exception:  # compare() reports an unreadable file
+      continue
+  if not os.path.exists(path):
+    return [f"PROBLEM no limit ledger at {path}: write it with a script that reads the deliverables as written and gives"
+            " one line per mandatory limit (clause, requirement, limit, elements checked, worst delivered value, margin,"
+            " verdict PASS, FAIL or N/A)"]
+  with open(path, encoding="utf-8", errors="replace", newline="") as f:
+    rows = [r for r in csv.reader(f) if any(c.strip() for c in r)]
+  head = [c.lower() for c in rows[0]] if rows else []
+  find = lambda *words: next((j for j, c in enumerate(head) if any(w in c for w in words)), None)  # noqa: E731
+  clause, verdict = find("clause", "section"), find("verdict", "status", "result")
+  if clause is None or verdict is None:
+    return [f"PROBLEM {path}: the header needs a clause column and a verdict column"]
+  lines, seen, open_lines = [], set(), []
+  for r in rows[1:]:
+    c, v = (r[clause] if clause < len(r) else ""), (r[verdict] if verdict < len(r) else "")
+    seen.add(key(c))
+    if not MET.match(v):
+      open_lines.append(f"{c.strip()}: {v.strip() or 'no verdict'}"[:100])
+  if open_lines:
+    lines.append(f"PROBLEM {path}: {len(open_lines)} of {len(rows) - 1} limits are not met or not checked; change the"
+                 " design until each passes, then rerun the ledger script: " + " | ".join(open_lines[:40]))
+  if unchecked := [v for k, v in registered.items() if k not in seen]:
+    lines.append(f"PROBLEM {path}: {len(unchecked)} of {len(registered)} register limits have no ledger line; a limit you"
+                 " registered binds the design, so compute the delivered value for each: " + " | ".join(u[:60] for u in unchecked[:40]))
+  return lines
+
+
 UNDONE = re.compile(r"\b(?:TBD|TODO|FIXME|XXX+|lorem ipsum|to be (?:determined|completed|confirmed later)|fill (?:me )?in)\b|<(?:your|insert)[^>]*>", re.I)
 ERRORS = ("#REF!", "#DIV/0!", "#VALUE!", "#NAME?", "#N/A", "#NUM!", "#NULL!")
 VERDICT = re.compile(r"(?:^|_)(?:pass|passes|passed|ok|compliant|complies|satisfied|feasible|converged|status|result|check)(?:$|_)", re.I)
@@ -604,6 +649,8 @@ def main(argv):
   if names := missing(instruction, have, root):
     lines.append(f"NOTE the task names these files and none exists: {some(names)}")
   lines += register_issues(have, root)
+  if have:
+    lines += ledger_issues(os.path.join(os.path.dirname(os.path.abspath(marker)), LEDGER), have)
   for tpl in templates(root):
     ext, key = os.path.splitext(tpl)[1].lower(), norm(tpl)
     if (ext, key) not in have:
