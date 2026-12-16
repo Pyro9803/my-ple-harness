@@ -1381,3 +1381,7 @@ Runner rows (copied from r18-run/EXPERIMENTS.md):
   (~$0.6-0.8, ~50 min, user approval) is what the rule needs to decide; without it the evidence leans to revert.
 - Limits: n = 1 per task, no deepseek baseline on this pair; the final limits.csv is not kept, and long tool
   arguments are truncated in the logs, so the exact count of computed lines on division-26 is not measurable.
+
+### Round 19 decision
+
+Reverted the limit ledger (7011662). The user chose to revert without the d4e297a baseline on division-26 + roof-deck. Reasons: the fix stage changed the score by 0.000 on both tasks, and the ledger was filler that matched selfcheck's pattern (0 FAIL while HARD failed). This decision does not follow the pre-registered rule, which asked for the baseline first. Harness code is now identical to d4e297a.
