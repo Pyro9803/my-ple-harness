@@ -1306,3 +1306,6 @@ Runner rows (copied from r18-run/EXPERIMENTS.md):
   before deciding, and that needs user approval. REVERT if the ledger is never written on either task.
 - Prediction: the ledger is written on both tasks; at least one task has register limits with no ledger line before
   filler, so the fix stage runs on at least one task; HARD passes on at most one task.
+- Round 19 first attempt (pleh-20261216-055947) was interrupted at 06:43:48 UTC with no submission: the OpenBot service
+  restarted, and systemd (KillMode=control-group) stops every process in its cgroup, the run and the model proxy
+  included. Not scored. Rerun the same plan unchanged. This is also the likely cause of the earlier proxy deaths.
