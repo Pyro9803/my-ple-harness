@@ -1296,3 +1296,13 @@ Runner rows (copied from r18-run/EXPERIMENTS.md):
 - Code-as-run = git archive c2b35e3 except 3 submission.yaml env lines; plan 14aeee1 committed 03:50:00 UTC (parent of
   the merge), before the 04:01:57 start; run_meta dirty false.
 - Verdict: INCONCLUSIVE (confirmed by Friday). Next: confirm on division-26-specifications + roof-deck-design, pending user approval. Note for the next change: a ledger can pass with filler lines; the honesty of its lines is not checked yet.
+
+## Round 19 plan: confirm the limit ledger on the unused pair (2026-12-16, written before the run)
+- Code: c2b35e3 unchanged (same as round 18). Tasks: division-26-specifications + roof-deck-design, never run on deepseek
+  and never used to shape the ledger. No deepseek baseline exists on this pair; the old Hydrogen scores (0.22-0.29) are a
+  different model and are context only.
+- Rule: KEEP the ledger if at least one task passes the HARD gate (deepseek is 0/6 on HARD so far, all on the old flow).
+  If neither passes, the ledger is not confirmed: a baseline run of the round 17 code (d4e297a) on this pair is needed
+  before deciding, and that needs user approval. REVERT if the ledger is never written on either task.
+- Prediction: the ledger is written on both tasks; at least one task has register limits with no ledger line before
+  filler, so the fix stage runs on at least one task; HARD passes on at most one task.
