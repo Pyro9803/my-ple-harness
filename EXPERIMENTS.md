@@ -1353,3 +1353,31 @@ Runner rows (copied from r18-run/EXPERIMENTS.md):
 - Inferred: the ledger flow is 0 / 4 on HARD over rounds 18-19; the ledger as built does not move the gate. The selfcheck accepts filler
   lines, so its "no ledger line" pressure turns into relabeling, not computing.
 - Limits: n = 1 per task, no deepseek baseline on this pair, local preview grade. Independent check by Friday pending.
+
+### Friday's round 19 check
+- Regrade (copies, real grader, --network none): division-26 0.200404, roof-deck 0.335714, mean 0.268; HARD fail on
+  both. Matches results.json and the manifest blobs (6ac1838b, 4434dd8f). (measured)
+- Snapshots (measured, by newest-file time vs phase_start): division-26 035-check holds the end of SOLVE (newest
+  11:54:58 < check 11:55:12) = 0.1938; 040-fix holds the end of CHECK (zip rewritten 12:01:28 in check) = 0.2004.
+  roof-deck 002-solve has no zip (no solve grade); 045-fix holds the end of CHECK (zip 12:06:57 in check; the fix
+  rewrote it only after 12:08:26) = 0.3357. So "no pre-fix grade for roof-deck" is wrong: there is a pre-fix grade,
+  and on both tasks the fix stage changed the score by 0.000.
+- Fix trigger: on both tasks the fix ran on the ledger PROBLEM and also on a register "formula without the number
+  applied" PROBLEM (steps 210 / 110), a check that predates the ledger (d4e297a).
+- Ledger honesty (measured): division-26 fix ledger = computed values for ~10 kinds of limit (agent's own summary,
+  step 243), the rest "delivered value verified in the section text"; line count tracked register rows, not
+  calculations (183 -> 188 -> 345 -> 188 -> 309, ledger.py unchanged between steps 232 and 235; register split 195 -> 316 rows).
+  roof-deck check ledger (review.py recovered from snapshot 045): 46 checks, 20 with a hard-coded PASS verdict;
+  unmatched register rows written as N/A "as registered". The fix keyed lines by clause text without the document, so
+  PASS lines were attached to same-numbered clauses of other documents (steps 116-117). On both tasks the agent read
+  selfcheck.py (including the PASS/N/A pattern) before rewriting, and edited register text to clear selfcheck.
+- Ledger shows 0 FAIL on both tasks while both fail HARD: the ledger missed at least one unmet hard limit per task.
+- No leak: egress only to the model server (231 / 117 connections, none denied); no grader/test/solution paths in logs
+  (the two "grader"/"solution" words are in the task's own instruction.md); no task terms in agy-entry/ or pleh/
+  except a task name in a code comment (pleh/phases/orchestrator.py:274) about an old run, no answer content.
+- Code-as-run = git archive c2b35e3 except 3 submission.yaml env lines; run_meta dirty false. Plan eb1bca9 committed
+  05:59:42 UTC, before the 11:23:27 start; 9e025b4 only added the interrupted-attempt note.
+- Rule: NOT CONFIRMED is right. Friday's advice: do not keep the ledger as built; the baseline of d4e297a on this pair
+  (~$0.6-0.8, ~50 min, user approval) is what the rule needs to decide; without it the evidence leans to revert.
+- Limits: n = 1 per task, no deepseek baseline on this pair; the final limits.csv is not kept, and long tool
+  arguments are truncated in the logs, so the exact count of computed lines on division-26 is not measurable.
