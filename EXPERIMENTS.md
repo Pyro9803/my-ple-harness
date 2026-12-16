@@ -1271,3 +1271,28 @@ Runner rows (copied from r18-run/EXPERIMENTS.md):
 - Inferred: frame's +0.16 is well beyond the ~0.05 noise seen in rounds 16/17, but frame informed the diagnosis, so
   it is weaker evidence; mv moved within noise.
 - Limits: n = 1 per task on this code, local preview grade. Independent check by Friday pending.
+
+### Friday's round 18 check (2026-12-16)
+- Regrade (real grader, --network none, copies; same tests hashes as rounds 16/17): frame-extension-method 0.5949,
+  mv-conveyance-study 0.301826; both match the run and the manifest blobs (2469bbc7 / ef03d47a). HARD 0/2. (measured)
+- Snapshots: frame 055-check is NOT mid-check: newest file and zip 04:56:06 < check start 04:57:00 UTC, so it is the
+  end of solve. frame 0.369 -> final 0.5949 (+0.226, check and fix together; no snapshot between them).
+  mv 038-check is 1m49s into the check (zip re-written 04:41:29 > check start 04:39:40): 0.2962 -> 0.3018. (measured)
+- Ledger, mv (measured, trajectory step 166): about 44 computed lines, then a footer relabels lines onto register clauses
+  and adds 65 lines "delivered value equals the registered value, n/a, PASS" that compute nothing; 109 lines, 108 PASS.
+  selfcheck saw no PROBLEM, so no fix stage ran.
+- Ledger, frame (measured): the check's ledger was computed (48 -> 49 lines, 0 FAIL). The fix rebuilt it as one line per
+  register clause (175, 0 not met), reusing the 49 checks where a clause matched; the branch for the other clauses is
+  cut off in the logs ("[1519 more characters]") and limits.csv is not kept as evidence: not enough evidence on whether
+  those lines compute anything. The fix loaded selfcheck.py via importlib to match its parser, and filled numbers into
+  47 register rows plus 26 new rows.
+- Rule: no HARD pass and mv < 0.3525 + 0.05 -> no KEEP; mv 0.3018 > 0.2666 and frame > 0.3733, ledger written -> no
+  REVERT. INCONCLUSIVE: right. The "ledger never written" clause does not catch a ledger of filler lines.
+- Prediction checks: right as written. Stages, calls, costs, unused minutes: right.
+- Risk: the change was diagnosed from round 17 frame's grade and frame's gain sits in the same error type, so frame is
+  weak evidence; only the unused pair can confirm (estimate about $0.5, about 1.5 h; user to approve).
+- No leak: egress only to the model server (122 / 160 calls, none denied); no grader or test paths in logs; no task
+  names or task terms in agy-entry/ or pleh/.
+- Code-as-run = git archive c2b35e3 except 3 submission.yaml env lines; plan 14aeee1 committed 03:50:00 UTC (parent of
+  the merge), before the 04:01:57 start; run_meta dirty false.
+- Verdict: INCONCLUSIVE (confirmed by Friday). Next: confirm on division-26-specifications + roof-deck-design, pending user approval. Note for the next change: a ledger can pass with filler lines; the honesty of its lines is not checked yet.
