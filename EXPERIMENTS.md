@@ -1161,3 +1161,13 @@ Runner rows (copied from r15-run/EXPERIMENTS.md):
 - Open (infra, not the agent): runs graded under ple/runs inherit a default ACL that hides grade.json from a
   test.sh that drops to user `grader`. Local dev scores for such tasks read 0 until the run folder's ACL is fixed.
 - Fixed 2026-12-16: ple/runs default ACL now gives other r-x (the folder itself stays closed). Checked in a container: a root-written grade.json under a new subfolder is readable by a runuser'd `grader`.
+
+## Round 17 plan: repeat of round 16 tasks on the reverted code (2026-12-16, written before the run)
+- Code: efa3c8d (solo = solve -> check -> fix, audit reverted). deepseek-v4.1-flash, PLEH_MODE=solo, $2 / 2 h per task.
+- Tasks: frame-extension-method + mv-conveyance-study, the same pair as round 16. The other two unused clean tasks
+  (division-26-specifications, roof-deck-design) stay unused for confirming a later HARD-targeted change.
+- Purpose: (1) run-to-run spread of the same code on the same tasks; (2) live check of the ple/runs ACL fix on a
+  task whose test.sh grades as user `grader`. No keep/revert decision rides on this round.
+- Reference (round 16 pre-audit, same flow up to check): frame 0.4325, mv 0.3109 (040-check) / 0.3166 final.
+- Prediction: frame gets a paper score with no grader failure; each task lands within ±0.05 of its round 16 score;
+  HARD 0/2.
