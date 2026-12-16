@@ -4,6 +4,8 @@ One row per trial, newest run first. See README.md for what each file holds.
 
 | run | date | label | sha | model | task | score | cost | min | status | digest |
 |---|---|---|---|---|---|---|---|---|---|---|
+| pleh-20261216-020230 | 2026-12-16 | r17-repeat-reverted | d4e297a | openai-compatible/deepseek-v4.1-flash | frame-extension-method | 0.423 | $0.17 | 73 | ok | [digest](runs/pleh-20261216-020230/frame-extension-method.md) |
+| pleh-20261216-020230 | 2026-12-16 | r17-repeat-reverted | d4e297a | openai-compatible/deepseek-v4.1-flash | mv-conveyance-study | 0.352 | $0.32 | 52 | ok; reply_cut | [digest](runs/pleh-20261216-020230/mv-conveyance-study.md) |
 | pleh-20261216-001532 | 2026-12-16 | r16-audit-unused | bfb3f85 | openai-compatible/deepseek-v4.1-flash | frame-extension-method | 0.000 | $0.28 | 71 | grader failed: PAPER SCORE FAILED: grade.json holds no numeric reward | [digest](runs/pleh-20261216-001532/frame-extension-method.md) |
 | pleh-20261216-001532 | 2026-12-16 | r16-audit-unused | bfb3f85 | openai-compatible/deepseek-v4.1-flash | mv-conveyance-study | 0.317 | $0.49 | 68 | ok | [digest](runs/pleh-20261216-001532/mv-conveyance-study.md) |
 | pleh-20261215-160347 | 2026-12-15 | r15-solo-audit | bfb3f85 | openai-compatible/deepseek-v4.1-flash | heat-rejection-life-cycle-cost | 0.329 | $0.42 | 87 | ok | [digest](runs/pleh-20261215-160347/heat-rejection-life-cycle-cost.md) |

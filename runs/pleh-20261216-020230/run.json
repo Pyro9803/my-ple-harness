@@ -1,0 +1,55 @@
+{
+  "run": "pleh-20261216-020230",
+  "date": "2026-12-16T03:17:05Z",
+  "label": "r17-repeat-reverted",
+  "git_sha": "d4e297a",
+  "git_dirty": false,
+  "model": "openai-compatible/deepseek-v4.1-flash",
+  "model_base_url": "<redacted>",
+  "env": {
+    "COST_CAP_USD": "2",
+    "TIME_LIMIT_SEC": "7200",
+    "PLEH_MODE": "solo",
+    "MODEL_METERED": "1"
+  },
+  "mean_score": 0.387895,
+  "cost_usd": 0.4865,
+  "trials": [
+    {
+      "task": "frame-extension-method",
+      "score": 0.4233,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": null,
+      "minutes": 72.8,
+      "cost_usd": 0.1657,
+      "tokens": {
+        "input": 14930351,
+        "cache": 14712064,
+        "output": 148065
+      },
+      "symptoms": [],
+      "digest": "frame-extension-method.md",
+      "notes": "frame-extension-method.notes.md"
+    },
+    {
+      "task": "mv-conveyance-study",
+      "score": 0.35249,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 51.9,
+      "cost_usd": 0.3208,
+      "tokens": {
+        "input": 32943655,
+        "cache": 32421504,
+        "output": 242089
+      },
+      "symptoms": [
+        "reply_cut"
+      ],
+      "digest": "mv-conveyance-study.md",
+      "notes": "mv-conveyance-study.notes.md"
+    }
+  ]
+}
