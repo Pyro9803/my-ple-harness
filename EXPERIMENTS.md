@@ -1171,3 +1171,31 @@ Runner rows (copied from r15-run/EXPERIMENTS.md):
 - Reference (round 16 pre-audit, same flow up to check): frame 0.4325, mv 0.3109 (040-check) / 0.3166 final.
 - Prediction: frame gets a paper score with no grader failure; each task lands within ±0.05 of its round 16 score;
   HARD 0/2.
+
+## Round 17 results (2026-12-16, pinned d4e297a = code efa3c8d, deepseek-v4.1-flash, solo, repeat of round 16 tasks)
+
+| task | score | round 16 (Friday's regrade) | delta | HARD | cost | minutes | round |
+|---|---|---|---|---|---|---|---|
+| frame-extension-method | 0.4233 | 0.4325 (pre-audit = final) | -0.009 | fail | $0.17 | 73 | pleh-20261216-020230 |
+| mv-conveyance-study | 0.3525 | 0.3109 at 040-check / 0.3166 final | +0.042 / +0.036 | fail | $0.32 | 52 | pleh-20261216-020230 |
+| **mean** | **0.388** | 0.374 (final) | +0.014 | 0 / 2 | $0.49 | | |
+
+Runner rows (copied from r17-run/EXPERIMENTS.md):
+
+| r17-repeat-reverted | frame-extension-method | 0.423 | $0.17 | 73 min | ok |
+| r17-repeat-reverted | mv-conveyance-study | 0.352 | $0.32 | 52 min | ok; reply_cut |
+| r17-repeat-reverted | **mean** | **0.388** | $0.49 | | pleh-20261216-020230 |
+
+- Measured: run 02:02:30 → 03:17:08 UTC, exit 0. Evidence pushed to origin/evidence by the runner.
+- Measured: frame-extension-method got a paper score (reward file written, no grader failure). The ple/runs ACL fix
+  works live for a task whose test.sh grades as user `grader`.
+- Measured stages (phase_start, minutes from start): frame solve 0 → check 67.8 → end 72.7; mv solve 0 → check 41.5
+  → end 51.8. No fix stage ran on either task (check ended "done" with no fix). Calls: frame 119, mv 157.
+  mv logged one reply_cut symptom.
+- Measured: minutes left unused of the 2 h cap: frame 47.3, mv 68.2. The flow ends, not the cap.
+- Live snapshots: frame 003-solve only; mv 005-solve, 043-check.
+- Prediction check: frame scored with no grader failure: **right**. Each task within ±0.05 of round 16: **right**
+  (frame -0.009; mv +0.042 vs 040-check, +0.036 vs final). HARD 0/2: **right**.
+- Inferred: run-to-run spread on these two tasks is up to about 0.04 per task at n = 2, so a change needs to move a
+  task by more than that to be told apart from noise.
+- Limits: n = 2 per task (rounds 16 + 17), local preview grade. Independent check by Friday pending.
