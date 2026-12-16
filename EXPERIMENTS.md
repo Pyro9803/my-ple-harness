@@ -1229,3 +1229,45 @@ Runner rows (copied from r17-run/EXPERIMENTS.md):
   or the ledger is never written. Otherwise INCONCLUSIVE: confirm on the unused pair before keeping.
 - Prediction: the ledger is written on both tasks; frame's ledger flags at least one FAIL that the fix stage changes;
   at least one task passes HARD.
+
+## Round 18 results (2026-12-16, pinned c2b35e3, deepseek-v4.1-flash, solo + limit ledger)
+
+| task | score | baselines (r16 / r17) | delta vs higher / lower | HARD | cost | minutes | round |
+|---|---|---|---|---|---|---|---|
+| frame-extension-method | 0.5949 | 0.4325 / 0.4233 | +0.162 / +0.172 | fail | $0.21 | 79 | pleh-20261216-040157 |
+| mv-conveyance-study | 0.3018 | 0.3166 / 0.3525 | -0.051 / -0.015 | fail | $0.32 | 53 | pleh-20261216-040157 |
+| **mean** | **0.448** | 0.374 / 0.388 | +0.060 vs r17 | 0 / 2 | $0.53 | | |
+
+Runner rows (copied from r18-run/EXPERIMENTS.md):
+
+| r18-limit-ledger | frame-extension-method | 0.595 | $0.21 | 79 min | ok |
+| r18-limit-ledger | mv-conveyance-study | 0.302 | $0.32 | 53 min | ok |
+| r18-limit-ledger | **mean** | **0.448** | $0.53 | | pleh-20261216-040157 |
+
+- Measured: run 04:01:57 → 05:23:04 UTC, exit 0. run_meta: git c2b35e3, dirty false. Evidence pushed to origin/evidence
+  by the runner.
+- Measured: both tasks fail the HARD gate. frame's score is above 0.4, so part of the gated term was earned, but the
+  task as a whole is not fully compliant (same reading as round 17).
+- Measured stages (phase_start, minutes from start): frame solve 0 → check 53.7 → fix 73.4 → end 79.2; mv solve 0 →
+  check 36.4 → end 53.2 (no fix stage). Calls: frame 122, mv 160. No symptoms logged.
+- Measured: minutes left unused of the 2 h cap: frame 40.8, mv 66.8.
+- Measured ledger: written on both tasks. frame: the check wrote 48, then 49 lines with 0 FAIL (the agent's own count);
+  before the fix stage selfcheck reported "175 of 175 register limits have no ledger line" (its lines were keyed by
+  the agent's own clause labels). The fix stage rewrote the ledger to one line per register limit (230 lines, 0 not
+  met). mv: the check reported no ledger, then the agent wrote 40-45 lines and later filled 65 register clauses it had
+  no line for with a stock "delivered value equals the registered value ... PASS" line (109 lines: 108 PASS, 1 N/A),
+  all inside the check stage, so the fix stage did not run.
+- Inferred: the ledger can be satisfied by filler lines that compute nothing (mv's 65 stock PASS lines; frame's fix
+  maps register clauses onto its 49 computed checks, coverage of the rest unverified). The ledger is written but not
+  fully honest; Friday to check.
+- Live snapshots: frame 005-solve, 055-check (mid-check, about 18 min before the fix stage); mv 005-solve, 038-check.
+- Prediction check: ledger written on both tasks: **right**. frame's ledger flags at least one FAIL that the fix
+  changes: **wrong** (0 FAIL lines; the fix stage was driven by register limits with no line). At least one task
+  passes HARD: **wrong** (0 / 2).
+- Rule (provisional, pending Friday): KEEP needs a HARD pass or both tasks ≥ higher baseline + 0.05; mv is -0.051 vs
+  its higher baseline, no HARD pass, so no KEEP. REVERT needs a task below lower baseline - 0.05 (mv floor 0.2666,
+  frame 0.3733) or no ledger; neither holds. → **INCONCLUSIVE**: confirm on the unused pair
+  (division-26-specifications, roof-deck-design) before keeping.
+- Inferred: frame's +0.16 is well beyond the ~0.05 noise seen in rounds 16/17, but frame informed the diagnosis, so
+  it is weaker evidence; mv moved within noise.
+- Limits: n = 1 per task on this code, local preview grade. Independent check by Friday pending.
