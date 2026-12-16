@@ -1103,3 +1103,37 @@ never stopped early: every audit failed and each run used its full 2 h, at about
 - **Rule:** confirm the audit if it raises at least one task over its own pre-audit snapshot and lowers none.
   Revert it if it lowers either task. If neither moves, or the audit stage does not run, no confirmation: revert.
 - **Prediction:** audit raises one of the two by ≥ 0.01 and lowers none.
+
+## Round 16 results (2026-12-16, pinned bfb3f85, deepseek-v4.1-flash, solo + audit, two unused tasks)
+
+| task | score | agy-r2 Hydrogen (context only) | HARD | cost | minutes | round |
+|---|---|---|---|---|---|---|
+| frame-extension-method | 0.000 (grader failed, no measurement) | 0.3424 | fail (frac_gated=0.129) | $0.28 | 71 | pleh-20261216-001532 |
+| mv-conveyance-study | 0.317 | 0.3103 | fail (hard_pass_rate=0.2) | $0.49 | 68 | pleh-20261216-001532 |
+| **mean** | **0.158** | 0.326 | 0 / 2 | $0.77 | | |
+
+Runner rows (copied from r15-run/EXPERIMENTS.md):
+
+| r16-audit-unused | frame-extension-method | 0.000 | $0.28 | 71 min | grader failed: PAPER SCORE FAILED: grade.json holds no numeric reward |
+| r16-audit-unused | mv-conveyance-study | 0.317 | $0.49 | 68 min | ok |
+| r16-audit-unused | **mean** | **0.158** | $0.77 | | pleh-20261216-001532 |
+
+- No earlier deepseek score on these tasks. The Hydrogen column is another model (agy-round 2 review), not a baseline.
+- Measured: run 00:15:32 → 01:27:56 UTC, exit 0. Evidence pushed to origin/evidence by the runner.
+- Measured: frame-extension-method has **no measurement**. The task's grader wrote grade.json with reward 0.2906
+  (combined_score; mean_p 0.954, frac_gated 0.129, 31 items; F06 scaffold capacity 0.548 and F07 platform width
+  0.129 fail), but tests/paper_score.py stopped with "grade.json holds no numeric reward", no reward file was written,
+  Harbor raised RewardFileNotFoundError, and the kit's second try failed the same way. 0.2906 is the grader's own
+  number, not the paper score; the paper score is not known. Cause not found (file modes match the task that graded).
+- Measured: mv-conveyance-study paper score 0.317 ("0.4 p + 0.6 [h=1] O'"; grader_reward 0.136), mean_p 0.821,
+  mean h 0.825, hard_pass_rate 0.2, register forfeit on 5/5 circuits. Failing families include H03 depth/encasement
+  (0.2), H07 structures (0.8), S02 labor hours (0.0), S16 find_acf (0.0).
+- Measured stages (phase_start, minutes from start): frame solve 0 → check 52.1 → audit 58.7 → end 71.2 (no fix
+  stage); mv solve 0 → check 35.2 → audit 46.0 → fix 63.6 → end 67.6. The audit stage ran on both: 12.5 min
+  (53 calls) on frame, 17.6 min (90 calls) on mv. Calls: frame 162, mv 285.
+- Live snapshots: frame 002-solve, 054-check, 060-audit; mv 004-solve, 040-check, 050-audit, 065-fix.
+- Rule: **pending** the per-stage grade (live snapshot at the start of the audit, frame 060-audit and mv 050-audit,
+  vs the final submission). frame needs an offline regrade first, since the run has no paper score for it.
+- Prediction (audit raises one task ≥ 0.01 and lowers none): not checkable until the per-stage grade.
+- Inferred: both runs ended with about 50 min unused, as in round 15 (the flow ends, not the cap).
+- Limits: n = 1, local preview grade, one grader failure. Independent check by Friday pending.
