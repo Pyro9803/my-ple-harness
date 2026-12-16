@@ -1,0 +1,55 @@
+{
+  "run": "pleh-20261216-112327",
+  "date": "2026-12-16T12:11:04Z",
+  "label": "r19-ledger-confirm",
+  "git_sha": "c2b35e3",
+  "git_dirty": false,
+  "model": "openai-compatible/deepseek-v4.1-flash",
+  "model_base_url": "<redacted>",
+  "env": {
+    "COST_CAP_USD": "2",
+    "TIME_LIMIT_SEC": "7200",
+    "PLEH_MODE": "solo",
+    "MODEL_METERED": "1"
+  },
+  "mean_score": 0.268059,
+  "cost_usd": 0.6815,
+  "trials": [
+    {
+      "task": "division-26-specifications",
+      "score": 0.200404,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 45.6,
+      "cost_usd": 0.3778,
+      "tokens": {
+        "input": 55327163,
+        "cache": 54890624,
+        "output": 245996
+      },
+      "symptoms": [],
+      "digest": "division-26-specifications.md",
+      "notes": "division-26-specifications.notes.md"
+    },
+    {
+      "task": "roof-deck-design",
+      "score": 0.335714,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 47.0,
+      "cost_usd": 0.3037,
+      "tokens": {
+        "input": 24284136,
+        "cache": 23827968,
+        "output": 272968
+      },
+      "symptoms": [
+        "reply_cut"
+      ],
+      "digest": "roof-deck-design.md",
+      "notes": "roof-deck-design.notes.md"
+    }
+  ]
+}
