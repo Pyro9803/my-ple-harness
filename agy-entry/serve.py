@@ -25,7 +25,7 @@ Runs that lose their connection before answering, hit a rate limit, or produce
 no output for `STALL_SEC` seconds are automatically resumed in the same
 conversation (up to `MAX_RUNS` total runs). An answered run is followed by the
 next stage of `stages.py`: a check in the same conversation, with what
-`selfcheck.py` found in the files, then an audit in a new one.
+`selfcheck.py` found in the files.
 """
 
 from __future__ import annotations
@@ -565,8 +565,6 @@ async def solve(session: taskbridge.Session) -> str:
           )
           if text:
             stage, prompt = following, text
-            if stage in stages.FRESH:  # a reviewer that never saw the work
-              conversation = None
             await session.log(f"agy finished; next stage: {stage}")
             continue
         # resume only with at least two minutes to work before run_process would
