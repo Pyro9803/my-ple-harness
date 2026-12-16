@@ -4,6 +4,8 @@ One row per trial, newest run first. See README.md for what each file holds.
 
 | run | date | label | sha | model | task | score | cost | min | status | digest |
 |---|---|---|---|---|---|---|---|---|---|---|
+| pleh-20261216-001532 | 2026-12-16 | r16-audit-unused | bfb3f85 | openai-compatible/deepseek-v4.1-flash | frame-extension-method | 0.000 | $0.28 | 71 | grader failed: PAPER SCORE FAILED: grade.json holds no numeric reward | [digest](runs/pleh-20261216-001532/frame-extension-method.md) |
+| pleh-20261216-001532 | 2026-12-16 | r16-audit-unused | bfb3f85 | openai-compatible/deepseek-v4.1-flash | mv-conveyance-study | 0.317 | $0.49 | 68 | ok | [digest](runs/pleh-20261216-001532/mv-conveyance-study.md) |
 | pleh-20261215-160347 | 2026-12-15 | r15-solo-audit | bfb3f85 | openai-compatible/deepseek-v4.1-flash | heat-rejection-life-cycle-cost | 0.329 | $0.42 | 87 | ok | [digest](runs/pleh-20261215-160347/heat-rejection-life-cycle-cost.md) |
 | pleh-20261215-160347 | 2026-12-15 | r15-solo-audit | bfb3f85 | openai-compatible/deepseek-v4.1-flash | seismic-diaphragm-shear | 0.291 | $0.41 | 82 | ok | [digest](runs/pleh-20261215-160347/seismic-diaphragm-shear.md) |
 | pleh-20261215-140109 | 2026-12-15 | r14-solo-improve | a986d01 | openai-compatible/deepseek-v4.1-flash | heat-rejection-life-cycle-cost | 0.329 | $0.32 | 56 | ok | [digest](runs/pleh-20261215-140109/heat-rejection-life-cycle-cost.md) |
