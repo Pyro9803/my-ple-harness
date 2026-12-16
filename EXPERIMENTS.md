@@ -1160,3 +1160,4 @@ Runner rows (copied from r15-run/EXPERIMENTS.md):
   permission failure, not the agent), mv-conveyance-study 0.3166, mean 0.374. HARD 0/2.
 - Open (infra, not the agent): runs graded under ple/runs inherit a default ACL that hides grade.json from a
   test.sh that drops to user `grader`. Local dev scores for such tasks read 0 until the run folder's ACL is fixed.
+- Fixed 2026-12-16: ple/runs default ACL now gives other r-x (the folder itself stays closed). Checked in a container: a root-written grade.json under a new subfolder is readable by a runuser'd `grader`.
