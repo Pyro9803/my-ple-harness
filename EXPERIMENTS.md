@@ -1350,6 +1350,6 @@ Runner rows (copied from r18-run/EXPERIMENTS.md):
   so the fix stage runs: **right** (both). HARD passes on at most one task: **right** (0 / 2).
 - Rule (provisional, pending Friday): no HARD pass → not KEEP; ledger written on both → not REVERT. → **NOT CONFIRMED**:
   a baseline run of round 17 code (d4e297a) on this pair is needed before deciding; needs user approval.
-- Inferred: deepseek is now 0 / 8 on HARD; the ledger as built does not move the gate. The selfcheck accepts filler
+- Inferred: the ledger flow is 0 / 4 on HARD over rounds 18-19; the ledger as built does not move the gate. The selfcheck accepts filler
   lines, so its "no ledger line" pressure turns into relabeling, not computing.
 - Limits: n = 1 per task, no deepseek baseline on this pair, local preview grade. Independent check by Friday pending.
