@@ -1199,3 +1199,21 @@ Runner rows (copied from r17-run/EXPERIMENTS.md):
 - Inferred: run-to-run spread on these two tasks is up to about 0.04 per task at n = 2, so a change needs to move a
   task by more than that to be told apart from noise.
 - Limits: n = 2 per task (rounds 16 + 17), local preview grade. Independent check by Friday pending.
+
+### Friday's round 17 check (2026-12-16)
+- Regrade (real grader, --network none, copies; same tests hashes as round 16): frame-extension-method 0.4233,
+  mv-conveyance-study 0.35249. Both match the run and the manifest blobs (0ef91d92 / 69e7e3e0). HARD 0/2 confirmed.
+- ACL fix works live: ple/runs default:other::r-x, grade.json -rw-r--r--, frame's grader (still runuser) wrote its reward.
+- Check-stage effect: mv 043-check (zip 02:44:30 < check start 02:45:21 UTC) 0.3525 -> final 0.3525 (check re-zipped
+  at 02:53:52, no score change). frame: not measurable (only a 003-solve snapshot, no zip yet). The live feed for
+  both tasks stopped at 02:58:48 while frame ran to 03:16:33; events.jsonl has the full run.
+- Round 16 comparison: e1a9734..bfb3f85 only adds the audit stage and its time reserve; solve/check prompts and flow are
+  identical and neither run hit the cap, so round 16 pre-audit is comparable. Use mv 0.3166 (end of check), not 0.3109
+  (040 was mid-check): frame -0.009, mv +0.036, mean 0.374 -> 0.388. n = 2 per task.
+- Prediction: all three parts right. Stages, calls, costs, unused minutes and snapshot list: right.
+- "Spread up to about 0.04 per task": not enough evidence. Two runs give one difference per task; 0.04 is the smallest
+  spread seen, not a bound. Treat < ~0.05 on one task as noise unless repeated.
+- No leak: egress only to the model server (119 / 157 calls, none denied); no grader paths in trajectories or logs;
+  mv's verify.py is the agent's own under /tmp/harness/build.
+- Code-as-run = git archive d4e297a except 3 submission.yaml env lines; efa3c8d..d4e297a and e1a9734..efa3c8d touch only
+  EXPERIMENTS.md. Plan d4e297a committed 02:02:15 UTC, before the run (02:02:30); run_meta dirty false.
