@@ -60,7 +60,7 @@ def items(runs, run):
   base = os.path.join(runs, run)
   if os.path.isdir(os.path.join(base, "tasks")):  # a pleh run
     for task in sorted(os.listdir(os.path.join(base, "artifacts"))):
-      if task.endswith(".json"):
+      if not os.path.isdir(os.path.join(base, "tasks", task, "environment")):  # .json reports, .gitattributes
         continue
       blind = os.listdir(os.path.join(base, "tasks", task, "environment", "filesystem"))[0]
       yield task, (os.path.join(base, "tasks", task, "environment", "filesystem", blind), os.path.join(base, "tasks", task, "instruction.md"),
