@@ -4,6 +4,8 @@ One row per trial, newest run first. See README.md for what each file holds.
 
 | run | date | label | sha | model | task | score | cost | min | status | digest |
 |---|---|---|---|---|---|---|---|---|---|---|
+| pleh-20261218-135140 | 2026-12-18 | r20-unchanged-repeat | 2588cea | openai-compatible/deepseek-v4.1-flash | mv-conveyance-study | 0.319 | $0.37 | 40 | ok | [digest](runs/pleh-20261218-135140/mv-conveyance-study.md) |
+| pleh-20261218-135140 | 2026-12-18 | r20-unchanged-repeat | 2588cea | openai-compatible/deepseek-v4.1-flash | seismic-diaphragm-shear | 0.269 | $0.27 | 41 | ok | [digest](runs/pleh-20261218-135140/seismic-diaphragm-shear.md) |
 | pleh-20261216-112327 | 2026-12-16 | r19-ledger-confirm | c2b35e3 | openai-compatible/deepseek-v4.1-flash | division-26-specifications | 0.200 | $0.38 | 46 | ok | [digest](runs/pleh-20261216-112327/division-26-specifications.md) |
 | pleh-20261216-112327 | 2026-12-16 | r19-ledger-confirm | c2b35e3 | openai-compatible/deepseek-v4.1-flash | roof-deck-design | 0.336 | $0.30 | 47 | ok; reply_cut | [digest](runs/pleh-20261216-112327/roof-deck-design.md) |
 | pleh-20261216-040157 | 2026-12-16 | r18-limit-ledger | c2b35e3 | openai-compatible/deepseek-v4.1-flash | frame-extension-method | 0.595 | $0.21 | 79 | ok | [digest](runs/pleh-20261216-040157/frame-extension-method.md) |

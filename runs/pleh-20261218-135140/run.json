@@ -1,0 +1,53 @@
+{
+  "run": "pleh-20261218-135140",
+  "date": "2026-12-18T14:34:30Z",
+  "label": "r20-unchanged-repeat",
+  "git_sha": "2588cea",
+  "git_dirty": true,
+  "model": "openai-compatible/deepseek-v4.1-flash",
+  "model_base_url": "<redacted>",
+  "env": {
+    "COST_CAP_USD": "2",
+    "TIME_LIMIT_SEC": "7200",
+    "PLEH_MODE": "solo",
+    "MODEL_METERED": "1"
+  },
+  "mean_score": 0.294045,
+  "cost_usd": 0.6376,
+  "trials": [
+    {
+      "task": "mv-conveyance-study",
+      "score": 0.319182,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 40.3,
+      "cost_usd": 0.3675,
+      "tokens": {
+        "input": 40908440,
+        "cache": 40248320,
+        "output": 246300
+      },
+      "symptoms": [],
+      "digest": "mv-conveyance-study.md",
+      "notes": "mv-conveyance-study.notes.md"
+    },
+    {
+      "task": "seismic-diaphragm-shear",
+      "score": 0.268908,
+      "status": "ok",
+      "kind": "ok",
+      "exec_status": "ok",
+      "minutes": 41.2,
+      "cost_usd": 0.2701,
+      "tokens": {
+        "input": 26840797,
+        "cache": 26636032,
+        "output": 265871
+      },
+      "symptoms": [],
+      "digest": "seismic-diaphragm-shear.md",
+      "notes": "seismic-diaphragm-shear.notes.md"
+    }
+  ]
+}
