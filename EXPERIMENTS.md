@@ -1434,3 +1434,12 @@ stronger model. No code change since d4e297a. Tasks: mv-conveyance-study, seismi
   earlier runs on this flow).
 - What the run can show: run-to-run spread on this flow (a third and fourth sample per task). It tests no lever.
 - A HARD pass on either task would contradict the 0/16 record and would be reported as one sample, not as a gain.
+| r20-unchanged-repeat | mv-conveyance-study | 0.319 | $0.37 | 40 min | ok |
+| r20-unchanged-repeat | seismic-diaphragm-shear | 0.269 | $0.27 | 41 min | ok |
+| r20-unchanged-repeat | **mean** | **0.294** | $0.64 | | pleh-20261218-135140 |
+
+### Round 20 result (pleh-20261218-135140, code 2588cea = d4e297a flow, unchanged)
+
+- mv-conveyance-study 0.319, seismic-diaphragm-shear 0.269, mean 0.294. HARD fail on both. $0.64 in total, 40 and 41
+  min. Both inside the predicted ranges; the prediction of no HARD pass held. (measured, kit grader)
+- deepseek-v4.1-flash on this flow is now 0 HARD passes in 18 runs. The run tested no lever and changes no decision.
