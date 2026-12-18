@@ -1385,3 +1385,29 @@ Runner rows (copied from r18-run/EXPERIMENTS.md):
 ### Round 19 decision
 
 Reverted the limit ledger (7011662). The user chose to revert without the d4e297a baseline on division-26 + roof-deck. Reasons: the fix stage changed the score by 0.000 on both tasks, and the ledger was filler that matched selfcheck's pattern (0 FAIL while HARD failed). This decision does not follow the pre-registered rule, which asked for the baseline first. Harness code is now identical to d4e297a.
+
+### Offline test: a script-built requirement list (2026-12-17, not adopted)
+
+Idea: a script lists binding sentences from the instruction and the source documents and reports the ones with no
+evidence in the deliverables (absence only, no model-written verdict counts). Tested with no model run: replayed on 15
+past deepseek submissions (rounds 13 to 19). Code frozen on branch `coverage-offline` (1062496, ecd1396) before the
+count. Friday fixed the denominators blind and counted. The gate was agreed before the test.
+
+| Gate | Result | Pass |
+|---|---|---|
+| Recall of absent hard items, pooled >= 50 % | 1/57 (2 %) | no |
+| At least 1 hit on every task with absent items | 0 hits on 3 of 4 tasks | no |
+| >= 20 points above the current selfcheck | current 0/57, +2 points | no |
+| False alarms among shown notes <= 50 % | 52/55 | no |
+| Filler rejected >= 80 % per task | pooled 82 to 88 %; worst task 0 to 49 % | no |
+| Credited evidence wrongly rejected <= 20 % | 9/216 (4 %) | yes |
+
+- Why recall is low (measured, kinds out of 57): 34 the clause never became a requirement (long documents yield only
+  their first clauses); 14 the clause is cited somewhere, but not where or how it is needed; 7 only a chapter-level
+  parent exists; 1 the document has no clause numbers; 1 hit.
+- Decision: dropped. No model trial was run. Cost: 0.
+- Rounds 13 and 14 were used as the held-out set and are no longer clean. A retune needs fresh runs.
+- Rules check (ple/docs/rules.md, "Fair play"): the harness must call the one `model_api` it declares, so a second
+  model as reviewer is not allowed in an entry.
+- State of the HARD levers on deepseek: margins (round 14), limit ledger (rounds 18 to 19) and this list all failed.
+  Every lever since round 13 was measured on deepseek only; the entry runs on a sponsored model.
