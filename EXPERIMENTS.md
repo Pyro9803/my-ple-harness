@@ -1425,3 +1425,12 @@ against every tool output of its run (rounds 15 to 19, 10 runs, deepseek).
 - Fixing every not-seen check gives no HARD pass on these counts.
 - Decision: no retrieval aid, no run. The dominant failure is a passage that was printed and then not applied or not
   recorded.
+
+### Round 20 plan: unchanged repeat on deepseek flash (2026-12-18, written before the run)
+
+The user chose to run the current code again on deepseek-v4.1-flash (solo flow, $2 and 2 h per task) instead of a
+stronger model. No code change since d4e297a. Tasks: mv-conveyance-study, seismic-diaphragm-shear, one run each.
+- Prediction: no HARD pass on either task. mv between 0.30 and 0.36, seismic between 0.20 and 0.30 (the range of the
+  earlier runs on this flow).
+- What the run can show: run-to-run spread on this flow (a third and fourth sample per task). It tests no lever.
+- A HARD pass on either task would contradict the 0/16 record and would be reported as one sample, not as a gain.
