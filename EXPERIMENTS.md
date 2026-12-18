@@ -1411,3 +1411,17 @@ count. Friday fixed the denominators blind and counted. The gate was agreed befo
   model as reviewer is not allowed in an entry.
 - State of the HARD levers on deepseek: margins (round 14), limit ledger (rounds 18 to 19) and this list all failed.
   Every lever since round 13 was measured on deepseek only; the entry runs on a sponsored model.
+
+### Premise test: "the model never saw the governing clause" (2026-12-18, rejected, no run)
+
+Asked after the requirement list failed: do the HARD failures of the missing-row and rule-not-applied kinds come from
+passages the run never printed? Friday fixed the thresholds first, then matched each failing check's source passage
+against every tool output of its run (rounds 15 to 19, 10 runs, deepseek).
+
+- Not seen: 16 of 81 tied checks (20 %). Threshold to build a retrieval aid was 50 % pooled and on both planned tasks:
+  not met on any line. Control: 2 of 144 credited items were not seen (1.4 %).
+- Not-seen is a long-document effect (15 of 32 checks whose passage sits in a document over 20 pages; 1 of 49 in
+  short documents), but under half even there.
+- Fixing every not-seen check gives no HARD pass on these counts.
+- Decision: no retrieval aid, no run. The dominant failure is a passage that was printed and then not applied or not
+  recorded.
